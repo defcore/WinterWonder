@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>WinterWunder</title>
+<style>
+  :root {
+    --bg: #10182c; --card: rgba(255,255,255,0.06); --line: rgba(255,255,255,0.1);
+    --text: #eef2fa; --muted: #9aa6bf; --accent: #e23a3a; --accent2: #2fae62;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; height: 100vh; }
+  header {
+    display: flex; gap: 12px; align-items: center; padding: 16px 18px;
+    background: linear-gradient(90deg, rgba(226,58,58,0.32), rgba(47,174,98,0.22));
+    border-bottom: 1px solid var(--line);
+  }
+  header .logo { font-size: 34px; font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+  main { flex: 1; overflow-y: auto; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
+  .actions { display: flex; flex-direction: column; gap: 8px; }
+  .actions .row { display: flex; gap: 8px; }
+  button {
+    flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
+    background: rgba(255,255,255,0.08); color: var(--text); font: inherit; cursor: pointer;
+  }
+  button:hover { background: rgba(255,255,255,0.14); }
+  button.primary { background: var(--accent); border-color: transparent; font-weight: 600; padding: 10px; font-size: 14px; }
+  button.primary:hover { background: #f04848; }
+  h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 9px; }
+  label.line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  label.line span { flex: 0 0 150px; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  select { flex: 1; background: #1c2742; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; }
+  .switch { position: relative; width: 36px; height: 20px; flex: 0 0 36px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch i { position: absolute; inset: 0; background: rgba(255,255,255,0.2); border-radius: 20px; transition: .15s; cursor: pointer; }
+  .switch i::before { content: ""; position: absolute; width: 16px; height: 16px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .15s; }
+  .switch input:checked + i { background: var(--accent2); }
+  .switch input:checked + i::before { transform: translateX(16px); }
+  .note { color: var(--muted); font-size: 11.5px; }
+  footer { display: flex; justify-content: flex-end; }
+  footer button { flex: 0 0 auto; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">☃️</div>
+  <div>
+    <h1>WinterWunder</h1>
+    <p id="countdown"></p>
+  </div>
+</header>
+<main>
+  <div class="actions">
+    <button class="primary" data-action="deco">🎨 <span data-i18n="action.decorate"></span></button>
+    <div class="row">
+      <button data-action="blizzard" data-i18n="action.blizzard"></button>
+      <button data-action="clearSnow" data-i18n="action.clearSnow"></button>
+      <button data-action="clearDeco" data-i18n="action.clearDeco"></button>
+    </div>
+  </div>
+
+  <section><h2 data-i18n="section.snow"></h2><div class="card">
+    <label class="line"><span data-i18n="set.snowEnabled"></span><label class="switch"><input type="checkbox" data-key="snowEnabled"><i></i></label></label>
+    <label class="line"><span data-i18n="set.intensity"></span><input type="range" min="0" max="1" step="0.01" data-key="intensity"></label>
+    <label class="line"><span data-i18n="set.flakeSize"></span><input type="range" min="0.5" max="2" step="0.01" data-key="flakeSize"></label>
+    <label class="line"><span data-i18n="set.wind"></span><input type="range" min="-1" max="1" step="0.01" data-key="wind"></label>
+    <label class="line"><span data-i18n="set.gusts"></span><label class="switch"><input type="checkbox" data-key="gusts"><i></i></label></label>
+    <label class="line"><span data-i18n="set.mouseWind"></span><label class="switch"><input type="checkbox" data-key="mouseWind"><i></i></label></label>
+    <label class="line"><span data-i18n="set.outsideWindows"></span><label class="switch"><input type="checkbox" data-key="outsideWindows"><i></i></label></label>
+  </div></section>
+
+  <section><h2 data-i18n="section.pile"></h2><div class="card">
+    <label class="line"><span data-i18n="set.pileOnWindows"></span><label class="switch"><input type="checkbox" data-key="pileOnWindows"><i></i></label></label>
+    <label class="line"><span data-i18n="set.pileOnGround.win"></span><label class="switch"><input type="checkbox" data-key="pileOnGround"><i></i></label></label>
+    <label class="line"><span data-i18n="set.accumulation"></span><input type="range" min="0.2" max="4" step="0.01" data-key="accumulation"></label>
+    <label class="line"><span data-i18n="set.maxPile"></span><input type="range" min="8" max="90" step="1" data-key="maxPile"></label>
+    <label class="line"><span data-i18n="set.melt"></span><input type="range" min="0" max="1" step="0.01" data-key="melt"></label>
+    <label class="line"><span data-i18n="set.shakeOff"></span><label class="switch"><input type="checkbox" data-key="shakeOff"><i></i></label></label>
+  </div></section>
+
+  <section><h2 data-i18n="section.shovel"></h2><div class="card">
+    <label class="line"><span data-i18n="set.shovelKey"></span>
+      <select data-key="shovelModifier">
+        <option value="ctrlShift" data-i18n="shovel.ctrlShift"></option>
+        <option value="ctrl" data-i18n="shovel.ctrl"></option>
+        <option value="alt" data-i18n="shovel.alt"></option>
+      </select>
+    </label>
+    <div class="note" data-i18n="set.shovelNote"></div>
+  </div></section>
+
+  <section><h2 data-i18n="section.lights"></h2><div class="card">
+    <label class="line"><span data-i18n="set.lightMode"></span>
+      <select data-key="lightMode">
+        <option value="steady" data-i18n="light.steady"></option>
+        <option value="twinkle" data-i18n="light.twinkle"></option>
+        <option value="chase" data-i18n="light.chase"></option>
+        <option value="pulse" data-i18n="light.pulse"></option>
+        <option value="disco" data-i18n="light.disco"></option>
+        <option value="broken" data-i18n="light.broken"></option>
+      </select>
+    </label>
+    <label class="line"><span data-i18n="set.lightPalette"></span>
+      <select data-key="lightPalette">
+        <option value="classic" data-i18n="palette.classic"></option>
+        <option value="warm" data-i18n="palette.warm"></option>
+        <option value="rainbow" data-i18n="palette.rainbow"></option>
+        <option value="ice" data-i18n="palette.ice"></option>
+      </select>
+    </label>
+    <label class="line"><span data-i18n="set.lightBrightness"></span><input type="range" min="0.1" max="1" step="0.01" data-key="lightBrightness"></label>
+    <label class="line"><span data-i18n="set.lightSpeed"></span><input type="range" min="0" max="1" step="0.01" data-key="lightSpeed"></label>
+  </div></section>
+
+  <section><h2 data-i18n="section.fun"></h2><div class="card">
+    <label class="line"><span data-i18n="set.windowHats"></span><label class="switch"><input type="checkbox" data-key="windowHats"><i></i></label></label>
+    <label class="line"><span data-i18n="set.santa"></span>
+      <select data-key="santa">
+        <option value="off" data-i18n="santa.off"></option>
+        <option value="rare" data-i18n="santa.rare"></option>
+        <option value="often" data-i18n="santa.often"></option>
+      </select>
+      <button data-action="santa" style="flex:0 0 auto" data-i18n="action.callSanta"></button>
+    </label>
+    <label class="line"><span data-i18n="set.plow"></span>
+      <select data-key="plow">
+        <option value="off" data-i18n="santa.off"></option>
+        <option value="rare" data-i18n="santa.rare"></option>
+        <option value="often" data-i18n="santa.often"></option>
+      </select>
+      <button data-action="plow" style="flex:0 0 auto" data-i18n="action.callPlow"></button>
+    </label>
+    <label class="line"><span data-i18n="set.sounds"></span><label class="switch"><input type="checkbox" data-key="sounds"><i></i></label></label>
+  </div></section>
+
+  <section><h2 data-i18n="section.system"></h2><div class="card">
+    <label class="line"><span data-i18n="set.launchAtLogin.win"></span><label class="switch"><input type="checkbox" data-key="launchAtLogin"><i></i></label></label>
+    <label class="line"><span data-i18n="lang.label"></span>
+      <select data-key="language">
+        <option value="auto" data-i18n="lang.auto"></option>
+        <option value="de">Deutsch</option>
+        <option value="en">English</option>
+        <option value="it">Italiano</option>
+      </select>
+    </label>
+    <div class="note" data-i18n="set.shortcuts.win"></div>
+  </div></section>
+
+  <footer><button data-action="quit" data-i18n="action.quit"></button></footer>
+</main>
+<script src="i18n.js"></script>
+<script src="settings.js"></script>
+</body>
+</html>

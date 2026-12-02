@@ -1,0 +1,81 @@
+# WinterWunder
+
+A playful Christmas overlay for macOS (a Windows port lives in [`windows/`](windows/README.md)). Snow falls across the desktop, piles up on top of windows and along the bottom of every screen, and can be shoveled away with the mouse. Decorate windows with baubles, stickers, Santa hats, snowmen and glowing light strings.
+
+## Build & run
+
+Requirements: macOS 14+, Xcode command line tools (Swift 5.9+).
+
+```bash
+./build.sh
+open build/WinterWunder.app
+```
+
+The app lives in the menu bar (🎄 with a countdown to Christmas Eve). Click it to open the settings.
+
+## Release
+
+```bash
+./release.sh                 # VERSION=1.1.0 ./release.sh for another version
+```
+
+Creates `dist/WinterWunder-<version>.dmg` (drag & drop installer with install notes) and `dist/WinterWunder-<version>.zip`. Both contain a universal app (Apple Silicon + Intel, macOS 14+).
+
+The app is signed ad-hoc and not notarized, so on first launch macOS asks to confirm it: *System Settings → Privacy & Security → Open Anyway*, or `xattr -dr com.apple.quarantine /Applications/WinterWunder.app`. With a Developer ID certificate the script can sign and notarize instead:
+
+```bash
+SIGN_IDENTITY="Developer ID Application: <Team>" NOTARY_PROFILE=<notarytool keychain profile> ./release.sh
+```
+
+The app icon is rendered by `scripts/make-icon.swift` into `Resources/AppIcon.icns` (delete the file to regenerate it).
+
+## Features
+
+- **Snow** – falling flakes (soft dots and crystal flakes), wind and gusts, blizzard mode.
+- **Snow piles** – snow lands on the visible top edges of windows (parts covered by other windows are excluded) and on the bottom of each screen. Piles slide (angle of repose), spill off window edges, melt slowly and move with their window.
+- **Snow stays outside windows** – windows are solid for snow: flakes blown sideways bounce off window edges and slide down instead of drifting over the content (setting "Keep snow outside windows", on by default).
+- **Shake it off** – shaking a window back and forth throws the snow off; closing a window drops its snow.
+- **Shovel** – hold ⌥ Option (configurable) and move the mouse through the snow. Shoveled snow flies and lands somewhere else.
+- **Mouse wind** – fast mouse movements blow flakes around.
+- **Decoration mode** (⌃⌥D or the "Dekorieren" button) – toolbar with:
+  - baubles (6 colors) that swing on a pendulum when windows move or the mouse brushes past,
+  - emoji stickers, Santa hats, snowmen whose eyes follow the mouse,
+  - light strings: drag between windows and/or screen edges; they sag, bounce and snap when stretched too far,
+  - snowballs that splat on the screen, shovel and eraser.
+- **Light modes** – steady, twinkle, chase, pulse, disco and "loose connection", with palettes and brightness/speed.
+- **Santa** – flies across the screen now and then with Rudolph, says something silly and drops presents that land on windows. Open them in decoration mode for a surprise.
+- **Snowplow** – now and then (when the ground has snow) a snowplow with a flashing beacon drives along the bottom of a screen, scrapes the ground clean, pushes a berm of snow off the screen and spreads salt. The driver changes every time. Frequency in the settings, or call it with ⌃⌥P.
+- **Languages** – German, English and Italian; follows the system language (fallback English) or can be chosen in the settings. All texts live in `i18n/strings.json` and are generated into Swift and JavaScript by `scripts/gen-i18n.js` (run automatically by the builds).
+- **Extras** – automatic Santa hats on all windows, optional sounds and speech, Christmas countdown in the menu bar, launch at login, 30/60 FPS.
+
+## Shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| ⌃⌥D | Toggle decoration mode |
+| ⌃⌥S | Toggle snowfall |
+| ⌃⌥B | Blizzard |
+| ⌃⌥P | Call the snowplow |
+| Esc | Leave decoration mode |
+
+## How it works
+
+- One transparent, click-through `NSWindow` per screen (level above the menu bar, joins all Spaces) hosts a SpriteKit scene.
+- Window geometry comes from `CGWindowListCopyWindowInfo` (bounds only, so no Screen Recording permission is needed). Window occlusion is computed from the front-to-back order.
+- `SnowWorld` holds a height map per window top edge and per screen bottom and runs the shared simulation once per frame; each `OverlayScene` renders its own screen.
+- Decorations are anchored to a window (offset from its top-left/top-right corner) or to a fixed screen point.
+- Global hot keys use Carbon `RegisterEventHotKey`; modifier state for the shovel is polled via `NSEvent.modifierFlags`. No Accessibility permission is required.
+
+## Developer options
+
+```bash
+open build/WinterWunder.app --args -WWDemo YES                 # place sample decorations, start a blizzard, call Santa
+open build/WinterWunder.app --args -WWSnapshotDir /some/dir    # after 40 s write overlay PNGs + report.txt
+                                                               #   (-WWSnapshotDelay <s>, -WWSnapshotCount <n> for a series)
+open build/WinterWunder.app --args -WWPlowTest YES             # cover the ground with snow and send the plow (-WWPlowScreen <i>)
+```
+
+## Limitations
+
+- Decorations attached to windows are not persisted across restarts (window IDs change).
+- Decorations and light strings are drawn in front of all windows; snow piles and decorations on windows hide when another window covers them.

@@ -1,0 +1,317 @@
+'use strict';
+const { app, BrowserWindow, screen, Tray, Menu, ipcMain, globalShortcut, nativeImage } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const i18n = require('./i18n');
+
+const IS_WIN = process.platform === 'win32';
+const ARGS = process.argv;
+const DEMO = ARGS.includes('--ww-demo');
+const SNAPSHOT_DIR = (ARGS.find((a) => a.startsWith('--ww-snapshot=')) || '').split('=')[1];
+// Outside Windows there is no window list; use fake windows so the overlay can be previewed.
+const FAKE_WINDOWS = !IS_WIN || ARGS.includes('--ww-fake-windows');
+const win32 = IS_WIN && !FAKE_WINDOWS ? require('./win32') : null;
+
+const PRELOAD = path.join(__dirname, 'preload.js');
+const ASSETS = path.join(__dirname, '..', 'build');
+
+// ---------------------------------------------------------------- settings
+
+const DEFAULTS = {
+  snowEnabled: true, intensity: 0.45, flakeSize: 1, wind: 0.1, gusts: true, mouseWind: true, outsideWindows: true,
+  accumulation: 1, maxPile: 34, melt: 0.15, pileOnWindows: true, pileOnGround: true, shakeOff: true,
+  shovelModifier: 'ctrlShift',
+  lightMode: 'twinkle', lightPalette: 'classic', lightBrightness: 0.9, lightSpeed: 0.5,
+  windowHats: false, santa: 'rare', plow: 'rare', sounds: false, launchAtLogin: false, language: 'auto',
+};
+
+const lang = () => i18n.resolveLang(settings.language, app.getLocale());
+const tr = (key, ...args) => i18n.t(lang(), key, ...args);
+/** Settings as sent to renderers, including the resolved UI language. */
+const publicSettings = () => ({ ...settings, lang: lang() });
+
+let settingsFile;
+let settings = { ...DEFAULTS };
+
+function loadSettings() {
+  settingsFile = path.join(app.getPath('userData'), 'settings.json');
+  try {
+    settings = { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile, 'utf8')) };
+  } catch (_) {
+    settings = { ...DEFAULTS };
+  }
+}
+
+function saveSettings() {
+  try {
+    fs.mkdirSync(path.dirname(settingsFile), { recursive: true });
+    fs.writeFileSync(settingsFile, JSON.stringify(settings, null, 2));
+  } catch (e) {
+    console.error('WinterWunder: could not save settings', e);
+  }
+}
+
+function setSetting(key, value) {
+  if (!(key in DEFAULTS)) return;
+  settings[key] = value;
+  saveSettings();
+  if (key === 'launchAtLogin') app.setLoginItemSettings({ openAtLogin: !!value });
+  broadcast('settings', publicSettings());
+  settingsWindow?.webContents.send('settings', publicSettings());
+  updateTray();
+}
+
+// ---------------------------------------------------------------- overlays
+
+const overlays = new Map(); // display id -> BrowserWindow
+let deco = { on: false, tool: 'bauble', baubleColor: 0, sticker: '⭐️', displayId: null };
+
+function broadcast(channel, data) {
+  for (const win of overlays.values()) {
+    if (!win.isDestroyed()) win.webContents.send(channel, data);
+  }
+}
+
+function createOverlays() {
+  for (const win of overlays.values()) if (!win.isDestroyed()) win.destroy();
+  overlays.clear();
+  const primaryId = screen.getPrimaryDisplay().id;
+  for (const d of screen.getAllDisplays()) {
+    const win = new BrowserWindow({
+      x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height,
+      frame: false, transparent: true, backgroundColor: '#00000000', hasShadow: false,
+      resizable: false, movable: false, minimizable: false, maximizable: false, fullscreenable: false,
+      skipTaskbar: true, focusable: false, show: false, alwaysOnTop: true, enableLargerThanScreen: true,
+      title: 'WinterWunder Overlay',
+      webPreferences: { preload: PRELOAD, backgroundThrottling: false },
+    });
+    win.setAlwaysOnTop(true, 'screen-saver');
+    win.setIgnoreMouseEvents(true);
+    if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    const info = { id: d.id, bounds: d.bounds, workArea: d.workArea, primary: d.id === primaryId };
+    win.loadFile(path.join(__dirname, 'overlay.html'), {
+      query: { display: JSON.stringify(info), debug: FAKE_WINDOWS ? '1' : '0' },
+    });
+    win.once('ready-to-show', () => {
+      win.setBounds(d.bounds);
+      win.showInactive();
+    });
+    overlays.set(d.id, win);
+  }
+}
+
+function setDeco(on) {
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  deco = { ...deco, on, displayId: display.id };
+  for (const [id, win] of overlays) {
+    if (win.isDestroyed()) continue;
+    win.setIgnoreMouseEvents(!on);
+    win.setFocusable(on);
+    if (on && id === display.id) win.focus();
+  }
+  broadcast('deco', deco);
+  updateTray();
+}
+
+// ---------------------------------------------------------------- window tracking
+
+const FAKE = [
+  { id: 101, x: 520, y: 260, width: 820, height: 560 },
+  { id: 102, x: 140, y: 140, width: 760, height: 520 },
+  { id: 103, x: 980, y: 420, width: 600, height: 420 },
+];
+
+function toDip(r) {
+  if (!IS_WIN) return { id: r.id, x: r.x, y: r.y, width: r.width, height: r.height };
+  const d = screen.screenToDipRect(null, { x: r.x, y: r.y, width: r.width, height: r.height });
+  return { id: r.id, x: d.x, y: d.y, width: d.width, height: d.height };
+}
+
+function listWindows() {
+  if (FAKE_WINDOWS) {
+    // Slowly drift one fake window so following and shaking can be observed.
+    const t = Date.now() / 1000;
+    const list = FAKE.map((w) => ({ ...w }));
+    list[2].x = 980 + Math.sin(t * 0.4) * 120;
+    return list;
+  }
+  return win32.listWindows(process.pid).map(toDip);
+}
+
+let lastVisible = new Set();
+let tickCount = 0;
+
+function tick() {
+  if (overlays.size === 0) return;
+  tickCount++;
+  const payload = {
+    cursor: screen.getCursorScreenPoint(),
+    shovel: !deco.on && !!win32 && win32.shovelKeysDown(settings.shovelModifier),
+  };
+  if (tickCount % 2 === 0) {
+    let list = [];
+    try {
+      list = listWindows();
+    } catch (e) {
+      console.error('WinterWunder: window list failed', e);
+    }
+    const now = new Set(list.map((w) => w.id));
+    const gone = [];
+    for (const id of lastVisible) {
+      if (!now.has(id) && !(win32 ? win32.windowExists(id) : FAKE.some((f) => f.id === id))) gone.push(id);
+    }
+    lastVisible = now;
+    payload.windows = list;
+    payload.gone = gone;
+  }
+  broadcast('tick', payload);
+}
+
+// ---------------------------------------------------------------- tray & settings window
+
+let tray = null;
+let settingsWindow = null;
+
+function daysUntilChristmasEve() {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  let eve = new Date(today.getFullYear(), 11, 24);
+  if (today > new Date(today.getFullYear(), 11, 26)) eve = new Date(today.getFullYear() + 1, 11, 24);
+  return Math.round((eve - today) / 86400000);
+}
+
+function countdownText() {
+  const d = daysUntilChristmasEve();
+  if (d >= 2) return `${tr('countdown.days', d)} 🎄`;
+  if (d === 1) return tr('countdown.tomorrow');
+  if (d === 0) return tr('countdown.today');
+  return tr('countdown.after');
+}
+
+function openSettings() {
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.show();
+    settingsWindow.focus();
+    return;
+  }
+  settingsWindow = new BrowserWindow({
+    width: 460, height: 780, resizable: false, maximizable: false, fullscreenable: false,
+    title: 'WinterWunder', autoHideMenuBar: true, show: false, backgroundColor: '#14213d',
+    icon: path.join(ASSETS, 'icon.png'),
+    webPreferences: { preload: PRELOAD },
+  });
+  settingsWindow.setMenu(null);
+  settingsWindow.loadFile(path.join(__dirname, 'settings.html'));
+  settingsWindow.once('ready-to-show', () => settingsWindow.show());
+  settingsWindow.on('closed', () => { settingsWindow = null; });
+}
+
+function action(name) {
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  broadcast('action', { name, displayId: display.id });
+}
+
+function updateTray() {
+  if (!tray) return;
+  tray.setToolTip(`WinterWunder – ${countdownText()}`);
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: countdownText(), enabled: false },
+    { type: 'separator' },
+    { label: tr('tray.settings'), click: openSettings },
+    { label: deco.on ? tr('tray.stopDecorating') : tr('tray.decorate'), click: () => setDeco(!deco.on) },
+    { label: tr('tray.snowfall'), type: 'checkbox', checked: settings.snowEnabled, click: (i) => setSetting('snowEnabled', i.checked) },
+    { label: tr('tray.blizzard'), click: () => action('blizzard') },
+    { label: tr('tray.santa'), click: () => action('santa') },
+    { label: tr('tray.plow'), click: () => action('plow') },
+    { type: 'separator' },
+    { label: tr('tray.clearSnow'), click: () => action('clearSnow') },
+    { label: tr('tray.clearDeco'), click: () => action('clearDeco') },
+    { type: 'separator' },
+    { label: tr('tray.quit'), click: () => app.quit() },
+  ]));
+}
+
+function createTray() {
+  let img = nativeImage.createFromPath(path.join(ASSETS, 'tray.png'));
+  if (process.platform === 'darwin') img = img.resize({ width: 18, height: 18 });
+  tray = new Tray(img);
+  tray.on('click', openSettings);
+  updateTray();
+  setInterval(updateTray, 30 * 60 * 1000);
+}
+
+// ---------------------------------------------------------------- IPC
+
+ipcMain.handle('settings:get', () => publicSettings());
+ipcMain.handle('deco:get', () => deco);
+ipcMain.handle('countdown', () => countdownText());
+ipcMain.on('settings:set', (_e, { key, value }) => setSetting(key, value));
+ipcMain.on('deco:set', (_e, on) => setDeco(!!on));
+ipcMain.on('deco:tool', (_e, patch) => {
+  deco = { ...deco, ...patch };
+  broadcast('deco', deco);
+});
+ipcMain.on('action', (_e, name) => (name === 'quit' ? app.quit() : action(name)));
+
+// ---------------------------------------------------------------- debug helpers
+
+function scheduleDebug() {
+  if (DEMO) setTimeout(() => broadcast('demo', {}), 3000);
+  if (ARGS.includes('--ww-plow-test')) setTimeout(() => broadcast('plowTest', {}), 2000);
+  if (ARGS.includes('--ww-deco')) setTimeout(() => setDeco(true), 2000);
+  if (SNAPSHOT_DIR) {
+    setTimeout(async () => {
+      fs.mkdirSync(SNAPSHOT_DIR, { recursive: true });
+      let i = 0;
+      for (const win of overlays.values()) {
+        const img = await win.webContents.capturePage();
+        fs.writeFileSync(path.join(SNAPSHOT_DIR, `win-overlay-${i++}.png`), img.toPNG());
+      }
+      if (settingsWindow) {
+        const img = await settingsWindow.webContents.capturePage();
+        fs.writeFileSync(path.join(SNAPSHOT_DIR, 'win-settings.png'), img.toPNG());
+      }
+      console.log('snapshots written');
+    }, Number(process.env.WW_SNAPSHOT_DELAY || 40000));
+  }
+}
+
+// ---------------------------------------------------------------- lifecycle
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', openSettings);
+  app.whenReady().then(() => {
+    if (IS_WIN) app.setAppUserModelId('eu.infominds.winterwunder');
+    if (process.platform === 'darwin') app.dock?.hide();
+    loadSettings();
+    createOverlays();
+    createTray();
+    setInterval(tick, 16);
+
+    let rebuildTimer = null;
+    const rebuild = () => {
+      clearTimeout(rebuildTimer);
+      rebuildTimer = setTimeout(createOverlays, 500);
+    };
+    screen.on('display-added', rebuild);
+    screen.on('display-removed', rebuild);
+    screen.on('display-metrics-changed', rebuild);
+
+    globalShortcut.register('Control+Alt+D', () => setDeco(!deco.on));
+    globalShortcut.register('Control+Alt+S', () => setSetting('snowEnabled', !settings.snowEnabled));
+    globalShortcut.register('Control+Alt+B', () => action('blizzard'));
+    globalShortcut.register('Control+Alt+P', () => action('plow'));
+
+    if (!settings.welcomed) {
+      settings.welcomed = true;
+      saveSettings();
+      setTimeout(() => broadcast('action', { name: 'welcome', displayId: screen.getPrimaryDisplay().id }), 2500);
+    }
+    if (ARGS.includes('--ww-settings')) openSettings();
+    scheduleDebug();
+  });
+  app.on('window-all-closed', () => { /* keep running in the tray */ });
+  app.on('will-quit', () => globalShortcut.unregisterAll());
+}

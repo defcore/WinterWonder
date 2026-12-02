@@ -1,0 +1,49 @@
+# WinterWunder for Windows
+
+Windows port of WinterWunder, built with Electron. Same features as the macOS app: snow piling up on windows and on the taskbar, shoveling, shaking windows, baubles, stickers, Santa hats, snowmen, light strings, snowballs, Santa with presents, the snowplow. Snow bounces off window edges instead of drifting over the content (setting, on by default).
+
+The UI is available in German, English and Italian (system language by default, selectable in the settings; texts come from `../i18n/strings.json`).
+
+## Install (for users)
+
+| File | For |
+| --- | --- |
+| `WinterWunder-Setup-<version>-x64.exe` | Almost all Windows PCs (Intel/AMD) |
+| `WinterWunder-Setup-<version>-arm64.exe` | Windows on ARM (e.g. Snapdragon laptops) |
+| `WinterWunder-<version>-<arch>-portable.zip` | No installation: unzip and run `WinterWunder.exe` |
+
+The installer is not code-signed, so SmartScreen shows "Windows protected your PC": click **More info → Run anyway**. The app installs per user (no admin rights) and appears in the system tray (bottom right, possibly under the ^ arrow).
+
+Requires Windows 10 or 11.
+
+## Usage
+
+- Tray icon: left click opens the settings, right click shows a menu.
+- Shovel: hold **Ctrl + Shift** (configurable) and move the mouse through the snow.
+- **Ctrl+Alt+D** decoration mode, **Ctrl+Alt+S** snow on/off, **Ctrl+Alt+B** blizzard, **Ctrl+Alt+P** snowplow, **Esc** leaves decoration mode.
+- Shake a window to throw the snow off.
+
+## Develop
+
+```bash
+npm install
+npm start                       # on macOS/Linux this runs with fake windows for previewing
+npm run demo                    # sample decorations, blizzard and Santa
+npm run dist                    # Windows installers + portable zips into ./dist
+```
+
+Debug flags: `--ww-demo`, `--ww-settings` (open settings on start), `--ww-fake-windows`, `--ww-snapshot=<dir>` (PNG of every overlay after 40 s, `WW_SNAPSHOT_DELAY` in ms), `--ww-plow-test` (snow on the ground, then the plow).
+
+## How it works
+
+- `src/main.js` – one transparent, click-through, always-on-top window per display; tray, settings window, global shortcuts, settings persistence (`%APPDATA%/WinterWunder/settings.json`).
+- `src/win32.js` – Win32 calls via [koffi](https://koffi.dev): `EnumWindows` (front-to-back order), `DwmGetWindowAttribute` for the visible frame and cloaking (other virtual desktops), `GetAsyncKeyState` for the shovel keys. No extra permissions are needed.
+- `src/overlay.js` – canvas renderer and simulation per display (snow height maps per window edge and for the taskbar, particles, decorations, light strings, Santa).
+- `src/settings.html` – settings UI.
+
+## Differences from the macOS version
+
+- Maximized windows touch the top of the screen, so snow cannot pile up on them; it falls through to the taskbar instead.
+- The shovel uses Ctrl+Shift by default because tapping Alt opens menus in many Windows apps.
+- Each display runs its own simulation; light strings cannot span two displays.
+- Decorations are not persisted across restarts.
