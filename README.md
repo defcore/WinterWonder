@@ -45,6 +45,7 @@ The app icon is rendered by `scripts/make-icon.swift` into `Resources/AppIcon.ic
 - **Light modes** – steady, twinkle, chase, pulse, disco and "loose connection", with palettes and brightness/speed.
 - **Santa** – flies across the screen now and then with Rudolph, says something silly and drops presents that land on windows. Open them in decoration mode for a surprise.
 - **Snowplow** – now and then (when the ground has snow) a snowplow with a flashing beacon drives along the bottom of a screen, scrapes the ground clean, pushes a berm of snow off the screen and spreads salt. The driver changes every time. Frequency in the settings, or call it with ⌃⌥P.
+- **Advent calendar** – 24 doors (settings → 🗓️ Advent calendar), one per December day: new stickers for decoration mode, jokes and effects (golden snow, cookie rain, shooting stars, giant flakes, a light garland in disco mode, confetti, Santa, the snowplow) and a finale on the 24th. Missed doors can be opened later, opened ones replayed. A 🚪 in the menu bar and a daily bubble remind you while today's door is closed. The doors are defined in `i18n/strings.json` (`advent`).
 - **Languages** – German, English and Italian; follows the system language (fallback English) or can be chosen in the settings. All texts live in `i18n/strings.json` and are generated into Swift and JavaScript by `scripts/gen-i18n.js` (run automatically by the builds).
 - **Extras** – automatic Santa hats on all windows, optional sounds and speech, Christmas countdown in the menu bar, launch at login, 30/60 FPS.
 
@@ -72,6 +73,8 @@ The app icon is rendered by `scripts/make-icon.swift` into `Resources/AppIcon.ic
 open build/WinterWunder.app --args -WWDemo YES                 # place sample decorations, start a blizzard, call Santa
 open build/WinterWunder.app --args -WWSnapshotDir /some/dir    # after 40 s write overlay PNGs + report.txt
                                                                #   (-WWSnapshotDelay <s>, -WWSnapshotCount <n> for a series)
+open build/WinterWunder.app --args -WWAdventDay 24 -WWAdventShow YES   # simulate December 24 and open the calendar (separate test state)
+open build/WinterWunder.app --args -WWAdventDay 24 -WWAdventOpen 1,4,12 # open doors to watch their effects
 open build/WinterWunder.app --args -WWPlowTest YES             # cover the ground with snow and send the plow (-WWPlowScreen <i>)
 ```
 

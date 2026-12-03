@@ -12,6 +12,8 @@ async function translate(lang) {
 
 function apply(settings) {
   translate(settings.lang || 'en');
+  const p = settings.adventPending;
+  document.getElementById('adventBadge').textContent = p ? `· ${window.WWI18N.t(settings.lang || 'en', 'advent.badge', p)}` : '';
   for (const el of document.querySelectorAll('[data-key]')) {
     const v = settings[el.dataset.key];
     if (el.type === 'checkbox') el.checked = !!v;

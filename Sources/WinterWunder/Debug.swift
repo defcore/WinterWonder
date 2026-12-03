@@ -12,6 +12,17 @@ enum DebugTools {
         if d.bool(forKey: "WWDemo") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 2) { demo() }
         }
+        if let list = d.string(forKey: "WWAdventOpen") {
+            // Opens doors ("4" or "1,9,12", with -WWAdventDay) after the overlays are up, e.g. to watch effects.
+            let days = list.split(separator: ",").compactMap { Int($0) }.filter { (1...24).contains($0) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                let store = AdventStore.shared
+                for day in days { store.open(store.doors[day - 1]) }
+            }
+        }
+        if d.bool(forKey: "WWAdventShow") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { AdventWindow.shared.show() }
+        }
         if d.bool(forKey: "WWPlowTest") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 1) { plowTest() }
         }
@@ -80,6 +91,7 @@ enum DebugTools {
             let views: [(String, AnyView)] = [
                 ("settings", AnyView(SettingsView(scrollable: false))),
                 ("toolbar", AnyView(DecoToolbar())),
+                ("advent", AnyView(AdventCalendarView())),
             ]
             for (name, view) in views {
                 let renderer = ImageRenderer(content: view.environment(\.colorScheme, .dark).background(Color(white: 0.12)))

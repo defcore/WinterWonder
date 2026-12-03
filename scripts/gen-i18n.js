@@ -13,6 +13,12 @@ const LANGS = ['de', 'en', 'it'];
 for (const [key, v] of Object.entries(data.strings)) {
   for (const l of LANGS) if (typeof v[l] !== 'string') throw new Error(`Missing "${l}" for "${key}"`);
 }
+const KINDS = ['effect', 'sticker', 'joke', 'finale'];
+if (!Array.isArray(data.advent) || data.advent.length !== 24) throw new Error('advent needs exactly 24 doors');
+data.advent.forEach((d, i) => {
+  if (!KINDS.includes(d.kind)) throw new Error(`advent[${i}]: unknown kind "${d.kind}"`);
+  LANGS.forEach((l) => { if (typeof d[l] !== 'string') throw new Error(`Missing "${l}" in advent[${i}]`); });
+});
 for (const [name, list] of Object.entries(data.lists)) {
   list.forEach((v, i) => LANGS.forEach((l) => { if (typeof v[l] !== 'string') throw new Error(`Missing "${l}" in ${name}[${i}]`); }));
 }
@@ -31,6 +37,10 @@ for (const [name, list] of Object.entries(data.lists)) {
   for (const v of list) swift += `    [${LANGS.map((l) => q(v[l])).join(', ')}],\n`;
   swift += ']\n';
 }
+swift += '\n/// Advent calendar doors 1...24: kind, value (effect name or sticker emoji) and text per language.\n';
+swift += 'let wwAdvent: [(kind: String, value: String, texts: [String])] = [\n';
+for (const d of data.advent) swift += `    (${q(d.kind)}, ${q(d.value)}, [${LANGS.map((l) => q(d[l])).join(', ')}]),\n`;
+swift += ']\n';
 fs.writeFileSync(path.join(root, 'Sources', 'WinterWunder', 'Strings.generated.swift'), swift);
 
 // JavaScript (works as CommonJS module in the main process and as a plain script in renderers)
@@ -38,6 +48,7 @@ const js = `${header}(function (root) {
   'use strict';
   const STRINGS = ${JSON.stringify(data.strings, null, 2)};
   const LISTS = ${JSON.stringify(data.lists, null, 2)};
+  const ADVENT = ${JSON.stringify(data.advent, null, 2)};
   const LANGS = ${JSON.stringify(LANGS)};
 
   /** Maps a setting ('auto' | 'de' | 'en' | 'it') and a system locale to a supported language. */
@@ -58,10 +69,15 @@ const js = `${header}(function (root) {
     return (LISTS[name] || []).map((v) => v[lang] || v.en);
   }
 
-  const api = { LANGS, resolveLang, t, list };
+  /** Advent calendar doors as [{ day, kind, value, text }]. */
+  function advent(lang) {
+    return ADVENT.map((d, i) => ({ day: i + 1, kind: d.kind, value: d.value, text: d[lang] || d.en }));
+  }
+
+  const api = { LANGS, resolveLang, t, list, advent };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.WWI18N = api;
 })(this);
 `;
 fs.writeFileSync(path.join(root, 'windows', 'src', 'i18n.js'), js);
-console.log(`i18n: ${Object.keys(data.strings).length} strings, ${Object.keys(data.lists).length} lists`);
+console.log(`i18n: ${Object.keys(data.strings).length} strings, ${Object.keys(data.lists).length} lists, ${data.advent.length} advent doors`);

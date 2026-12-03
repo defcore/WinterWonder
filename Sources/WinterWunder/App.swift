@@ -33,6 +33,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateTitle() }
             .store(in: &cancellables)
+        AdventStore.shared.$opened
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.updateTitle() }
+            .store(in: &cancellables)
         timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateTitle() }
         }
@@ -42,7 +46,9 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         guard let button = item.button else { return }
         // $countdown publishes before the property is stored, so read it on the next run loop pass.
         DispatchQueue.main.async {
-            button.title = AppSettings.shared.countdown ? Countdown.shortText : "❄️"
+            let base = AppSettings.shared.countdown ? Countdown.shortText : "❄️"
+            // A door icon while today's advent calendar door is still closed.
+            button.title = AdventStore.shared.pending == nil ? base : base + " 🚪"
         }
     }
 
@@ -101,6 +107,7 @@ final class HotKeyCenter {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusBar: StatusBarController?
+    private var adventTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         _ = AppSettings.shared
@@ -114,6 +121,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotKeyCenter.shared.register(keyCode: kVK_ANSI_P, modifiers: mods) { PlowController.shared.callNow() }
 
         DebugTools.setUpFromLaunchArguments()
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { AdventStore.shared.remindIfNeeded() }
+        adventTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
+            MainActor.assumeIsolated { AdventStore.shared.remindIfNeeded() }
+        }
 
         if !UserDefaults.standard.bool(forKey: "welcomed") {
             UserDefaults.standard.set(true, forKey: "welcomed")

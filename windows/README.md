@@ -1,6 +1,6 @@
 # WinterWunder for Windows
 
-Windows port of WinterWunder, built with Electron. Same features as the macOS app: snow piling up on windows and on the taskbar, shoveling, shaking windows, baubles, stickers, Santa hats, snowmen, light strings, snowballs, Santa with presents, the snowplow. Snow bounces off window edges instead of drifting over the content (setting, on by default).
+Windows port of WinterWunder, built with Electron. Same features as the macOS app: snow piling up on windows and on the taskbar, shoveling, shaking windows, baubles, stickers, Santa hats, snowmen, light strings, snowballs, Santa with presents, the snowplow, the advent calendar (tray → Advent calendar). Snow bounces off window edges instead of drifting over the content (setting, on by default).
 
 The UI is available in German, English and Italian (system language by default, selectable in the settings; texts come from `../i18n/strings.json`).
 
@@ -32,7 +32,7 @@ npm run demo                    # sample decorations, blizzard and Santa
 npm run dist                    # Windows installers + portable zips into ./dist
 ```
 
-Debug flags: `--ww-demo`, `--ww-settings` (open settings on start), `--ww-fake-windows`, `--ww-snapshot=<dir>` (PNG of every overlay after 40 s, `WW_SNAPSHOT_DELAY` in ms), `--ww-plow-test` (snow on the ground, then the plow).
+Debug flags: `--ww-demo`, `--ww-settings` (open settings on start), `--ww-fake-windows`, `--ww-snapshot=<dir>` (PNG of every overlay after 40 s, `WW_SNAPSHOT_DELAY` in ms), `--ww-plow-test` (snow on the ground, then the plow), `--ww-advent` (open the advent calendar), `--ww-advent-day=<n>` (simulate a December day, separate test state), `--ww-advent-open=1,4,12` (open doors).
 
 ## How it works
 
@@ -40,6 +40,7 @@ Debug flags: `--ww-demo`, `--ww-settings` (open settings on start), `--ww-fake-w
 - `src/win32.js` – Win32 calls via [koffi](https://koffi.dev): `EnumWindows` (front-to-back order), `DwmGetWindowAttribute` for the visible frame and cloaking (other virtual desktops), `GetAsyncKeyState` for the shovel keys. No extra permissions are needed.
 - `src/overlay.js` – canvas renderer and simulation per display (snow height maps per window edge and for the taskbar, particles, decorations, light strings, Santa).
 - `src/settings.html` – settings UI.
+- `src/calendar.html` – advent calendar window; opened doors are stored in the settings file.
 
 ## Differences from the macOS version
 

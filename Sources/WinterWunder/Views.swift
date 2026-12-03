@@ -6,6 +6,7 @@ import SwiftUI
 struct DecoToolbar: View {
     @ObservedObject var state = AppState.shared
     @ObservedObject var settings = AppSettings.shared
+    @ObservedObject var advent = AdventStore.shared
 
     private let colors: [Color] = Tex.baubleColors.map { Color(nsColor: $0) }
 
@@ -55,8 +56,9 @@ struct DecoToolbar: View {
                         }
                     }
                 case .sticker:
-                    HStack(spacing: 2) {
-                        ForEach(AppState.stickers, id: \.self) { e in
+                    // Base stickers plus the ones unlocked in the advent calendar, in rows of 14.
+                    LazyVGrid(columns: Array(repeating: GridItem(.fixed(28), spacing: 2), count: 14), spacing: 2) {
+                        ForEach(AppState.stickers + advent.unlockedStickers, id: \.self) { e in
                             Text(e)
                                 .font(.system(size: 20))
                                 .padding(3)
@@ -69,6 +71,8 @@ struct DecoToolbar: View {
                     EmptyView()
                 }
             }
+            // Room for two sticker rows, so the panel keeps its size when switching tools.
+            .frame(minHeight: 62)
             Text(state.tool.hint + "  ·  " + L("hint.suffix"))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
@@ -85,6 +89,7 @@ struct DecoToolbar: View {
 struct SettingsView: View {
     @ObservedObject var settings = AppSettings.shared
     @ObservedObject var state = AppState.shared
+    @ObservedObject var advent = AdventStore.shared
     var close: () -> Void = {}
     /// Debug rendering uses `false` because ImageRenderer cannot draw ScrollView contents.
     var scrollable = true
@@ -204,6 +209,21 @@ struct SettingsView: View {
             .controlSize(.large)
             .buttonStyle(.borderedProminent)
             .tint(.red)
+            Button {
+                close()
+                AdventWindow.shared.show()
+            } label: {
+                HStack(spacing: 6) {
+                    Text(L("action.advent"))
+                    if let p = advent.pending {
+                        Text("· " + L("advent.badge", p)).foregroundStyle(.yellow)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .controlSize(.large)
+            .buttonStyle(.bordered)
+            .tint(.green)
             HStack(spacing: 8) {
                 Button { SnowWorld.shared.startBlizzard() } label: {
                     Text(L("action.blizzard")).frame(maxWidth: .infinity)

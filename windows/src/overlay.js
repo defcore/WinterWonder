@@ -38,6 +38,11 @@ let time = performance.now() / 1000;
 let blizzardUntil = 0;
 const isBlizzard = () => time < blizzardUntil;
 
+// Advent calendar effects (end times in seconds).
+const advent = { goldUntil: 0, giantUntil: 0, discoUntil: 0, starsUntil: 0, rainUntil: 0, rainEmojis: [], rainAcc: 0 };
+const stars = [];
+const lightMode = () => (time < advent.discoUntil ? 'disco' : S.lightMode);
+
 const mouse = { x: -9999, y: -9999, vx: 0, vy: 0, rawX: -9999, rawY: -9999 };
 let shovelKey = false;
 let decoShovel = false;
@@ -90,11 +95,23 @@ const softDot = () => sprite('dot', 16, 16, (g) => {
   g.fillRect(0, 0, 16, 16);
 });
 
-const crystal = () => sprite('crystal', 28, 28, (g) => {
+const goldDot = () => sprite('dot-gold', 16, 16, (g) => {
+  const gr = g.createRadialGradient(8, 8, 0, 8, 8, 8);
+  gr.addColorStop(0, 'rgba(255,236,170,1)');
+  gr.addColorStop(0.45, 'rgba(255,205,64,0.95)');
+  gr.addColorStop(1, 'rgba(255,205,64,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 16, 16);
+});
+
+const crystal = () => crystalSprite('#ffffff', 'rgba(178,216,255,0.9)');
+const goldCrystal = () => crystalSprite('#ffd04a', 'rgba(255,240,180,0.9)');
+
+const crystalSprite = (color, glow) => sprite(`crystal-${color}`, 28, 28, (g) => {
   g.translate(14, 14);
-  g.strokeStyle = '#fff';
+  g.strokeStyle = color;
   g.lineCap = 'round';
-  g.shadowColor = 'rgba(178,216,255,0.9)';
+  g.shadowColor = glow;
   g.shadowBlur = 2;
   for (let i = 0; i < 6; i++) {
     g.save();
@@ -604,10 +621,11 @@ function spawnFlakes(dt) {
   while (spawnAcc >= 1) {
     spawnAcc -= 1;
     if (particles.length > 1800) { spawnAcc = 0; break; }
-    const size = (1.5 + Math.pow(Math.random(), 2.2) * 5.5) * (S.flakeSize || 1);
-    const fall = (26 + size * 11) * (blizzard ? 1.7 : 1);
+    const base = (1.5 + Math.pow(Math.random(), 2.2) * 5.5) * (S.flakeSize || 1);
+    const fall = (26 + base * 11) * (blizzard ? 1.7 : 1);
+    const size = base * (time < advent.giantUntil ? 2.6 : 1);
     particles.push({
-      x: rnd(-150, W + 150) - wind * 4, y: -12, vx: wind * 0.5, vy: fall, size, clump: false,
+      x: rnd(-150, W + 150) - wind * 4, y: -12, vx: wind * 0.5, vy: fall, size, clump: false, gold: time < advent.goldUntil,
       phase: rnd(0, 100), sway: rnd(6, 22), spin: rnd(-1.5, 1.5), rot: rnd(0, Math.PI), px: 0, py: 0,
     });
   }
@@ -646,7 +664,7 @@ function updateParticles(dt) {
     if (vy > 0) {
       const hit = landing(p.x, y0, p.y);
       if (hit) {
-        addSnow(hit.s, p.x, p.size * (p.clump ? 1.1 : 0.25) * acc);
+        if (!p.emoji) addSnow(hit.s, p.x, p.size * (p.clump ? 1.1 : 0.25) * acc);
         particles[i] = particles[particles.length - 1];
         particles.pop();
         continue;
@@ -976,7 +994,7 @@ function breakString(l) {
 
 function bulbBrightness(l, i, n, t) {
   const fi = i;
-  switch (S.lightMode) {
+  switch (lightMode()) {
     case 'steady': return 0.95 + 0.05 * Math.sin(t * 7 + fi);
     case 'chase': return fract(fi / 3 - t * 0.9) < 0.34 ? 1 : 0.12;
     case 'pulse': return 0.2 + 0.8 * (0.5 + 0.5 * Math.sin(t * 2));
@@ -1130,6 +1148,91 @@ function scrapeGround(p, speed) {
   s.version++;
 }
 
+// ------------------------------------------------------------------ advent calendar effects
+
+function updateAdvent(dt) {
+  if (time < advent.rainUntil && advent.rainEmojis.length) {
+    advent.rainAcc += 5 * (W / 1440) * dt;
+    while (advent.rainAcc >= 1) {
+      advent.rainAcc -= 1;
+      particles.push({
+        x: rnd(20, W - 20), y: -20, vx: wind * 0.3, vy: rnd(70, 120), size: 5, clump: false,
+        emoji: advent.rainEmojis[(Math.random() * advent.rainEmojis.length) | 0],
+        phase: rnd(0, 100), sway: rnd(6, 22), spin: rnd(-1.5, 1.5), rot: rnd(0, Math.PI), px: 0, py: 0,
+      });
+    }
+  }
+  if (time < advent.starsUntil && Math.random() < dt * 1.3) {
+    const dir = Math.random() < 0.5 ? 1 : -1;
+    const dur = 1.1;
+    stars.push({
+      x: dir > 0 ? rnd(0, W * 0.6) : rnd(W * 0.4, W), y: rnd(H * 0.05, H * 0.3),
+      vx: (dir * rnd(500, 800)) / dur, vy: rnd(220, 380) / dur, age: 0, life: dur,
+    });
+  }
+  for (const s of stars) {
+    s.age += dt;
+    const k = s.age / s.life;
+    // Accelerating like the macOS ease-in.
+    s.x += s.vx * dt * 2 * k;
+    s.y += s.vy * dt * 2 * k;
+    for (let n = 0; n < 3; n++) {
+      fx.push({ kind: 'sparkle', x: s.x + rnd(-3, 3), y: s.y + rnd(-3, 3), vx: rnd(-8, 8), vy: rnd(-8, 8), g: 0, life: 0.6, age: 0, rot: 0, spin: 0 });
+    }
+  }
+  for (let i = stars.length - 1; i >= 0; i--) if (stars[i].age > stars[i].life) stars.splice(i, 1);
+}
+
+function drawStars() {
+  for (const s of stars) {
+    ctx.globalAlpha = clamp((s.life - s.age) / 0.4, 0, 1);
+    ctx.drawImage(glowSprite('#fff3b0'), s.x - 18, s.y - 18, 36, 36);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Garlands of lights along the top of the work area. */
+function giftLights() {
+  const top = DISPLAY.workArea.y - B.y + 4;
+  const width = W - 60;
+  const count = Math.max(2, Math.round(width / 420));
+  const step = width / count;
+  for (let i = 0; i < count; i++) {
+    const a = { x: 30 + i * step, y: top }, b = { x: 30 + (i + 1) * step, y: top };
+    addLights({ wid: null, ox: a.x, oy: a.y }, a, { wid: null, ox: b.x, oy: b.y }, b);
+  }
+}
+
+function confettiParty() {
+  for (let k = 0; k < 14; k++) {
+    setTimeout(() => burst(rnd(80, W - 80), rnd(80, H * 0.65), 'confetti', 60), k * 220);
+  }
+}
+
+window.ww.on('advent', ({ kind, value, displayId }) => {
+  const here = displayId === DISPLAY.id;
+  const effect = kind === 'effect' ? value : kind;
+  switch (effect) {
+    case 'sticker':
+      if (here && mouse.x >= 0 && mouse.x <= W && mouse.y >= 0 && mouse.y <= H) burst(mouse.x, mouse.y, 'sparkle', 20);
+      break;
+    case 'finale':
+      if (here) { callSanta(); confettiParty(); }
+      advent.goldUntil = time + 60;
+      advent.rainEmojis = ['🎁', '⭐️', '🍪', '🎄'];
+      advent.rainUntil = time + 30;
+      break;
+    case 'goldSnow': advent.goldUntil = time + 60; break;
+    case 'cookieRain': advent.rainEmojis = ['🍪']; advent.rainUntil = time + 40; break;
+    case 'santa': if (here) callSanta(); break;
+    case 'discoLights': if (here) giftLights(); advent.discoUntil = time + 60; break;
+    case 'shootingStars': advent.starsUntil = time + 15; break;
+    case 'plow': if (here) callPlow(); break;
+    case 'giantFlakes': advent.giantUntil = time + 60; break;
+    case 'confetti': if (here) confettiParty(); break;
+  }
+});
+
 // ------------------------------------------------------------------ effects & sound
 
 function burst(x, y, kind, count) {
@@ -1208,6 +1311,7 @@ function update(dt) {
   for (const s of activeSurfaces) if (s.active) relax(s, dt);
   applyShovel();
   spawnFlakes(dt);
+  updateAdvent(dt);
   updateParticles(dt);
 
   syncAutoHats();
@@ -1363,7 +1467,7 @@ function drawLights() {
       if (p.x < -40 || p.x > W + 40 || p.y < -40 || p.y > H + 40) continue;
       const ang = lightAngle(l, tt) + (i % 2 === 0 ? 0.22 : -0.22);
       let color = pal[(i + l.seed) % pal.length];
-      if (S.lightMode === 'disco') color = hueColor(fract(t * 0.3 + i * 0.13));
+      if (lightMode() === 'disco') color = hueColor(fract(t * 0.3 + i * 0.13));
       const b = bulbBrightness(l, i, n, t);
       const gx = p.x - Math.sin(ang) * 9, gy = p.y + Math.cos(ang) * 9;
       ctx.globalAlpha = b * bright * 0.85;
@@ -1379,20 +1483,25 @@ function drawLights() {
 }
 
 function drawParticles() {
-  const dot = softDot(), cr = crystal();
   for (const p of particles) {
-    if (p.x < -10 || p.x > W + 10 || p.y < -10 || p.y > H + 10) continue;
-    if (!p.clump && p.size > 4.6) {
+    if (p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) continue;
+    if (p.emoji) {
+      ctx.globalAlpha = 1;
+      ctx.setTransform(dpr, 0, 0, dpr, p.x * dpr, p.y * dpr);
+      ctx.rotate(p.rot);
+      ctx.drawImage(emojiSprite(p.emoji, 26), -13, -13, 26, 26);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    } else if (!p.clump && p.size > 4.6) {
       const s = p.size * 2.4;
       ctx.globalAlpha = 1;
       ctx.setTransform(dpr, 0, 0, dpr, p.x * dpr, p.y * dpr);
       ctx.rotate(p.rot);
-      ctx.drawImage(cr, -s / 2, -s / 2, s, s);
+      ctx.drawImage(p.gold ? goldCrystal() : crystal(), -s / 2, -s / 2, s, s);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     } else {
       const s = p.size * (p.clump ? 1.6 : 1.25);
       ctx.globalAlpha = p.clump ? 1 : Math.min(1, 0.7 + p.size * 0.05);
-      ctx.drawImage(dot, p.x - s / 2, p.y - s / 2, s, s);
+      ctx.drawImage(p.gold ? goldDot() : softDot(), p.x - s / 2, p.y - s / 2, s, s);
     }
   }
   ctx.globalAlpha = 1;
@@ -1581,6 +1690,7 @@ function draw() {
   drawLights();
   drawParticles();
   drawFx();
+  drawStars();
   drawPlow();
   drawSanta();
   drawPopups();
@@ -1635,7 +1745,7 @@ function renderToolbar() {
       optionsEl.appendChild(s);
     });
   } else if (deco.tool === 'sticker') {
-    for (const e of STICKERS) {
+    for (const e of [...STICKERS, ...(S.unlockedStickers || [])]) {
       const s = document.createElement('span');
       s.className = 'sticker' + (deco.sticker === e ? ' sel' : '');
       s.textContent = e;
@@ -1703,9 +1813,9 @@ window.ww.on('tick', (p) => {
 });
 
 window.ww.on('settings', (s) => {
-  const langChanged = s.lang !== S.lang;
+  const toolbarChanged = s.lang !== S.lang || (s.unlockedStickers || []).join() !== (S.unlockedStickers || []).join();
   S = s;
-  if (langChanged) renderToolbar();
+  if (toolbarChanged) renderToolbar();
 });
 
 window.ww.on('deco', (d) => {
@@ -1715,13 +1825,16 @@ window.ww.on('deco', (d) => {
   if (changedOn || d.on) renderToolbar();
 });
 
-window.ww.on('action', ({ name, displayId }) => {
+window.ww.on('action', ({ name, displayId, day }) => {
   switch (name) {
     case 'blizzard': blizzardUntil = time + 30; break;
     case 'clearSnow': clearSnow(); break;
     case 'clearDeco': ornaments.length = 0; lights.length = 0; popups.length = 0; break;
     case 'santa': if (displayId === DISPLAY.id) callSanta(); break;
     case 'plow': if (displayId === DISPLAY.id) callPlow(); break;
+    case 'adventReminder':
+      if (displayId === DISPLAY.id) say(tr('advent.reminder.win', day), W / 2, H / 2 - 40, 9);
+      break;
     case 'welcome':
       if (displayId === DISPLAY.id) say(tr('welcome.win'), W / 2, H / 2 - 120, 8);
       break;

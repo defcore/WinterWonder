@@ -30,6 +30,9 @@
   button:hover { background: rgba(255,255,255,0.14); }
   button.primary { background: var(--accent); border-color: transparent; font-weight: 600; padding: 10px; font-size: 14px; }
   button.primary:hover { background: #f04848; }
+  button.advent { background: rgba(47, 174, 98, 0.25); border-color: rgba(47, 174, 98, 0.7); padding: 9px; font-size: 13.5px; }
+  button.advent:hover { background: rgba(47, 174, 98, 0.4); }
+  #adventBadge { color: #ffd15a; }
   h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 9px; }
   label.line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -58,6 +61,7 @@
 <main>
   <div class="actions">
     <button class="primary" data-action="deco">🎨 <span data-i18n="action.decorate"></span></button>
+    <button class="advent" data-action="advent"><span data-i18n="action.advent"></span> <span id="adventBadge"></span></button>
     <div class="row">
       <button data-action="blizzard" data-i18n="action.blizzard"></button>
       <button data-action="clearSnow" data-i18n="action.clearSnow"></button>

@@ -11,6 +11,8 @@ final class Particle {
     var sway: CGFloat
     var spin: CGFloat
     var isClump: Bool
+    /// Emoji rain from the advent calendar: drawn as emoji, adds no snow when it lands.
+    var isEmoji = false
     var push = CGVector.zero
 
     init(node: SKSpriteNode, pos: CGPoint, vel: CGVector, size: CGFloat, isClump: Bool) {
@@ -75,6 +77,7 @@ final class OverlayScene: SKScene {
     private let plowView = PlowView()
 
     private var spawnAcc: CGFloat = 0
+    private var emojiAcc: CGFloat = 0
     private var lastTime: TimeInterval = 0
 
     private let shovelCursor = SKSpriteNode(texture: Tex.emoji("🪏"), size: CGSize(width: 40, height: 40))
@@ -127,6 +130,7 @@ final class OverlayScene: SKScene {
         lastTime = now
 
         spawnFlakes(dt: dt)
+        spawnAdventExtras(dt: dt)
         for c in world.takeClumps(in: screenFrame.insetBy(dx: -6, dy: -6)) {
             addParticle(pos: c.pos, vel: c.vel, size: c.size, isClump: true)
         }
@@ -150,18 +154,68 @@ final class OverlayScene: SKScene {
         if blizzard { rate = max(rate, 60) * 3.5 }
         spawnAcc += rate * dt
         let wind = world.windSpeed
+        let tint: NSColor? = world.time < AdventEffects.goldUntil ? AdventEffects.gold : nil
+        let giant: CGFloat = world.time < AdventEffects.giantUntil ? 2.6 : 1
         while spawnAcc >= 1 {
             spawnAcc -= 1
             guard particles.count < maxParticles else { spawnAcc = 0; break }
             let r = CGFloat.random(in: 0...1)
-            let size = (1.5 + pow(r, 2.2) * 5.5) * CGFloat(settings.flakeSize)
+            let base = (1.5 + pow(r, 2.2) * 5.5) * CGFloat(settings.flakeSize)
             let x = CGFloat.rnd(screenFrame.minX - 150, screenFrame.maxX + 150) - wind * 4
-            let fall = (26 + size * 11) * (blizzard ? 1.7 : 1)
-            addParticle(pos: CGPoint(x: x, y: screenFrame.maxY + 12), vel: CGVector(dx: wind * 0.5, dy: -fall), size: size, isClump: false)
+            let fall = (26 + base * 11) * (blizzard ? 1.7 : 1)
+            addParticle(pos: CGPoint(x: x, y: screenFrame.maxY + 12), vel: CGVector(dx: wind * 0.5, dy: -fall),
+                        size: base * giant, isClump: false, tint: tint)
         }
     }
 
-    private func addParticle(pos: CGPoint, vel: CGVector, size: CGFloat, isClump: Bool) {
+    /// Emoji rain and shooting stars from the advent calendar.
+    private func spawnAdventExtras(dt: CGFloat) {
+        let now = world.time
+        if now < AdventEffects.rainUntil, !AdventEffects.rainEmojis.isEmpty {
+            emojiAcc += 5 * screenFrame.width / 1440 * dt
+            while emojiAcc >= 1 {
+                emojiAcc -= 1
+                let x = CGFloat.rnd(screenFrame.minX + 20, screenFrame.maxX - 20)
+                addParticle(pos: CGPoint(x: x, y: screenFrame.maxY + 20), vel: CGVector(dx: world.windSpeed * 0.3, dy: -.rnd(70, 120)),
+                            size: 5, isClump: false, emoji: AdventEffects.rainEmojis.randomElement())
+            }
+        }
+        if now < AdventEffects.starsUntil, CGFloat.random(in: 0...1) < dt * 1.3 {
+            spawnShootingStar()
+        }
+    }
+
+    private func spawnShootingStar() {
+        let dir: CGFloat = Bool.random() ? 1 : -1
+        let start = CGPoint(x: dir > 0 ? .rnd(0, size.width * 0.6) : .rnd(size.width * 0.4, size.width),
+                            y: .rnd(size.height * 0.7, size.height * 0.95))
+        let star = SKSpriteNode(texture: Tex.sparkle, size: CGSize(width: 28, height: 28))
+        star.color = NSColor(red: 1, green: 0.95, blue: 0.7, alpha: 1)
+        star.colorBlendFactor = 0.5
+        star.position = start
+        star.zPosition = 46
+        let trail = SKEmitterNode()
+        trail.particleTexture = Tex.softDot
+        trail.particleBirthRate = 160
+        trail.particleLifetime = 0.7
+        trail.particleAlpha = 0.9
+        trail.particleAlphaSpeed = -1.3
+        trail.particleScale = 0.35
+        trail.particleScaleSpeed = -0.4
+        trail.particleSpeed = 8
+        trail.emissionAngleRange = .pi * 2
+        trail.particleColor = AdventEffects.gold
+        trail.particleColorBlendFactor = 1
+        trail.targetNode = fxLayer
+        star.addChild(trail)
+        fxLayer.addChild(star)
+        let move = SKAction.moveBy(x: dir * .rnd(500, 800), y: -.rnd(220, 380), duration: 1.1)
+        move.timingMode = .easeIn
+        let fade = SKAction.sequence([.wait(forDuration: 0.7), .fadeOut(withDuration: 0.4)])
+        star.run(.sequence([.group([move, fade, .rotate(byAngle: 6, duration: 1.1)]), .removeFromParent()]))
+    }
+
+    private func addParticle(pos: CGPoint, vel: CGVector, size: CGFloat, isClump: Bool, tint: NSColor? = nil, emoji: String? = nil) {
         guard particles.count < maxParticles + 200 else { return }
         let node: SKSpriteNode
         if let n = pool.popLast() {
@@ -171,14 +225,25 @@ final class OverlayScene: SKScene {
             node = SKSpriteNode()
             particleLayer.addChild(node)
         }
-        let crystal = !isClump && size > 4.6
-        node.texture = crystal ? Tex.crystal : Tex.softDot
-        let visual = crystal ? size * 2.4 : size * (isClump ? 1.6 : 1.25)
-        node.size = CGSize(width: visual, height: visual)
-        node.alpha = isClump ? 1 : min(1, 0.7 + size * 0.05)
+        if let emoji {
+            node.texture = Tex.emoji(emoji)
+            node.size = CGSize(width: 26, height: 26)
+            node.alpha = 1
+            node.colorBlendFactor = 0
+        } else {
+            let crystal = !isClump && size > 4.6
+            node.texture = crystal ? Tex.crystal : Tex.softDot
+            let visual = crystal ? size * 2.4 : size * (isClump ? 1.6 : 1.25)
+            node.size = CGSize(width: visual, height: visual)
+            node.alpha = isClump ? 1 : min(1, 0.7 + size * 0.05)
+            node.color = tint ?? .white
+            node.colorBlendFactor = tint == nil ? 0 : 0.9
+        }
         node.zRotation = .rnd(0, .pi)
         node.position = local(pos)
-        particles.append(Particle(node: node, pos: pos, vel: vel, size: size, isClump: isClump))
+        let p = Particle(node: node, pos: pos, vel: vel, size: size, isClump: isClump)
+        p.isEmoji = emoji != nil
+        particles.append(p)
     }
 
     private func updateParticles(dt: CGFloat, now: TimeInterval) {
@@ -226,7 +291,7 @@ final class OverlayScene: SKScene {
             p.pos.y += vy * dt
 
             if vy < 0, let (s, _) = world.landing(x: p.pos.x, y0: y0, y1: p.pos.y, screen: screenFrame) {
-                world.addSnow(s, x: p.pos.x, amount: p.size * (p.isClump ? 1.1 : 0.25) * accumulation)
+                if !p.isEmoji { world.addSnow(s, x: p.pos.x, amount: p.size * (p.isClump ? 1.1 : 0.25) * accumulation) }
                 recycle(at: i)
                 continue
             }
@@ -240,7 +305,7 @@ final class OverlayScene: SKScene {
             }
             if !p.isClump {
                 if p.pos.x < minX - 220 { p.pos.x += span } else if p.pos.x > maxX + 220 { p.pos.x -= span }
-                if p.size > 4.6 { p.node.zRotation += p.spin * dt }
+                if p.size > 4.6 || p.isEmoji { p.node.zRotation += p.spin * dt }
             }
             p.node.position = CGPoint(x: p.pos.x - origin.x, y: p.pos.y - origin.y)
             i += 1
@@ -481,7 +546,7 @@ final class OverlayScene: SKScene {
     private func syncLights(now: TimeInterval) {
         var seen = Set<UUID>()
         let colors = settings.lightPalette.colors
-        let mode = settings.lightMode
+        let mode = world.time < AdventEffects.discoUntil ? .disco : settings.lightMode
         let bright = CGFloat(settings.lightBrightness)
         let t = CGFloat(now) * (0.3 + CGFloat(settings.lightSpeed) * 2.4)
         for l in store.lights {

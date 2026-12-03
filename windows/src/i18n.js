@@ -337,6 +337,76 @@
     "en": "Santa",
     "it": "Babbo Natale"
   },
+  "action.advent": {
+    "de": "🗓️ Adventskalender",
+    "en": "🗓️ Advent calendar",
+    "it": "🗓️ Calendario dell'Avvento"
+  },
+  "advent.title": {
+    "de": "Adventskalender",
+    "en": "Advent calendar",
+    "it": "Calendario dell'Avvento"
+  },
+  "advent.door": {
+    "de": "Türchen %d",
+    "en": "Door %d",
+    "it": "Casella %d"
+  },
+  "advent.badge": {
+    "de": "Türchen %d wartet!",
+    "en": "Door %d is waiting!",
+    "it": "La casella %d ti aspetta!"
+  },
+  "advent.before": {
+    "de": "Der Adventskalender startet am 1. Dezember. 🗓️",
+    "en": "The advent calendar starts on December 1. 🗓️",
+    "it": "Il calendario dell'Avvento inizia il 1° dicembre. 🗓️"
+  },
+  "advent.today": {
+    "de": "Heute ist Türchen %d dran! 🚪",
+    "en": "Today it's door %d! 🚪",
+    "it": "Oggi tocca alla casella %d! 🚪"
+  },
+  "advent.tomorrow": {
+    "de": "Morgen geht Türchen %d auf. Bis dann! 👋",
+    "en": "Door %d opens tomorrow. See you then! 👋",
+    "it": "Domani si apre la casella %d. A domani! 👋"
+  },
+  "advent.missed": {
+    "de": "Verpasste Türchen kannst du jederzeit nachholen.",
+    "en": "You can open missed doors any time.",
+    "it": "Puoi aprire le caselle perse quando vuoi."
+  },
+  "advent.allOpen": {
+    "de": "Alle 24 Türchen sind offen. Frohe Weihnachten! 🎄",
+    "en": "All 24 doors are open. Merry Christmas! 🎄",
+    "it": "Tutte le 24 caselle sono aperte. Buon Natale! 🎄"
+  },
+  "advent.locked": {
+    "de": "Türchen %d ist noch zu – Geduld bis zum %d. Dezember! 😉",
+    "en": "Door %d is still closed – wait until December %d! 😉",
+    "it": "La casella %d è ancora chiusa – pazienta fino al %d dicembre! 😉"
+  },
+  "advent.hint": {
+    "de": "Klick auf ein Türchen. Geöffnete Türchen kannst du nochmal anklicken.",
+    "en": "Click a door. You can click opened doors again.",
+    "it": "Clicca su una casella. Puoi cliccare di nuovo quelle già aperte."
+  },
+  "advent.reminder.mac": {
+    "de": "🚪 Türchen %d wartet! Menüleiste → 🗓️ Adventskalender",
+    "en": "🚪 Door %d is waiting! Menu bar → 🗓️ Advent calendar",
+    "it": "🚪 La casella %d ti aspetta! Barra dei menu → 🗓️ Calendario dell'Avvento"
+  },
+  "advent.reminder.win": {
+    "de": "🚪 Türchen %d wartet! Tray-Symbol → 🗓️ Adventskalender",
+    "en": "🚪 Door %d is waiting! Tray icon → 🗓️ Advent calendar",
+    "it": "🚪 La casella %d ti aspetta! Icona nella barra → 🗓️ Calendario dell'Avvento"
+  },
+  "tray.advent": {
+    "de": "Adventskalender 🗓️",
+    "en": "Advent calendar 🗓️",
+    "it": "Calendario dell'Avvento 🗓️"
+  },
   "set.plow": {
     "de": "Schneepflug",
     "en": "Snowplow",
@@ -666,6 +736,176 @@
     }
   ]
 };
+  const ADVENT = [
+  {
+    "kind": "effect",
+    "value": "goldSnow",
+    "de": "Willkommen im Advent! Eine Minute lang fällt glitzernder Goldschnee. ✨",
+    "en": "Welcome to Advent! For one minute, sparkling golden snow is falling. ✨",
+    "it": "Benvenuto nell'Avvento! Per un minuto cade neve dorata scintillante. ✨"
+  },
+  {
+    "kind": "sticker",
+    "value": "🦊",
+    "de": "Neuer Sticker: der Fuchs 🦊 – du findest ihn im Deko-Modus.",
+    "en": "New sticker: the fox 🦊 – you'll find it in decoration mode.",
+    "it": "Nuovo adesivo: la volpe 🦊 – la trovi nella modalità decorazione."
+  },
+  {
+    "kind": "joke",
+    "value": "",
+    "de": "Was ist weiß und rennt den Berg hinauf? – Eine Lawine mit Heimweh. 🏔️",
+    "en": "What's white and runs up the mountain? – A homesick avalanche. 🏔️",
+    "it": "Cos'è bianco e corre su per la montagna? – Una valanga che ha nostalgia di casa. 🏔️"
+  },
+  {
+    "kind": "effect",
+    "value": "cookieRain",
+    "de": "Es regnet Kekse! 🍪 Frisch aus der Weihnachtsbäckerei.",
+    "en": "It's raining cookies! 🍪 Fresh from Santa's bakery.",
+    "it": "Piovono biscotti! 🍪 Appena sfornati."
+  },
+  {
+    "kind": "sticker",
+    "value": "🧣",
+    "de": "Neuer Sticker: der Schal 🧣 – damit kein Fenster friert.",
+    "en": "New sticker: the scarf 🧣 – so no window gets cold.",
+    "it": "Nuovo adesivo: la sciarpa 🧣 – così nessuna finestra prende freddo."
+  },
+  {
+    "kind": "effect",
+    "value": "santa",
+    "de": "Heute ist Nikolaus! 🎅 Er kommt gleich vorbeigeflogen.",
+    "en": "It's St. Nicholas Day! 🎅 He's about to fly by.",
+    "it": "Oggi è San Nicola! 🎅 Sta per passare in volo."
+  },
+  {
+    "kind": "joke",
+    "value": "",
+    "de": "Wie nennt man einen Schneemann im Juli? – Pfütze. 💧",
+    "en": "What do you call a snowman in July? – A puddle. 💧",
+    "it": "Come si chiama un pupazzo di neve a luglio? – Pozzanghera. 💧"
+  },
+  {
+    "kind": "sticker",
+    "value": "🐻‍❄️",
+    "de": "Neuer Sticker: der Eisbär 🐻‍❄️ – kuschelig und kälteerprobt.",
+    "en": "New sticker: the polar bear 🐻‍❄️ – cuddly and cold-proof.",
+    "it": "Nuovo adesivo: l'orso polare 🐻‍❄️ – morbido e a prova di freddo."
+  },
+  {
+    "kind": "effect",
+    "value": "discoLights",
+    "de": "Geschenk: eine Lichterkette oben am Bildschirm – eine Minute lang im Disco-Modus! 🪩",
+    "en": "A gift: a string of lights along the top of the screen – in disco mode for one minute! 🪩",
+    "it": "Un regalo: una catena di luci in cima allo schermo – per un minuto in modalità disco! 🪩"
+  },
+  {
+    "kind": "joke",
+    "value": "",
+    "de": "Der Weihnachtsmann prüft seine Liste zweimal. Das erste Code-Review der Geschichte. 📋",
+    "en": "Santa checks his list twice. History's first code review. 📋",
+    "it": "Babbo Natale controlla la lista due volte. La prima code review della storia. 📋"
+  },
+  {
+    "kind": "sticker",
+    "value": "🦔",
+    "de": "Neuer Sticker: der Igel 🦔 – hält Winterschlaf auf deinem Fenster.",
+    "en": "New sticker: the hedgehog 🦔 – hibernating on your window.",
+    "it": "Nuovo adesivo: il riccio 🦔 – va in letargo sulla tua finestra."
+  },
+  {
+    "kind": "effect",
+    "value": "shootingStars",
+    "de": "Sternschnuppen! 🌠 Schnell, wünsch dir was.",
+    "en": "Shooting stars! 🌠 Quick, make a wish.",
+    "it": "Stelle cadenti! 🌠 Presto, esprimi un desiderio."
+  },
+  {
+    "kind": "joke",
+    "value": "",
+    "de": "Warum kann der Weihnachtsbaum nicht stricken? – Er lässt ständig die Nadeln fallen. 🎄",
+    "en": "Why can't the Christmas tree knit? – It keeps dropping its needles. 🎄",
+    "it": "Perché l'albero di Natale non sa lavorare a maglia? – Perde sempre gli aghi. 🎄"
+  },
+  {
+    "kind": "effect",
+    "value": "plow",
+    "de": "Sonderschicht beim Winterdienst! 🚜 Der Schneepflug ist unterwegs.",
+    "en": "Extra shift for the snow crew! 🚜 The snowplow is on its way.",
+    "it": "Turno extra per lo spazzaneve! 🚜 Sta arrivando."
+  },
+  {
+    "kind": "sticker",
+    "value": "🎺",
+    "de": "Neuer Sticker: die Trompete 🎺 – für festliche Fanfaren.",
+    "en": "New sticker: the trumpet 🎺 – for festive fanfares.",
+    "it": "Nuovo adesivo: la tromba 🎺 – per fanfare di festa."
+  },
+  {
+    "kind": "joke",
+    "value": "",
+    "de": "Sagt ein Schneemann zum anderen: „Riechst du auch Karotten?“ 🥕",
+    "en": "One snowman says to the other: “Do you smell carrots too?” 🥕",
+    "it": "Un pupazzo di neve dice all'altro: «Senti anche tu odore di carote?» 🥕"
+  },
+  {
+    "kind": "effect",
+    "value": "giantFlakes",
+    "de": "Riesenflocken! ❄️ Eine Minute lang schneit es in XXL.",
+    "en": "Giant flakes! ❄️ For one minute, the snow comes in XXL.",
+    "it": "Fiocchi giganti! ❄️ Per un minuto nevica in formato XXL."
+  },
+  {
+    "kind": "sticker",
+    "value": "🛷",
+    "de": "Neuer Sticker: der Schlitten 🛷 – die Rodelbahn auf dem Fenster ist eröffnet!",
+    "en": "New sticker: the sled 🛷 – the window slope is open!",
+    "it": "Nuovo adesivo: lo slittino 🛷 – la pista sulla finestra è aperta!"
+  },
+  {
+    "kind": "joke",
+    "value": "",
+    "de": "Warum verlieren Rentiere immer beim Verstecken? – Rudolphs Nase verrät alle. 🔴",
+    "en": "Why do reindeer always lose at hide and seek? – Rudolph's nose gives them all away. 🔴",
+    "it": "Perché le renne perdono sempre a nascondino? – Il naso di Rudolph le tradisce tutte. 🔴"
+  },
+  {
+    "kind": "effect",
+    "value": "confetti",
+    "de": "Nur noch vier Tage! 🎉 Zeit für eine Runde Konfetti.",
+    "en": "Only four days to go! 🎉 Time for some confetti.",
+    "it": "Mancano solo quattro giorni! 🎉 È ora di un po' di coriandoli."
+  },
+  {
+    "kind": "sticker",
+    "value": "🍊",
+    "de": "Neuer Sticker: die Mandarine 🍊 – der Duft von Weihnachten.",
+    "en": "New sticker: the tangerine 🍊 – the scent of Christmas.",
+    "it": "Nuovo adesivo: il mandarino 🍊 – il profumo del Natale."
+  },
+  {
+    "kind": "joke",
+    "value": "",
+    "de": "Wie viele Elfen braucht man, um eine Glühbirne zu wechseln? – Keine. Sie tauschen gleich die ganze Lichterkette. 💡",
+    "en": "How many elves does it take to change a light bulb? – None. They swap the whole string of lights. 💡",
+    "it": "Quanti elfi servono per cambiare una lampadina? – Nessuno. Cambiano direttamente tutta la catena di luci. 💡"
+  },
+  {
+    "kind": "joke",
+    "value": "",
+    "de": "Bug-Report vom Weihnachtsmann: „Schornstein funktioniert nicht.“ Status: Works on my roof. 🏠",
+    "en": "Santa's bug report: “Chimney doesn't work.” Status: works on my roof. 🏠",
+    "it": "Bug report di Babbo Natale: «Il camino non funziona.» Stato: sul mio tetto funziona. 🏠"
+  },
+  {
+    "kind": "finale",
+    "value": "👼",
+    "de": "Frohe Weihnachten! 🎄 Als letztes Geschenk gibt's den Engel-Sticker 👼 – und eine Konfetti-Party.",
+    "en": "Merry Christmas! 🎄 The last gift is the angel sticker 👼 – plus a confetti party.",
+    "it": "Buon Natale! 🎄 L'ultimo regalo è l'adesivo dell'angelo 👼 – e una festa di coriandoli."
+  }
+];
   const LANGS = ["de","en","it"];
 
   /** Maps a setting ('auto' | 'de' | 'en' | 'it') and a system locale to a supported language. */
@@ -686,7 +926,12 @@
     return (LISTS[name] || []).map((v) => v[lang] || v.en);
   }
 
-  const api = { LANGS, resolveLang, t, list };
+  /** Advent calendar doors as [{ day, kind, value, text }]. */
+  function advent(lang) {
+    return ADVENT.map((d, i) => ({ day: i + 1, kind: d.kind, value: d.value, text: d[lang] || d.en }));
+  }
+
+  const api = { LANGS, resolveLang, t, list, advent };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.WWI18N = api;
 })(this);

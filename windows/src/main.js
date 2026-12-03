@@ -27,8 +27,10 @@ const DEFAULTS = {
 
 const lang = () => i18n.resolveLang(settings.language, app.getLocale());
 const tr = (key, ...args) => i18n.t(lang(), key, ...args);
-/** Settings as sent to renderers, including the resolved UI language. */
-const publicSettings = () => ({ ...settings, lang: lang() });
+/** Settings as sent to renderers, including the resolved UI language and advent calendar state. */
+const publicSettings = () => ({
+  ...settings, lang: lang(), unlockedStickers: unlockedStickers(), adventPending: adventPending(),
+});
 
 let settingsFile;
 let settings = { ...DEFAULTS };
@@ -213,11 +215,14 @@ function action(name) {
 
 function updateTray() {
   if (!tray) return;
-  tray.setToolTip(`WinterWunder – ${countdownText()}`);
+  const pending = adventPending();
+  const badge = pending ? ` – ${tr('advent.badge', pending)}` : '';
+  tray.setToolTip(`WinterWunder – ${countdownText()}${badge}`);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: countdownText(), enabled: false },
     { type: 'separator' },
     { label: tr('tray.settings'), click: openSettings },
+    { label: tr('tray.advent') + badge, click: openAdvent },
     { label: deco.on ? tr('tray.stopDecorating') : tr('tray.decorate'), click: () => setDeco(!deco.on) },
     { label: tr('tray.snowfall'), type: 'checkbox', checked: settings.snowEnabled, click: (i) => setSetting('snowEnabled', i.checked) },
     { label: tr('tray.blizzard'), click: () => action('blizzard') },
@@ -240,6 +245,91 @@ function createTray() {
   setInterval(updateTray, 30 * 60 * 1000);
 }
 
+// ---------------------------------------------------------------- advent calendar
+
+// --ww-advent-day=<n> simulates a December day for testing; its state is kept apart from the real one.
+const ADVENT_DEBUG_DAY = Number((ARGS.find((a) => a.startsWith('--ww-advent-day=')) || '').split('=')[1]) || 0;
+const ADVENT_DOORS = i18n.advent('en');
+let adventWindow = null;
+
+/** Day of December today (1...31), or 0 outside December. */
+function adventToday() {
+  if (ADVENT_DEBUG_DAY) return ADVENT_DEBUG_DAY;
+  const d = new Date();
+  return d.getMonth() === 11 ? d.getDate() : 0;
+}
+
+const adventKey = () => (ADVENT_DEBUG_DAY ? 'debug' : String(new Date().getFullYear()));
+const adventOpened = () => (settings.adventOpened || {})[adventKey()] || [];
+
+/** Today's door while it is still closed, otherwise 0. */
+function adventPending() {
+  const t = adventToday();
+  return t >= 1 && t <= 24 && !adventOpened().includes(t) ? t : 0;
+}
+
+function unlockedStickers() {
+  const opened = adventOpened();
+  return ADVENT_DOORS.filter((d) => opened.includes(d.day) && (d.kind === 'sticker' || d.kind === 'finale')).map((d) => d.value);
+}
+
+const adventState = () => ({
+  year: new Date().getFullYear(), today: adventToday(), opened: adventOpened(), pending: adventPending(), lang: lang(),
+});
+
+/** Opens (or replays) a door and plays its surprise on the overlays. */
+function openAdventDoor(day) {
+  if (!(day >= 1 && day <= 24) || day > adventToday()) return adventState();
+  const door = ADVENT_DOORS[day - 1];
+  const opened = adventOpened();
+  if (!opened.includes(day)) {
+    settings.adventOpened = { ...(settings.adventOpened || {}), [adventKey()]: [...opened, day].sort((a, b) => a - b) };
+    saveSettings();
+    if (door.kind === 'sticker' || door.kind === 'finale') {
+      deco = { ...deco, sticker: door.value };
+      broadcast('deco', deco);
+    }
+    broadcast('settings', publicSettings());
+    settingsWindow?.webContents.send('settings', publicSettings());
+    updateTray();
+  }
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  broadcast('advent', { kind: door.kind, value: door.value, displayId: display.id });
+  adventWindow?.webContents.send('advent:state', adventState());
+  return adventState();
+}
+
+/** Shows a bubble once per day while today's door is still closed. */
+function remindAdvent() {
+  const p = adventPending();
+  if (!p) return;
+  const stamp = `${adventKey()}-${p}`;
+  const key = ADVENT_DEBUG_DAY ? 'adventRemindedDebug' : 'adventReminded';
+  if (settings[key] === stamp) return;
+  settings[key] = stamp;
+  saveSettings();
+  const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  broadcast('action', { name: 'adventReminder', displayId: display.id, day: p });
+}
+
+function openAdvent() {
+  if (adventWindow && !adventWindow.isDestroyed()) {
+    adventWindow.show();
+    adventWindow.focus();
+    return;
+  }
+  adventWindow = new BrowserWindow({
+    width: 600, height: 585, useContentSize: true, resizable: false, maximizable: false, fullscreenable: false,
+    title: tr('advent.title'), autoHideMenuBar: true, show: false, backgroundColor: '#4a0d14',
+    icon: path.join(ASSETS, 'icon.png'),
+    webPreferences: { preload: PRELOAD },
+  });
+  adventWindow.setMenu(null);
+  adventWindow.loadFile(path.join(__dirname, 'calendar.html'));
+  adventWindow.once('ready-to-show', () => adventWindow.show());
+  adventWindow.on('closed', () => { adventWindow = null; });
+}
+
 // ---------------------------------------------------------------- IPC
 
 ipcMain.handle('settings:get', () => publicSettings());
@@ -251,7 +341,13 @@ ipcMain.on('deco:tool', (_e, patch) => {
   deco = { ...deco, ...patch };
   broadcast('deco', deco);
 });
-ipcMain.on('action', (_e, name) => (name === 'quit' ? app.quit() : action(name)));
+ipcMain.on('action', (_e, name) => {
+  if (name === 'quit') app.quit();
+  else if (name === 'advent') openAdvent();
+  else action(name);
+});
+ipcMain.handle('advent:get', () => adventState());
+ipcMain.handle('advent:open', (_e, day) => openAdventDoor(Number(day)));
 
 // ---------------------------------------------------------------- debug helpers
 
@@ -259,6 +355,9 @@ function scheduleDebug() {
   if (DEMO) setTimeout(() => broadcast('demo', {}), 3000);
   if (ARGS.includes('--ww-plow-test')) setTimeout(() => broadcast('plowTest', {}), 2000);
   if (ARGS.includes('--ww-deco')) setTimeout(() => setDeco(true), 2000);
+  if (ARGS.includes('--ww-advent')) setTimeout(openAdvent, 1000);
+  const openList = (ARGS.find((a) => a.startsWith('--ww-advent-open=')) || '').split('=')[1];
+  if (openList) setTimeout(() => openList.split(',').forEach((d) => openAdventDoor(Number(d))), 3000);
   if (SNAPSHOT_DIR) {
     setTimeout(async () => {
       fs.mkdirSync(SNAPSHOT_DIR, { recursive: true });
@@ -270,6 +369,10 @@ function scheduleDebug() {
       if (settingsWindow) {
         const img = await settingsWindow.webContents.capturePage();
         fs.writeFileSync(path.join(SNAPSHOT_DIR, 'win-settings.png'), img.toPNG());
+      }
+      if (adventWindow) {
+        const img = await adventWindow.webContents.capturePage();
+        fs.writeFileSync(path.join(SNAPSHOT_DIR, 'win-advent.png'), img.toPNG());
       }
       console.log('snapshots written');
     }, Number(process.env.WW_SNAPSHOT_DELAY || 40000));
@@ -310,6 +413,18 @@ if (!app.requestSingleInstanceLock()) {
       setTimeout(() => broadcast('action', { name: 'welcome', displayId: screen.getPrimaryDisplay().id }), 2500);
     }
     if (ARGS.includes('--ww-settings')) openSettings();
+
+    // Advent calendar: daily reminder bubble and tray badge (the day can change while running).
+    let lastPending = adventPending();
+    setTimeout(remindAdvent, 6000);
+    setInterval(() => {
+      remindAdvent();
+      if (adventPending() !== lastPending) {
+        lastPending = adventPending();
+        updateTray();
+        broadcast('settings', publicSettings());
+      }
+    }, 60000);
     scheduleDebug();
   });
   app.on('window-all-closed', () => { /* keep running in the tray */ });
