@@ -1,7 +1,7 @@
 #!/bin/bash
 # Creates shareable release artifacts in ./dist:
 #   WinterWunder-<version>.dmg  (drag & drop installer)
-#   WinterWunder-<version>.zip  (plain app bundle)
+#   WinterWunder-<version>-mac.zip  (plain app bundle, also used by the in-app update)
 #
 # Optional environment:
 #   VERSION=1.1.0                                   version string (default 1.0.0)
@@ -17,7 +17,7 @@ APP="build/WinterWunder.app"
 DIST="dist"
 NAME="WinterWunder-${VERSION}"
 mkdir -p "$DIST"
-rm -f "$DIST/$NAME.dmg" "$DIST/$NAME.zip"
+rm -f "$DIST/$NAME.dmg" "$DIST/$NAME-mac.zip"
 
 echo "Architectures: $(lipo -archs "$APP/Contents/MacOS/WinterWunder")"
 
@@ -51,7 +51,7 @@ TXT
 hdiutil create -volname "WinterWunder" -srcfolder "$STAGE" -ov -format UDZO "$DIST/$NAME.dmg" >/dev/null
 rm -rf "$STAGE"
 
-ditto -c -k --sequesterRsrc --keepParent "$APP" "$DIST/$NAME.zip"
+ditto -c -k --sequesterRsrc --keepParent "$APP" "$DIST/$NAME-mac.zip"
 
 if [[ -n "${NOTARY_PROFILE:-}" && -n "${SIGN_IDENTITY:-}" ]]; then
   codesign --force --sign "$SIGN_IDENTITY" "$DIST/$NAME.dmg"
@@ -59,5 +59,5 @@ if [[ -n "${NOTARY_PROFILE:-}" && -n "${SIGN_IDENTITY:-}" ]]; then
   xcrun stapler staple "$DIST/$NAME.dmg"
 fi
 
-shasum -a 256 "$DIST/$NAME.dmg" "$DIST/$NAME.zip"
+shasum -a 256 "$DIST/$NAME.dmg" "$DIST/$NAME-mac.zip"
 ls -lh "$DIST"

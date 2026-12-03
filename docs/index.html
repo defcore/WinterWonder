@@ -271,9 +271,9 @@
 
 <script>
 'use strict';
-/* Release the download buttons point to. Change both values for a new release. */
+/* Fallback release, used until the feed (latest.json, written by scripts/publish.sh) has loaded. */
 const REPO = 'defcore/WinterWonder';
-const VERSION = '1.4.0';
+let version = '1.4.0';
 
 const I18N = {
   de: {
@@ -360,7 +360,7 @@ function applyLang(lang) {
   document.title = dict.title || english.title;
   document.documentElement.lang = lang;
   document.querySelectorAll('.langs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
-  document.querySelectorAll('[data-v]').forEach((el) => { el.textContent = VERSION; });
+  document.querySelectorAll('[data-v]').forEach((el) => { el.textContent = version; });
 }
 function initialLang() {
   try {
@@ -377,12 +377,32 @@ document.querySelectorAll('.langs button').forEach((b) => b.addEventListener('cl
 
 /* ---------- Downloads ---------- */
 const base = `https://github.com/${REPO}/releases`;
-document.querySelectorAll('[data-file]').forEach((a) => {
-  a.href = `${base}/download/v${VERSION}/${a.dataset.file.replace('{v}', VERSION)}`;
-});
-document.getElementById('relLink').href = `${base}/tag/v${VERSION}`;
+let armPC = false;
+// Points every download link to `version`; `files` are the feed entries when the feed has loaded.
+function setRelease(files) {
+  const byName = new Map(Object.values(files || {}).map((f) => [f.name, f.url]));
+  document.querySelectorAll('[data-file]').forEach((a) => {
+    let name = a.dataset.file.replace('{v}', version);
+    // ARM PCs get the ARM setup from the main buttons.
+    if (armPC && a.classList.contains('btn')) name = name.replace('-x64.exe', '-arm64.exe');
+    a.href = byName.get(name) || `${base}/download/v${version}/${name}`;
+  });
+  document.getElementById('relLink').href = `${base}/tag/v${version}`;
+  document.querySelectorAll('[data-v]').forEach((el) => { el.textContent = version; });
+}
+setRelease();
 
-// Highlight the button for the visitor's system; ARM PCs get the ARM setup.
+// The feed names the newest published version.
+fetch('latest.json', { cache: 'no-store' })
+  .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
+  .then((feed) => {
+    if (!/^\d+\.\d+\.\d+$/.test(feed.version)) return;
+    version = feed.version;
+    setRelease(feed.files);
+  })
+  .catch(() => { /* keep the fallback release */ });
+
+// Highlight the button for the visitor's system.
 (async () => {
   const uaData = navigator.userAgentData;
   const platform = (uaData && uaData.platform) || navigator.platform || '';
@@ -395,7 +415,8 @@ document.getElementById('relLink').href = `${base}/tag/v${VERSION}`;
     try {
       const info = await uaData.getHighEntropyValues(['architecture']);
       if (info.architecture === 'arm') {
-        document.querySelectorAll('.btn[data-file*="Setup"]').forEach((a) => { a.href = a.href.replace('-x64.exe', '-arm64.exe'); });
+        armPC = true;
+        setRelease();
       }
     } catch (e) { /* architecture unknown: keep x64 */ }
   }

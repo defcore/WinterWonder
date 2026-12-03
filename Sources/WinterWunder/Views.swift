@@ -90,6 +90,7 @@ struct SettingsView: View {
     @ObservedObject var settings = AppSettings.shared
     @ObservedObject var state = AppState.shared
     @ObservedObject var advent = AdventStore.shared
+    @ObservedObject var updater = Updater.shared
     var close: () -> Void = {}
     /// Debug rendering uses `false` because ImageRenderer cannot draw ScrollView contents.
     var scrollable = true
@@ -175,6 +176,13 @@ struct SettingsView: View {
                         }
                         Text(L("set.shortcuts.mac"))
                             .font(.caption).foregroundStyle(.secondary)
+                        Toggle(L("set.autoUpdate"), isOn: $settings.autoUpdate)
+                        HStack {
+                            Text(updateStatus).font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            Button(L("action.checkUpdate")) { Task { await updater.check(manual: true) } }
+                                .disabled(updater.state == .checking || updater.currentVersion == nil)
+                        }
                     }
                     HStack {
                         Spacer()
@@ -197,8 +205,40 @@ struct SettingsView: View {
         .background(LinearGradient(colors: [Color.red.opacity(0.25), Color.green.opacity(0.18)], startPoint: .leading, endPoint: .trailing))
     }
 
+    private var updateStatus: String {
+        let current = updater.currentVersion ?? "–"
+        switch updater.state {
+        case .idle: return L("update.current", text: current)
+        case .checking: return L("update.checking")
+        case .upToDate: return L("update.upToDate", text: current)
+        case .failed: return L("update.failed")
+        case .downloading(let v): return L("update.downloading", text: v)
+        case .ready(let v), .available(let v): return L("update.current", text: current) + " → " + v
+        }
+    }
+
+    /// Label of the update button while a newer version waits.
+    private var updateOffer: String? {
+        switch updater.state {
+        case .ready(let v): return L("update.install", text: v)
+        case .available(let v): return L("update.download", text: v)
+        default: return nil
+        }
+    }
+
     private var actions: some View {
         VStack(spacing: 8) {
+            if let offer = updateOffer {
+                Button {
+                    close()
+                    updater.install()
+                } label: {
+                    Text(offer).frame(maxWidth: .infinity)
+                }
+                .controlSize(.large)
+                .buttonStyle(.borderedProminent)
+                .tint(.orange)
+            }
             Button {
                 close()
                 state.decoMode = true

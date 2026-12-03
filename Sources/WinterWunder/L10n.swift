@@ -36,3 +36,8 @@ func L(_ key: String, _ args: Int...) -> String {
 func L(list: [[String]]) -> [String] {
     list.map { $0[L10n.index] }
 }
+
+/// Localized text with a text value (e.g. a version number) in place of `%d`.
+func L(_ key: String, text: String) -> String {
+    (wwStrings[key]?[L10n.index] ?? key).replacingOccurrences(of: "%d", with: text)
+}

@@ -442,6 +442,61 @@
     "en": "60 FPS (off = save battery)",
     "it": "60 FPS (off = risparmia batteria)"
   },
+  "set.autoUpdate": {
+    "de": "Updates automatisch laden",
+    "en": "Download updates automatically",
+    "it": "Scarica gli aggiornamenti automaticamente"
+  },
+  "action.checkUpdate": {
+    "de": "Nach Updates suchen",
+    "en": "Check for updates",
+    "it": "Cerca aggiornamenti"
+  },
+  "update.install": {
+    "de": "⬆️ Version %d installieren und neu starten",
+    "en": "⬆️ Install version %d and restart",
+    "it": "⬆️ Installa la versione %d e riavvia"
+  },
+  "update.download": {
+    "de": "⬆️ Version %d herunterladen",
+    "en": "⬆️ Download version %d",
+    "it": "⬆️ Scarica la versione %d"
+  },
+  "update.checking": {
+    "de": "Suche nach Updates …",
+    "en": "Checking for updates…",
+    "it": "Ricerca di aggiornamenti…"
+  },
+  "update.downloading": {
+    "de": "Version %d wird geladen …",
+    "en": "Downloading version %d…",
+    "it": "Download della versione %d…"
+  },
+  "update.upToDate": {
+    "de": "Version %d ist aktuell.",
+    "en": "Version %d is up to date.",
+    "it": "La versione %d è aggiornata."
+  },
+  "update.current": {
+    "de": "Version %d",
+    "en": "Version %d",
+    "it": "Versione %d"
+  },
+  "update.failed": {
+    "de": "Die Update-Prüfung ist fehlgeschlagen.",
+    "en": "The update check failed.",
+    "it": "Il controllo degli aggiornamenti non è riuscito."
+  },
+  "update.ready.mac": {
+    "de": "⬆️ WinterWunder %d ist bereit! Menüleiste → installieren",
+    "en": "⬆️ WinterWunder %d is ready! Menu bar → install",
+    "it": "⬆️ WinterWunder %d è pronto! Barra dei menu → installa"
+  },
+  "update.ready.win": {
+    "de": "⬆️ WinterWunder %d ist bereit! Tray-Symbol → installieren",
+    "en": "⬆️ WinterWunder %d is ready! Tray icon → install",
+    "it": "⬆️ WinterWunder %d è pronto! Icona nella barra → installa"
+  },
   "set.launchAtLogin.mac": {
     "de": "Beim Anmelden starten",
     "en": "Launch at login",

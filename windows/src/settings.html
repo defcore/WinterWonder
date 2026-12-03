@@ -33,6 +33,9 @@
   button.advent { background: rgba(47, 174, 98, 0.25); border-color: rgba(47, 174, 98, 0.7); padding: 9px; font-size: 13.5px; }
   button.advent:hover { background: rgba(47, 174, 98, 0.4); }
   #adventBadge { color: #ffd15a; }
+  button.update { background: rgba(245, 158, 40, 0.3); border-color: rgba(245, 158, 40, 0.8); padding: 9px; font-size: 13.5px; }
+  button.update:hover { background: rgba(245, 158, 40, 0.45); }
+  button.update[hidden] { display: none; }
   h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 9px; }
   label.line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -61,6 +64,7 @@
 <main>
   <div class="actions">
     <button class="primary" data-action="deco">🎨 <span data-i18n="action.decorate"></span></button>
+    <button class="update" id="updateInstall" hidden></button>
     <button class="advent" data-action="advent"><span data-i18n="action.advent"></span> <span id="adventBadge"></span></button>
     <div class="row">
       <button data-action="blizzard" data-i18n="action.blizzard"></button>
@@ -154,6 +158,8 @@
       </select>
     </label>
     <div class="note" data-i18n="set.shortcuts.win"></div>
+    <label class="line"><span data-i18n="set.autoUpdate"></span><label class="switch"><input type="checkbox" data-key="autoUpdate"><i></i></label></label>
+    <div class="line"><span class="note" id="updateStatus"></span><button id="updateCheck" style="flex:0 0 auto" data-i18n="action.checkUpdate"></button></div>
   </div></section>
 
   <footer><button data-action="quit" data-i18n="action.quit"></button></footer>

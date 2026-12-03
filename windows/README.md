@@ -32,7 +32,11 @@ npm run demo                    # sample decorations, blizzard and Santa
 npm run dist                    # Windows installers + portable zips into ./dist
 ```
 
-Debug flags: `--ww-demo`, `--ww-settings` (open settings on start), `--ww-fake-windows`, `--ww-snapshot=<dir>` (PNG of every overlay after 40 s, `WW_SNAPSHOT_DELAY` in ms), `--ww-plow-test` (snow on the ground, then the plow), `--ww-advent` (open the advent calendar), `--ww-advent-day=<n>` (simulate a December day, separate test state), `--ww-advent-open=1,4,12` (open doors).
+Debug flags: `--ww-demo`, `--ww-settings` (open settings on start), `--ww-fake-windows`, `--ww-snapshot=<dir>` (PNG of every overlay after 40 s, `WW_SNAPSHOT_DELAY` in ms), `--ww-plow-test` (snow on the ground, then the plow), `--ww-advent` (open the advent calendar), `--ww-advent-day=<n>` (simulate a December day, separate test state), `--ww-advent-open=1,4,12` (open doors), `--ww-update-feed=<url>` (read another release feed), `--ww-update-force` (download the update although this is not an installed Windows copy).
+
+## Automatic updates
+
+The app reads the release feed `latest.json` from the project page (see "Publishing a version" in the main README) 15 seconds after start and every 6 hours. An installed copy downloads the setup for its architecture in the background, verifies its SHA-256 against the feed and then offers "Install version … and restart" in the tray menu and the settings; the setup runs silently and starts the new version. A portable copy cannot replace itself and gets a link to the download page. "Download updates automatically" in the settings switches the background download off, "Check for updates" checks at once. The code is in `src/updater.js`.
 
 ## How it works
 

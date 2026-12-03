@@ -113,6 +113,7 @@ final class AppSettings: ObservableObject {
     @Published var plow: SantaFrequency { didSet { d.set(plow.rawValue, forKey: "plow") } }
     @Published var sounds: Bool { didSet { d.set(sounds, forKey: "sounds") } }
     @Published var countdown: Bool { didSet { d.set(countdown, forKey: "countdown") } }
+    @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
     @Published var highFrameRate: Bool { didSet { d.set(highFrameRate, forKey: "highFrameRate") } }
     @Published var language: String {
         didSet {
@@ -143,6 +144,7 @@ final class AppSettings: ObservableObject {
             "windowHats": false, "santa": SantaFrequency.rare.rawValue,
             "plow": SantaFrequency.rare.rawValue,
             "sounds": false, "countdown": true, "highFrameRate": true, "language": "auto",
+            "autoUpdate": true,
         ])
         snowEnabled = d.bool(forKey: "snowEnabled")
         intensity = d.double(forKey: "intensity")
@@ -167,6 +169,7 @@ final class AppSettings: ObservableObject {
         plow = SantaFrequency(rawValue: d.string(forKey: "plow") ?? "") ?? .rare
         sounds = d.bool(forKey: "sounds")
         countdown = d.bool(forKey: "countdown")
+        autoUpdate = d.bool(forKey: "autoUpdate")
         highFrameRate = d.bool(forKey: "highFrameRate")
         let lang = d.string(forKey: "language") ?? "auto"
         language = lang

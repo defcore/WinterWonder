@@ -3,6 +3,7 @@ const { app, BrowserWindow, screen, Tray, Menu, ipcMain, globalShortcut, nativeI
 const path = require('path');
 const fs = require('fs');
 const i18n = require('./i18n');
+const updater = require('./updater');
 
 const IS_WIN = process.platform === 'win32';
 const ARGS = process.argv;
@@ -22,7 +23,7 @@ const DEFAULTS = {
   accumulation: 1, maxPile: 34, melt: 0.15, pileOnWindows: true, pileOnGround: true, shakeOff: true,
   shovelModifier: 'ctrlShift',
   lightMode: 'twinkle', lightPalette: 'classic', lightBrightness: 0.9, lightSpeed: 0.5,
-  windowHats: false, santa: 'rare', plow: 'rare', sounds: false, launchAtLogin: false, language: 'auto',
+  windowHats: false, santa: 'rare', plow: 'rare', sounds: false, launchAtLogin: false, language: 'auto', autoUpdate: true,
 };
 
 const lang = () => i18n.resolveLang(settings.language, app.getLocale());
@@ -60,6 +61,7 @@ function setSetting(key, value) {
   if (key === 'launchAtLogin') app.setLoginItemSettings({ openAtLogin: !!value });
   broadcast('settings', publicSettings());
   settingsWindow?.webContents.send('settings', publicSettings());
+  settingsWindow?.webContents.send('update', updateInfo());
   updateTray();
 }
 
@@ -221,6 +223,7 @@ function updateTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: countdownText(), enabled: false },
     { type: 'separator' },
+    ...updateMenuItems(),
     { label: tr('tray.settings'), click: openSettings },
     { label: tr('tray.advent') + badge, click: openAdvent },
     { label: deco.on ? tr('tray.stopDecorating') : tr('tray.decorate'), click: () => setDeco(!deco.on) },
@@ -234,6 +237,33 @@ function updateTray() {
     { type: 'separator' },
     { label: tr('tray.quit'), click: () => app.quit() },
   ]));
+}
+
+/** Label of the update action while a newer version waits, otherwise null. */
+function updateOffer() {
+  const u = updater.getState();
+  if (u.status === 'ready') return tr('update.install', u.version);
+  if (u.status === 'available') return tr('update.download', u.version);
+  return null;
+}
+
+function updateMenuItems() {
+  const offer = updateOffer();
+  return offer ? [{ label: offer, click: () => updater.install() }, { type: 'separator' }] : [];
+}
+
+/** Update status for the settings window, with the button label already translated. */
+const updateInfo = () => ({ ...updater.getState(), offer: updateOffer() });
+
+let announcedUpdate = null;
+function onUpdateState(u) {
+  updateTray();
+  settingsWindow?.webContents.send('update', updateInfo());
+  if (u.status === 'ready' && announcedUpdate !== u.version) {
+    announcedUpdate = u.version;
+    const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+    broadcast('action', { name: 'updateReady', displayId: display.id, version: u.version });
+  }
 }
 
 function createTray() {
@@ -347,6 +377,9 @@ ipcMain.on('action', (_e, name) => {
   else action(name);
 });
 ipcMain.handle('advent:get', () => adventState());
+ipcMain.handle('update:get', () => updateInfo());
+ipcMain.on('update:check', () => updater.check(true));
+ipcMain.on('update:install', () => updater.install());
 ipcMain.handle('advent:open', (_e, day) => openAdventDoor(Number(day)));
 
 // ---------------------------------------------------------------- debug helpers
@@ -425,6 +458,7 @@ if (!app.requestSingleInstanceLock()) {
         broadcast('settings', publicSettings());
       }
     }, 60000);
+    updater.start({ onChange: onUpdateState, shouldDownload: () => settings.autoUpdate });
     scheduleDebug();
   });
   app.on('window-all-closed', () => { /* keep running in the tray */ });

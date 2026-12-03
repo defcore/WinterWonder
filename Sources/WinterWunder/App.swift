@@ -37,6 +37,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.updateTitle() }
             .store(in: &cancellables)
+        Updater.shared.$state
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.updateTitle() }
+            .store(in: &cancellables)
         timer = Timer.scheduledTimer(withTimeInterval: 300, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.updateTitle() }
         }
@@ -48,7 +52,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         DispatchQueue.main.async {
             let base = AppSettings.shared.countdown ? Countdown.shortText : "❄️"
             // A door icon while today's advent calendar door is still closed.
-            button.title = AdventStore.shared.pending == nil ? base : base + " 🚪"
+            var title = AdventStore.shared.pending == nil ? base : base + " 🚪"
+            // An arrow while a downloaded update waits to be installed.
+            if case .ready = Updater.shared.state { title += " ⬆️" }
+            button.title = title
         }
     }
 
@@ -121,6 +128,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HotKeyCenter.shared.register(keyCode: kVK_ANSI_P, modifiers: mods) { PlowController.shared.callNow() }
 
         DebugTools.setUpFromLaunchArguments()
+        Updater.shared.start()
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { AdventStore.shared.remindIfNeeded() }
         adventTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in

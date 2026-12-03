@@ -42,8 +42,28 @@ for (const el of document.querySelectorAll('[data-action]')) {
   });
 }
 
+// Update status line and the install button (shown while a newer version waits).
+function applyUpdate(u) {
+  const t = (key, ...args) => window.WWI18N.t(currentLang || 'en', key, ...args);
+  let text = t('update.current', u.current);
+  if (u.status === 'checking') text = t('update.checking');
+  else if (u.status === 'upToDate') text = t('update.upToDate', u.current);
+  else if (u.status === 'failed') text = t('update.failed');
+  else if (u.status === 'downloading') text = t('update.downloading', u.version);
+  else if (u.status === 'ready' || u.status === 'available') text += ` → ${u.version}`;
+  document.getElementById('updateStatus').textContent = text;
+  document.getElementById('updateCheck').disabled = u.status === 'checking' || u.status === 'downloading';
+  const install = document.getElementById('updateInstall');
+  install.hidden = !u.offer;
+  install.textContent = u.offer || '';
+}
+document.getElementById('updateCheck').addEventListener('click', () => window.ww.send('update:check'));
+document.getElementById('updateInstall').addEventListener('click', () => window.ww.send('update:install'));
+
 window.ww.on('settings', apply);
+window.ww.on('update', applyUpdate);
 
 (async () => {
   apply(await window.ww.invoke('settings:get'));
+  applyUpdate(await window.ww.invoke('update:get'));
 })();

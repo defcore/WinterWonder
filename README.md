@@ -19,7 +19,7 @@ The app lives in the menu bar (🎄 with a countdown to Christmas Eve). Click it
 ./release.sh                 # VERSION=1.1.0 ./release.sh for another version
 ```
 
-Creates `dist/WinterWunder-<version>.dmg` (drag & drop installer with install notes) and `dist/WinterWunder-<version>.zip`. Both contain a universal app (Apple Silicon + Intel, macOS 14+).
+Creates `dist/WinterWunder-<version>.dmg` (drag & drop installer with install notes) and `dist/WinterWunder-<version>-mac.zip` (also the file the in-app update downloads). Both contain a universal app (Apple Silicon + Intel, macOS 14+).
 
 The app is signed ad-hoc and not notarized, so on first launch macOS asks to confirm it: *System Settings → Privacy & Security → Open Anyway*, or `xattr -dr com.apple.quarantine /Applications/WinterWunder.app`. With a Developer ID certificate the script can sign and notarize instead:
 
@@ -28,6 +28,25 @@ SIGN_IDENTITY="Developer ID Application: <Team>" NOTARY_PROFILE=<notarytool keyc
 ```
 
 The app icon is rendered by `scripts/make-icon.swift` into `Resources/AppIcon.icns` (delete the file to regenerate it).
+
+### Publishing a version
+
+The landing page (`docs/`, served by GitHub Pages at <https://defcore.github.io/WinterWonder/>) and the update check of both apps read one file: `docs/latest.json`, the release feed. It names the newest version and, for every download, the URL on the GitHub release and its SHA-256. Whatever the published feed names is "the newest version".
+
+```bash
+VERSION=1.5.0 ./release.sh                                              # macOS files into ./dist
+(cd windows && npm version 1.5.0 --no-git-tag-version && npm run dist)  # Windows files into ./windows/dist
+git commit -am "Version 1.5.0"
+scripts/publish.sh 1.5.0 notes.md                                       # notes file is optional
+```
+
+`scripts/publish.sh` creates the GitHub release `v<version>` with all six files, then writes the feed (`scripts/make-feed.js`), commits it and pushes. A few minutes later the page offers the new version and installed apps pick it up.
+
+### Automatic updates
+
+The app checks the feed 15 seconds after launch and every 6 hours. With "Download updates automatically" on (default) a newer version is downloaded in the background, verified against the SHA-256 from the feed and unpacked; a bubble, a ⬆️ in the menu bar and an orange button in the settings then offer "Install version … and restart". One click swaps the app bundle and relaunches. With the setting off, the same button appears and downloads first. "Check for updates" in the settings checks at once.
+
+A copy that cannot replace itself (opened from the disk image, or in a folder the user may not write to) gets a button that opens the download page instead. Versions before 1.5.0 have no update check and must be updated by hand once.
 
 ## Features
 
@@ -74,6 +93,7 @@ open build/WinterWunder.app --args -WWDemo YES                 # place sample de
 open build/WinterWunder.app --args -WWSnapshotDir /some/dir    # after 40 s write overlay PNGs + report.txt
                                                                #   (-WWSnapshotDelay <s>, -WWSnapshotCount <n> for a series)
 open build/WinterWunder.app --args -WWAdventDay 24 -WWAdventShow YES   # simulate December 24 and open the calendar (separate test state)
+build/WinterWunder.app/Contents/MacOS/WinterWunder -WWUpdateFeed file:///path/latest.json -WWUpdateInstall YES   # read another release feed, install without the click
 open build/WinterWunder.app --args -WWAdventDay 24 -WWAdventOpen 1,4,12 # open doors to watch their effects
 open build/WinterWunder.app --args -WWPlowTest YES             # cover the ground with snow and send the plow (-WWPlowScreen <i>)
 ```

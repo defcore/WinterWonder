@@ -1825,7 +1825,7 @@ window.ww.on('deco', (d) => {
   if (changedOn || d.on) renderToolbar();
 });
 
-window.ww.on('action', ({ name, displayId, day }) => {
+window.ww.on('action', ({ name, displayId, day, version }) => {
   switch (name) {
     case 'blizzard': blizzardUntil = time + 30; break;
     case 'clearSnow': clearSnow(); break;
@@ -1834,6 +1834,9 @@ window.ww.on('action', ({ name, displayId, day }) => {
     case 'plow': if (displayId === DISPLAY.id) callPlow(); break;
     case 'adventReminder':
       if (displayId === DISPLAY.id) say(tr('advent.reminder.win', day), W / 2, H / 2 - 40, 9);
+      break;
+    case 'updateReady':
+      if (displayId === DISPLAY.id) say(tr('update.ready.win', version), W / 2, H / 2 - 40, 9);
       break;
     case 'welcome':
       if (displayId === DISPLAY.id) say(tr('welcome.win'), W / 2, H / 2 - 120, 8);
