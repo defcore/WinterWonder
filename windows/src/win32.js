@@ -6,6 +6,7 @@ const koffi = require('koffi');
 
 const user32 = koffi.load('user32.dll');
 const dwmapi = koffi.load('dwmapi.dll');
+const kernel32 = koffi.load('kernel32.dll');
 
 const RECT = koffi.struct('WW_RECT', { left: 'long', top: 'long', right: 'long', bottom: 'long' });
 const EnumProc = koffi.proto('bool __stdcall WW_EnumWindowsProc(intptr_t hwnd, intptr_t lParam)');
@@ -19,6 +20,9 @@ const GetWindowThreadProcessId = user32.func('uint32 __stdcall GetWindowThreadPr
 const GetClassNameW = user32.func('int __stdcall GetClassNameW(intptr_t hwnd, void *buf, int max)');
 const GetWindowTextLengthW = user32.func('int __stdcall GetWindowTextLengthW(intptr_t hwnd)');
 const GetAsyncKeyState = user32.func('int16 __stdcall GetAsyncKeyState(int vKey)');
+const OpenProcess = kernel32.func('intptr_t __stdcall OpenProcess(uint32 access, bool inherit, uint32 pid)');
+const CloseHandle = kernel32.func('bool __stdcall CloseHandle(intptr_t h)');
+const QueryFullProcessImageNameW = kernel32.func('bool __stdcall QueryFullProcessImageNameW(intptr_t h, uint32 flags, void *buf, _Inout_ uint32 *size)');
 const DwmGetRect = dwmapi.func('DwmGetWindowAttribute', 'long', ['intptr_t', 'uint32', koffi.out(koffi.pointer(RECT)), 'uint32']);
 const DwmGetInt = dwmapi.func('DwmGetWindowAttribute', 'long', ['intptr_t', 'uint32', koffi.out(koffi.pointer('int')), 'uint32']);
 
@@ -75,6 +79,39 @@ function windowExists(id) {
   return !!IsWindow(id);
 }
 
+const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+const pathBuf = Buffer.alloc(2048);
+const appCache = new Map();
+
+/** Executable file name of a process, lower case ('' when it cannot be read). */
+function exeName(pid) {
+  const h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+  if (!h) return '';
+  try {
+    const size = [1024];
+    if (!QueryFullProcessImageNameW(h, 0, pathBuf, size)) return '';
+    const full = pathBuf.toString('utf16le', 0, size[0] * 2);
+    return full.slice(full.lastIndexOf('\\') + 1).toLowerCase();
+  } finally {
+    CloseHandle(h);
+  }
+}
+
+/**
+ * Stable identity of a window's app: executable name and window class, e.g. "chrome.exe|Chrome_WidgetWin_1".
+ * Used to find a decorated window again after a reboot, when window handles have changed.
+ */
+function windowApp(id) {
+  const pid = [0];
+  GetWindowThreadProcessId(id, pid);
+  const key = `${id}:${pid[0]}`; // handles can be reused by another process later
+  if (appCache.has(key)) return appCache.get(key);
+  const app = `${exeName(pid[0])}|${className(id)}`;
+  if (appCache.size > 2000) appCache.clear();
+  appCache.set(key, app);
+  return app;
+}
+
 function isKeyDown(vk) {
   return (GetAsyncKeyState(vk) & 0x8000) !== 0;
 }
@@ -90,4 +127,4 @@ function shovelKeysDown(mode) {
   }
 }
 
-module.exports = { listWindows, windowExists, shovelKeysDown };
+module.exports = { listWindows, windowExists, windowApp, shovelKeysDown };

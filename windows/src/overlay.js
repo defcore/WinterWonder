@@ -930,6 +930,70 @@ function say(text, x, y, ttl = 3) {
   popups.push({ text, x, y, age: 0, ttl });
 }
 
+// ------------------------------------------------------------------ saving
+
+// Placed decorations and light strings are reported to the main process, which saves them and hands
+// them back after a restart. Desktop points travel in global coordinates, window points relative to the window.
+
+const SAVED_KINDS = new Set(['bauble', 'sticker', 'hat', 'snowman']);
+const toSaved = (a) => (a.wid == null
+  ? { wid: null, x: a.ox + B.x, y: a.oy + B.y }
+  : { wid: a.wid, x: a.ox, y: a.oy, fromRight: !!a.fromRight });
+const fromSaved = (a) => (a.wid == null
+  ? { wid: null, ox: a.x - B.x, oy: a.y - B.y, fromRight: false }
+  : { wid: a.wid, ox: a.x, oy: a.y, fromRight: !!a.fromRight });
+
+function savedDecorations() {
+  const out = { ornaments: [], lights: [] };
+  for (const o of ornaments) {
+    if (o.dead || !o.anchor || o.autoHat != null || !SAVED_KINDS.has(o.kind)) continue;
+    const s = { kind: o.kind, anchor: toSaved(o.anchor) };
+    if (o.kind === 'bauble') s.color = o.color;
+    if (o.kind === 'sticker') s.emoji = o.emoji;
+    if (o.kind === 'hat') s.tilt = o.tilt;
+    out.ornaments.push(s);
+  }
+  for (const l of lights) {
+    if (!l.dead) out.lights.push({ a: toSaved(l.a), b: toSaved(l.b), length: l.rest, seed: l.seed });
+  }
+  return out;
+}
+
+let lastSavedSig = null;
+function reportDecorations() {
+  const data = savedDecorations();
+  const sig = JSON.stringify(data);
+  if (sig === lastSavedSig) return;
+  lastSavedSig = sig;
+  window.ww.send('deco:save', { displayId: DISPLAY.id, data });
+}
+
+function restoreDecorations(b) {
+  const at = (a) => {
+    const p = resolve(a);
+    return typeof p === 'object' ? p : { x: a.ox, y: a.oy };
+  };
+  for (const s of b.ornaments || []) {
+    if (!SAVED_KINDS.has(s.kind) || !s.anchor) continue;
+    const o = makeOrnament(s.kind, { color: s.color || 0, emoji: s.emoji || '⭐️', tilt: s.tilt || 0 });
+    o.anchor = fromSaved(s.anchor);
+    const p = at(o.anchor);
+    o.x = p.x; o.y = p.y;
+    ornaments.push(o);
+  }
+  for (const s of b.lights || []) {
+    if (!s.a || !s.b) continue;
+    const a = fromSaved(s.a), bb = fromSaved(s.b);
+    const pa = at(a), pb = at(bb);
+    const d = dist(pa.x, pa.y, pb.x, pb.y);
+    const rest = Math.max(40, s.length || d * 1.12);
+    lights.push({
+      id: nextId++, a, b: bb, pa, pb, rest, bulbs: Math.max(2, Math.floor(rest / 24)), seed: s.seed | 0,
+      sag: d < rest ? Math.sqrt((3 * d * (rest - d)) / 8) : 0, sagVel: 0, visible: true, prevMid: null, prevMidVy: 0, dead: false,
+    });
+  }
+}
+
 // ------------------------------------------------------------------ light strings
 
 const PALETTES = {
@@ -1844,6 +1908,8 @@ window.ww.on('action', ({ name, displayId, day, version }) => {
   }
 });
 
+window.ww.on('deco:restore', restoreDecorations);
+
 window.ww.on('demo', () => {
   blizzardUntil = time + 30;
   const w = windows.find((x) => x.w > 400 && x.x > -x.w / 2 && x.x < W - x.w / 2 && x.y > 0 && x.y < H);
@@ -1875,6 +1941,8 @@ window.ww.on('plowTest', () => {
 (async () => {
   S = await window.ww.invoke('settings:get');
   deco = await window.ww.invoke('deco:get');
+  restoreDecorations(await window.ww.invoke('deco:load', DISPLAY.id));
   renderToolbar();
   requestAnimationFrame(frame);
+  setInterval(reportDecorations, 500);
 })();

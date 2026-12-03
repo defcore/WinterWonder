@@ -42,6 +42,7 @@ The app reads the release feed `latest.json` from the project page (see "Publish
 
 - `src/main.js` – one transparent, click-through, always-on-top window per display; tray, settings window, global shortcuts, settings persistence (`%APPDATA%/WinterWunder/settings.json`).
 - `src/win32.js` – Win32 calls via [koffi](https://koffi.dev): `EnumWindows` (front-to-back order), `DwmGetWindowAttribute` for the visible frame and cloaking (other virtual desktops), `GetAsyncKeyState` for the shovel keys. No extra permissions are needed.
+- `src/decostore.js` – saves placed decorations and light strings to `%APPDATA%/WinterWunder/decorations.json` and puts them back after a restart (also when the overlays are rebuilt after a display change). Window handles survive a restart of WinterWunder; after a reboot, decorations go to the window of the same app (executable and window class) whose size and position fit best as soon as one appears, and wait up to two weeks for it. `npm test` runs its tests. Demo mode neither reads nor writes the file.
 - `src/overlay.js` – canvas renderer and simulation per display (snow height maps per window edge and for the taskbar, particles, decorations, light strings, Santa).
 - `src/settings.html` – settings UI.
 - `src/calendar.html` – advent calendar window; opened doors are stored in the settings file.
@@ -51,4 +52,3 @@ The app reads the release feed `latest.json` from the project page (see "Publish
 - Maximized windows touch the top of the screen, so snow cannot pile up on them; it falls through to the taskbar instead.
 - The shovel uses Ctrl+Shift by default because tapping Alt opens menus in many Windows apps.
 - Each display runs its own simulation; light strings cannot span two displays.
-- Decorations are not persisted across restarts.

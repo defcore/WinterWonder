@@ -84,6 +84,7 @@ A copy that cannot replace itself (opened from the disk image, or in a folder th
 - Window geometry comes from `CGWindowListCopyWindowInfo` (bounds only, so no Screen Recording permission is needed). Window occlusion is computed from the front-to-back order.
 - `SnowWorld` holds a height map per window top edge and per screen bottom and runs the shared simulation once per frame; each `OverlayScene` renders its own screen.
 - Decorations are anchored to a window (offset from its top-left/top-right corner) or to a fixed screen point.
+- Placed decorations and light strings are saved to `~/Library/Application Support/WinterWunder/decorations.json` (every few seconds and on quit) and come back after a restart. Window numbers survive a restart of WinterWunder, so decorations return to the same window while it stays open. After a reboot, or when the window's app was restarted, they go to the window of the same app whose size and position fit best as soon as one appears, and wait up to two weeks for it. Splats, presents and automatic hats are not saved. `-WWDecorationsFile <path>` uses another file; `-WWDemo` neither reads nor writes it.
 - Global hot keys use Carbon `RegisterEventHotKey`; modifier state for the shovel is polled via `NSEvent.modifierFlags`. No Accessibility permission is required.
 
 ## Developer options
@@ -100,5 +101,5 @@ open build/WinterWunder.app --args -WWPlowTest YES             # cover the groun
 
 ## Limitations
 
-- Decorations attached to windows are not persisted across restarts (window IDs change).
+- After a reboot, decorations find their window again only by app, size and position (window titles would need the Screen Recording permission), so with several similar windows of one app they can land on a different one.
 - Decorations and light strings are drawn in front of all windows; snow piles and decorations on windows hide when another window covers them.

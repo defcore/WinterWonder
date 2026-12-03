@@ -88,7 +88,7 @@ final class LightString {
     var b: Anchor
     let restLength: CGFloat
     let bulbCount: Int
-    let seed = Int.random(in: 0..<10_000)
+    let seed: Int
     var sag: CGFloat = 0
     var sagVel: CGFloat = 0
     var pa = CGPoint.zero
@@ -98,14 +98,17 @@ final class LightString {
     var prevMidVel = CGVector.zero
     var dead = false
 
-    init(a: Anchor, b: Anchor, pa: CGPoint, pb: CGPoint) {
+    /// `restLength` and `seed` are given when a saved string is restored, otherwise derived from the endpoints.
+    init(a: Anchor, b: Anchor, pa: CGPoint, pb: CGPoint, restLength: CGFloat? = nil, seed: Int? = nil) {
         self.a = a
         self.b = b
         self.pa = pa
         self.pb = pb
-        restLength = max(40, pa.distance(to: pb) * 1.12)
-        bulbCount = max(2, Int(restLength / 24))
-        sag = sqrt(3 * pa.distance(to: pb) * (restLength - pa.distance(to: pb)) / 8)
+        let dist = pa.distance(to: pb)
+        self.restLength = max(40, restLength ?? dist * 1.12)
+        self.seed = seed ?? Int.random(in: 0..<10_000)
+        bulbCount = max(2, Int(self.restLength / 24))
+        sag = dist < self.restLength ? sqrt(3 * dist * (self.restLength - dist) / 8) : 0
     }
 
     func point(at t: CGFloat) -> CGPoint {
@@ -154,6 +157,7 @@ final class DecorationStore {
 
     func tick(dt: CGFloat) {
         pendingBursts.removeAll(keepingCapacity: true)
+        DecorationPersistence.shared.tick(dt: dt)
         syncAutoHats()
         for o in ornaments { update(o, dt: dt) }
         ornaments.removeAll { $0.dead }
@@ -349,6 +353,12 @@ final class DecorationStore {
         pendingBursts.append(Burst(pos: o.hitPoint, kind: .sparkle, count: 8))
     }
 
+    /// Adds decorations read back from disk, without effects.
+    func restore(_ restored: [Ornament], lights restoredLights: [LightString]) {
+        ornaments.append(contentsOf: restored)
+        lights.append(contentsOf: restoredLights)
+    }
+
     func addLights(from a: Anchor, _ pa: CGPoint, to b: Anchor, _ pb: CGPoint) {
         lights.append(LightString(a: a, b: b, pa: pa, pb: pb))
         pendingBursts.append(Burst(pos: pa, kind: .sparkle, count: 6))
@@ -423,6 +433,7 @@ final class DecorationStore {
         ornaments.removeAll()
         lights.removeAll()
         popups.removeAll()
+        DecorationPersistence.shared.clear()
     }
 
     func takeBursts(in rect: CGRect) -> [Burst] {
