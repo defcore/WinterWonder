@@ -150,7 +150,7 @@ final class OverlayScene: SKScene {
     private func spawnFlakes(dt: CGFloat) {
         let blizzard = world.isBlizzard
         guard settings.snowEnabled || blizzard else { return }
-        var rate = pow(CGFloat(ClaudeUsage.shared.intensity ?? settings.intensity), 1.3) * 170 * screenFrame.width / 1440
+        var rate = pow(CGFloat(SnowDrive.intensity ?? settings.intensity), 1.3) * 170 * screenFrame.width / 1440
         if blizzard { rate = max(rate, 60) * 3.5 }
         spawnAcc += rate * dt
         let wind = world.windSpeed

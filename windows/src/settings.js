@@ -71,6 +71,9 @@ document.getElementById('updateInstall').addEventListener('click', () => window.
 
 window.ww.on('settings', apply);
 window.ww.on('update', applyUpdate);
+window.ww.on('load', (l) => {
+  document.getElementById('loadStatus').textContent = `CPU: ${Math.round(l.cpu)} % · RAM: ${Math.round(l.memory)} %`;
+});
 
 (async () => {
   apply(await window.ww.invoke('settings:get'));

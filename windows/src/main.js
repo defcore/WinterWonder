@@ -5,6 +5,7 @@ const fs = require('fs');
 const i18n = require('./i18n');
 const updater = require('./updater');
 const claudeUsage = require('./usage');
+const systemLoad = require('./load');
 
 const IS_WIN = process.platform === 'win32';
 const ARGS = process.argv;
@@ -25,6 +26,7 @@ const DEFAULTS = {
   shovelModifier: 'ctrlShift',
   lightMode: 'twinkle', lightPalette: 'classic', lightBrightness: 0.9, lightSpeed: 0.5,
   windowHats: false, santa: 'rare', plow: 'rare', sounds: false, launchAtLogin: false, language: 'auto', autoUpdate: true,
+  loadSnow: false, loadSource: 'cpu', loadMin: 0.05, loadMax: 1, loadBlizzard: true,
   usageSnow: false, usageWindow: 'fiveHour', usageMode: 'used', usageMin: 0.05, usageMax: 1, usageBlizzard: true,
 };
 
@@ -33,9 +35,25 @@ const tr = (key, ...args) => i18n.t(lang(), key, ...args);
 /** Settings as sent to renderers, including the resolved UI language and advent calendar state. */
 const publicSettings = () => ({
   ...settings, lang: lang(), unlockedStickers: unlockedStickers(), adventPending: adventPending(),
-  // Claude usage in percent per window, and the snowfall intensity it yields (null: use `intensity`).
-  usage, usageIntensity: claudeUsage.intensity(usage, settings),
+  // Claude usage in percent per window (for the settings window).
+  usage,
 });
+
+/**
+ * Snowfall intensity from the optional drivers (Claude usage, system load). With several on, the
+ * strongest wins; null means none applies and the normal intensity setting is used.
+ */
+function driveIntensity() {
+  const values = [claudeUsage.intensity(usage, settings), systemLoad.intensity(settings)].filter((v) => v != null);
+  return values.length ? Math.max(...values) : null;
+}
+
+/** Samples the system load and sends the drivers' state: intensity to the overlays, load to the settings window. */
+function pollLoad() {
+  if (systemLoad.sample(settings)) action('blizzard');
+  broadcast('drive', driveIntensity());
+  settingsWindow?.webContents.send('load', systemLoad.state);
+}
 
 let usage = { fiveHour: null, sevenDay: null };
 let usageWasAbove = false;
@@ -482,6 +500,7 @@ if (!app.requestSingleInstanceLock()) {
     }, 60000);
     setTimeout(pollUsage, 3000);
     setInterval(pollUsage, 15000);
+    setInterval(pollLoad, 2000);
     updater.start({ onChange: onUpdateState, shouldDownload: () => settings.autoUpdate });
     scheduleDebug();
   });

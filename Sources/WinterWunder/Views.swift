@@ -92,6 +92,7 @@ struct SettingsView: View {
     @ObservedObject var advent = AdventStore.shared
     @ObservedObject var updater = Updater.shared
     @ObservedObject var usage = ClaudeUsage.shared
+    @ObservedObject var load = SystemLoad.shared
     var close: () -> Void = {}
     /// Debug rendering uses `false` because ImageRenderer cannot draw ScrollView contents.
     var scrollable = true
@@ -141,6 +142,16 @@ struct SettingsView: View {
                                 Button(L("action.usageSetup")) { NSWorkspace.shared.open(ClaudeUsage.setupURL) }
                             }
                         }
+                    }
+                    section(L("section.load")) {
+                        Toggle(L("set.loadSnow"), isOn: $settings.loadSnow)
+                        Picker(L("set.loadSource"), selection: $settings.loadSource) {
+                            ForEach(LoadSource.allCases) { Text($0.label).tag($0) }
+                        }
+                        slider(L("set.usageMin"), $settings.loadMin, 0...1)
+                        slider(L("set.usageMax"), $settings.loadMax, 0...1)
+                        Toggle(L("set.loadBlizzard"), isOn: $settings.loadBlizzard)
+                        Text(load.statusText).font(.caption).foregroundStyle(.secondary)
                     }
                     section(L("section.pile")) {
                         Toggle(L("set.pileOnWindows"), isOn: $settings.pileOnWindows)

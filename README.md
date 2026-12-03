@@ -74,6 +74,12 @@ On Windows the file is `%USERPROFILE%\.claude\winterwunder-usage.json`. Test wit
 { "rate_limits": { "five_hour": { "used_percentage": 80, "resets_at": 1900000000 }, "seven_day": { "used_percentage": 30, "resets_at": 1900000000 } } }
 ```
 
+### System load
+
+With "Snowfall follows system load" on, the snowfall follows how busy the computer is: the processor (all cores together), the memory in use, or the higher of the two. As with Claude usage, the settings choose the snowfall at both ends of the scale and whether a blizzard starts at 90 % (it can start again after the load fell below 75 %). The load is sampled every 2 seconds and smoothed, so the snowfall changes gently. No setup is needed.
+
+With both drivers on (Claude usage and system load), the one asking for more snow wins. Debug: `-WWLoadTest <percent>` (macOS) or `--ww-load-test=<percent>` (Windows) reports a fixed load.
+
 ## Features
 
 - **Snow** – falling flakes (soft dots and crystal flakes), wind and gusts, blizzard mode.
@@ -92,6 +98,7 @@ On Windows the file is `%USERPROFILE%\.claude\winterwunder-usage.json`. Test wit
 - **Snowplow** – now and then (when the ground has snow) a snowplow with a flashing beacon drives along the bottom of a screen, scrapes the ground clean, pushes a berm of snow off the screen and spreads salt. The driver changes every time. Frequency in the settings, or call it with ⌃⌥P.
 - **Advent calendar** – 24 doors (settings → 🗓️ Advent calendar), one per December day: new stickers for decoration mode, jokes and effects (golden snow, cookie rain, shooting stars, giant flakes, a light garland in disco mode, confetti, Santa, the snowplow) and a finale on the 24th. Missed doors can be opened later, opened ones replayed. A 🚪 in the menu bar and a daily bubble remind you while today's door is closed. The doors are defined in `i18n/strings.json` (`advent`).
 - **Claude usage** – optionally the snowfall follows how much of your Claude subscription limit is used or left (see "Claude usage" above).
+- **System load** – optionally the snowfall follows the processor or memory load: the busier the computer, the more snow (see "System load" above).
 - **Languages** – German, English and Italian; follows the system language (fallback English) or can be chosen in the settings. All texts live in `i18n/strings.json` and are generated into Swift and JavaScript by `scripts/gen-i18n.js` (run automatically by the builds).
 - **Extras** – automatic Santa hats on all windows, optional sounds and speech, Christmas countdown in the menu bar, launch at login, 30/60 FPS.
 

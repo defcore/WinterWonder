@@ -119,6 +119,11 @@ final class AppSettings: ObservableObject {
     @Published var usageMin: Double { didSet { d.set(usageMin, forKey: "usageMin") } }
     @Published var usageMax: Double { didSet { d.set(usageMax, forKey: "usageMax") } }
     @Published var usageBlizzard: Bool { didSet { d.set(usageBlizzard, forKey: "usageBlizzard") } }
+    @Published var loadSnow: Bool { didSet { d.set(loadSnow, forKey: "loadSnow") } }
+    @Published var loadSource: LoadSource { didSet { d.set(loadSource.rawValue, forKey: "loadSource") } }
+    @Published var loadMin: Double { didSet { d.set(loadMin, forKey: "loadMin") } }
+    @Published var loadMax: Double { didSet { d.set(loadMax, forKey: "loadMax") } }
+    @Published var loadBlizzard: Bool { didSet { d.set(loadBlizzard, forKey: "loadBlizzard") } }
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
     @Published var highFrameRate: Bool { didSet { d.set(highFrameRate, forKey: "highFrameRate") } }
     @Published var language: String {
@@ -152,6 +157,7 @@ final class AppSettings: ObservableObject {
             "sounds": false, "countdown": true, "highFrameRate": true, "language": "auto",
             "autoUpdate": true,
             "usageSnow": false, "usageWindow": UsageWindow.fiveHour.rawValue, "usageMode": UsageMode.used.rawValue,
+            "loadSnow": false, "loadSource": LoadSource.cpu.rawValue, "loadMin": 0.05, "loadMax": 1.0, "loadBlizzard": true,
             "usageMin": 0.05, "usageMax": 1.0, "usageBlizzard": true,
         ])
         snowEnabled = d.bool(forKey: "snowEnabled")
@@ -178,6 +184,11 @@ final class AppSettings: ObservableObject {
         sounds = d.bool(forKey: "sounds")
         countdown = d.bool(forKey: "countdown")
         autoUpdate = d.bool(forKey: "autoUpdate")
+        loadSnow = d.bool(forKey: "loadSnow")
+        loadSource = LoadSource(rawValue: d.string(forKey: "loadSource") ?? "") ?? .cpu
+        loadMin = d.double(forKey: "loadMin")
+        loadMax = d.double(forKey: "loadMax")
+        loadBlizzard = d.bool(forKey: "loadBlizzard")
         usageSnow = d.bool(forKey: "usageSnow")
         usageWindow = UsageWindow(rawValue: d.string(forKey: "usageWindow") ?? "") ?? .fiveHour
         usageMode = UsageMode(rawValue: d.string(forKey: "usageMode") ?? "") ?? .used

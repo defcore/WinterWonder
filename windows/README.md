@@ -38,6 +38,10 @@ Debug flags: `--ww-demo`, `--ww-settings` (open settings on start), `--ww-fake-w
 
 "Snowfall follows Claude usage" works as on macOS: the app reads `%USERPROFILE%\.claude\winterwunder-usage.json`, which the Claude Code status line has to write (see "Claude usage" in the main README). Debug flag: `--ww-usage-file=<path>`. The code is in `src/usage.js`.
 
+## System load
+
+"Snowfall follows system load" works as on macOS (see "System load" in the main README). Debug flag: `--ww-load-test=<percent>`. The code is in `src/load.js`.
+
 ## Automatic updates
 
 The app reads the release feed `latest.json` from the project page (see "Publishing a version" in the main README) 15 seconds after start and every 6 hours. An installed copy downloads the setup for its architecture in the background, verifies its SHA-256 against the feed and then offers "Install version … and restart" in the tray menu and the settings; the setup runs silently and starts the new version. A portable copy cannot replace itself and gets a link to the download page. "Download updates automatically" in the settings switches the background download off, "Check for updates" checks at once. The code is in `src/updater.js`.

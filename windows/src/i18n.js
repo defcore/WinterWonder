@@ -287,6 +287,41 @@
     "en": "Setup…",
     "it": "Configurazione…"
   },
+  "section.load": {
+    "de": "💻 Systemauslastung",
+    "en": "💻 System load",
+    "it": "💻 Carico del sistema"
+  },
+  "set.loadSnow": {
+    "de": "Schneefall folgt der Auslastung",
+    "en": "Snowfall follows system load",
+    "it": "La nevicata segue il carico"
+  },
+  "set.loadSource": {
+    "de": "Messwert",
+    "en": "Measure",
+    "it": "Misura"
+  },
+  "load.source.cpu": {
+    "de": "Prozessor (CPU)",
+    "en": "Processor (CPU)",
+    "it": "Processore (CPU)"
+  },
+  "load.source.memory": {
+    "de": "Arbeitsspeicher (RAM)",
+    "en": "Memory (RAM)",
+    "it": "Memoria (RAM)"
+  },
+  "load.source.max": {
+    "de": "Der höhere von beiden",
+    "en": "The higher of the two",
+    "it": "La più alta delle due"
+  },
+  "set.loadBlizzard": {
+    "de": "Schneesturm ab 90 % Auslastung",
+    "en": "Blizzard from 90% load",
+    "it": "Bufera dal 90% di carico"
+  },
   "section.pile": {
     "de": "🏔️ Liegenbleiben",
     "en": "🏔️ Settling snow",

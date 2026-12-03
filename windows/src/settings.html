@@ -106,6 +106,21 @@
     <div class="line"><span class="note" id="usageStatus"></span><button id="usageSetup" data-action="usageSetup" style="flex:0 0 auto" data-i18n="action.usageSetup" hidden></button></div>
   </div></section>
 
+  <section><h2 data-i18n="section.load"></h2><div class="card">
+    <label class="line"><span data-i18n="set.loadSnow"></span><label class="switch"><input type="checkbox" data-key="loadSnow"><i></i></label></label>
+    <label class="line"><span data-i18n="set.loadSource"></span>
+      <select data-key="loadSource">
+        <option value="cpu" data-i18n="load.source.cpu"></option>
+        <option value="memory" data-i18n="load.source.memory"></option>
+        <option value="max" data-i18n="load.source.max"></option>
+      </select>
+    </label>
+    <label class="line"><span data-i18n="set.usageMin"></span><input type="range" min="0" max="1" step="0.01" data-key="loadMin"></label>
+    <label class="line"><span data-i18n="set.usageMax"></span><input type="range" min="0" max="1" step="0.01" data-key="loadMax"></label>
+    <label class="line"><span data-i18n="set.loadBlizzard"></span><label class="switch"><input type="checkbox" data-key="loadBlizzard"><i></i></label></label>
+    <div class="note" id="loadStatus">CPU: – · RAM: –</div>
+  </div></section>
+
   <section><h2 data-i18n="section.pile"></h2><div class="card">
     <label class="line"><span data-i18n="set.pileOnWindows"></span><label class="switch"><input type="checkbox" data-key="pileOnWindows"><i></i></label></label>
     <label class="line"><span data-i18n="set.pileOnGround.win"></span><label class="switch"><input type="checkbox" data-key="pileOnGround"><i></i></label></label>
