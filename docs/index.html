@@ -1,0 +1,629 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WinterWunder – snow on your desktop</title>
+<meta name="description" content="WinterWunder lets snow fall over your desktop. It piles up on your windows, and you can shovel it, hang up light strings and open an advent calendar. Free for macOS and Windows.">
+<link rel="icon" href="img/icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --night: #16213f;
+    --dusk: #33437a;
+    --glow: #e79a86;
+    --snow: #f4f8fd;
+    --ink: #131c33;
+    --red: #d5303e;
+    --gold: #f5c04e;
+    --fir: #1d6b4c;
+    --display: "Bagel Fat One", "Arial Rounded MT Bold", system-ui, sans-serif;
+    --body: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 400 17px/1.55 var(--body); color: var(--ink); background: var(--snow); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; border-radius: 6px; }
+  h1, h2 { font-family: var(--display); font-weight: 400; margin: 0; line-height: 1.02; letter-spacing: 0.005em; }
+  h2 { font-size: clamp(2rem, 4.4vw, 3.1rem); }
+  h3 { font: 700 1.12rem/1.3 var(--body); margin: 0 0 4px; }
+  p { margin: 0; }
+  .wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
+
+  /* Hero: a dusk "desktop" where the product runs live. */
+  .hero {
+    position: relative; overflow: hidden; color: #fff; min-height: 100svh;
+    display: flex; flex-direction: column;
+    background: linear-gradient(180deg, var(--night) 0%, var(--dusk) 58%, #7a6594 82%, var(--glow) 100%);
+  }
+  #snow { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+  #lights { position: absolute; left: 0; top: 58px; width: 100%; height: 120px; pointer-events: none; z-index: 1; }
+  #lights .bulb { animation: twinkle 2.6s ease-in-out infinite; }
+  @keyframes twinkle { 50% { opacity: 0.35; } }
+
+  .bar { position: relative; z-index: 6; display: flex; align-items: center; gap: 18px; padding: 16px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font: 400 1.25rem var(--display); text-decoration: none; margin-right: auto; }
+  .brand img { width: 30px; height: 30px; }
+  .langs { display: flex; gap: 2px; background: rgba(255, 255, 255, 0.12); border-radius: 999px; padding: 3px; }
+  .langs button { font: 600 0.82rem var(--body); color: #fff; background: none; border: 0; border-radius: 999px; padding: 5px 11px; cursor: pointer; }
+  .langs button[aria-pressed="true"] { background: #fff; color: var(--ink); }
+  .bar .gh { font-weight: 600; font-size: 0.95rem; text-underline-offset: 4px; }
+
+  .stage { position: relative; z-index: 2; flex: 1; display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 40px; align-items: center; padding: 70px 0 150px; }
+  h1 { font-size: clamp(2.9rem, 7.2vw, 5.6rem); text-shadow: 0 3px 0 rgba(13, 20, 45, 0.35); text-wrap: balance; }
+  .lead { margin-top: 22px; max-width: 34em; font-size: 1.14rem; color: rgba(255, 255, 255, 0.9); }
+  .cta { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 34px; position: relative; z-index: 6; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
+    font: 700 1.05rem var(--body); padding: 14px 22px; border-radius: 14px;
+    color: var(--ink); background: #fff; box-shadow: 0 4px 0 rgba(13, 20, 45, 0.35);
+    transition: transform 0.12s, box-shadow 0.12s;
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 rgba(13, 20, 45, 0.35); }
+  .btn:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(13, 20, 45, 0.35); }
+  .btn.primary { background: var(--red); color: #fff; box-shadow: 0 4px 0 #8c1722; }
+  .btn.primary:hover { box-shadow: 0 6px 0 #8c1722; }
+  .btn svg { width: 20px; height: 20px; fill: currentColor; flex: none; }
+  .fine { margin-top: 16px; font-size: 0.92rem; color: rgba(255, 255, 255, 0.78); }
+  .fine a { text-underline-offset: 3px; }
+
+  .desk { position: relative; height: 400px; }
+  .win { position: absolute; border-radius: 12px; background: #fdfdff; color: var(--ink); box-shadow: 0 18px 40px rgba(8, 12, 30, 0.45); }
+  .win .tb { display: flex; gap: 6px; padding: 10px 12px; border-bottom: 1px solid #e3e8f2; }
+  .win .tb i { width: 11px; height: 11px; border-radius: 50%; background: #ff5f57; }
+  .win .tb i:nth-child(2) { background: #febc2e; }
+  .win .tb i:nth-child(3) { background: #28c840; }
+  .win-count { right: 0; top: 10px; width: 230px; background: #20305c; color: #fff; text-align: center; }
+  .win-count .tb { border-color: rgba(255, 255, 255, 0.12); }
+  .win-count .num { font: 400 4.2rem/1 var(--display); color: var(--gold); padding: 18px 0 2px; }
+  .win-count .cap { padding: 0 14px 20px; font-size: 0.92rem; color: rgba(255, 255, 255, 0.82); }
+  .win-todo { left: 0; top: 178px; width: min(330px, 78%); }
+  .win-todo ul { list-style: none; margin: 0; padding: 14px 18px 18px; display: grid; gap: 9px; font-weight: 500; }
+  .win-todo li { display: flex; gap: 10px; align-items: center; }
+  .win-todo li::before { content: ""; width: 17px; height: 17px; border-radius: 5px; border: 2px solid #b9c3d8; flex: none; }
+  .win-todo li.done { color: #8a94ab; text-decoration: line-through; }
+  .win-todo li.done::before { background: var(--fir); border-color: var(--fir); box-shadow: inset 0 0 0 3px #fdfdff; }
+  .hint { position: absolute; z-index: 6; left: 0; right: 0; bottom: 92px; text-align: center; font-weight: 600; font-size: 0.95rem; color: rgba(255, 255, 255, 0.92); text-shadow: 0 1px 6px rgba(13, 20, 45, 0.6); pointer-events: none; }
+
+  /* Content below the hero sits on the snow. */
+  section { padding: 96px 0; }
+  .what h2 { max-width: 14em; }
+  .feats { margin-top: 48px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 38px 64px; }
+  .feat { display: grid; grid-template-columns: 52px 1fr; gap: 16px; align-items: start; }
+  .feat .ico { font-size: 2.3rem; line-height: 1; font-family: "Apple Color Emoji", "Segoe UI Emoji", sans-serif; }
+  .feat p { color: #3a4560; max-width: 30em; }
+  kbd { font: 600 0.86em var(--body); background: #fff; border: 1px solid #cfd7e6; border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+
+  .advent { background: linear-gradient(135deg, #661017, #0d3321); color: #fff; }
+  .advent .wrap { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 56px; align-items: center; }
+  .advent img { width: 100%; height: auto; border-radius: 16px; box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45); display: block; }
+  .advent p { margin-top: 20px; color: rgba(255, 255, 255, 0.88); max-width: 30em; font-size: 1.08rem; }
+
+  .install .cols { margin-top: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .os { background: #fff; border-radius: 18px; padding: 28px 28px 30px; border: 1px solid #dfe6f1; }
+  .os h3 { font: 400 1.6rem var(--display); margin-bottom: 14px; }
+  .os ol { margin: 0 0 22px; padding-left: 1.3em; display: grid; gap: 10px; color: #2c3650; }
+  .os ol li::marker { font-weight: 700; color: var(--red); }
+  .os code { font-size: 0.82em; background: #eef2f8; padding: 2px 6px; border-radius: 5px; word-break: break-all; }
+  .os .btn { box-shadow: 0 4px 0 #8c1722; }
+  .files { margin-top: 18px; font-size: 0.93rem; color: #4a5570; }
+  .files a { font-weight: 600; text-underline-offset: 3px; }
+
+  .keys h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); }
+  .keys { padding-top: 0; }
+  table { margin-top: 24px; border-collapse: collapse; width: min(640px, 100%); }
+  th, td { text-align: left; padding: 10px 14px 10px 0; border-bottom: 1px solid #d9e0ec; }
+  th { font-size: 0.9rem; color: #4a5570; font-weight: 600; }
+
+  footer { background: var(--ink); color: rgba(255, 255, 255, 0.8); padding: 34px 0; font-size: 0.93rem; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 28px; align-items: center; }
+  footer .brand { color: #fff; font-size: 1.1rem; }
+  footer a { text-underline-offset: 3px; }
+
+  @media (max-width: 860px) {
+    .stage { grid-template-columns: 1fr; padding: 48px 0 150px; gap: 56px; }
+    .desk { height: 360px; max-width: 460px; }
+    .feats, .install .cols, .advent .wrap { grid-template-columns: 1fr; }
+    section { padding: 68px 0; }
+    .bar .gh { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    #lights .bulb { animation: none; }
+    .btn { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="hero" id="top">
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <svg id="lights" aria-hidden="true"></svg>
+  <div class="wrap bar">
+    <a class="brand" href="#top"><img src="img/icon.png" alt="">WinterWunder</a>
+    <div class="langs" role="group" aria-label="Language">
+      <button type="button" data-lang="de">DE</button>
+      <button type="button" data-lang="en">EN</button>
+      <button type="button" data-lang="it">IT</button>
+    </div>
+    <a class="gh" href="https://github.com/defcore/WinterWonder">GitHub</a>
+  </div>
+
+  <div class="wrap stage">
+    <div>
+      <h1 data-i18n="h1">It's snowing on your desktop.</h1>
+      <p class="lead" data-i18n="lead">WinterWunder lets snow fall over your screen. It piles up on your windows, and you can shovel it away, hang up light strings and open an advent calendar door every day.</p>
+      <div class="cta">
+        <a class="btn primary" id="dlMac" data-snow="9" data-file="WinterWunder-{v}.dmg" href="#">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16.4 12.7c0-2.4 2-3.5 2-3.6-1.100-1.600-2.800-1.800-3.400-1.800-1.400-.1-2.800.9-3.500.9-.7 0-1.900-.8-3.100-.8-1.600 0-3.100.9-3.900 2.400-1.700 2.900-.4 7.200 1.200 9.500.8 1.100 1.700 2.400 3 2.400 1.200 0 1.700-.8 3.100-.8 1.500 0 1.900.8 3.100.8 1.300 0 2.100-1.200 2.900-2.300.9-1.300 1.300-2.600 1.300-2.700 0 0-2.600-1-2.700-4zM14 5.300c.600-.800 1.100-1.900 1-3-.900 0-2.100.6-2.800 1.400-.6.7-1.100 1.800-1 2.900 1.100.1 2.100-.5 2.800-1.300z"/></svg>
+          <span data-i18n="dlMac">Download for macOS</span>
+        </a>
+        <a class="btn" id="dlWin" data-snow="9" data-file="WinterWunder-Setup-{v}-x64.exe" href="#">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.500 10.500 4.400v7.100H3zM11.500 4.300 21 3v8.500h-9.500zM3 12.500h7.500v7.100L3 18.500zM11.500 12.500H21V21l-9.500-1.300z"/></svg>
+          <span data-i18n="dlWin">Download for Windows</span>
+        </a>
+      </div>
+      <p class="fine" data-i18n-html="fine">Free. Version <span data-v></span> for macOS 14 or later and Windows 10 and 11. <a href="#install">Installation notes</a></p>
+    </div>
+
+    <div class="desk" aria-hidden="true">
+      <div class="win win-count" data-snow="20">
+        <div class="tb"><i></i><i></i><i></i></div>
+        <div class="num" id="days">21</div>
+        <div class="cap" data-i18n="count">days until Christmas Eve</div>
+      </div>
+      <div class="win win-todo" data-snow="24">
+        <div class="tb"><i></i><i></i><i></i></div>
+        <ul>
+          <li class="done" data-i18n="todo1">Let it snow</li>
+          <li data-i18n="todo2">Shovel the screen</li>
+          <li data-i18n="todo3">Hang up the lights</li>
+          <li data-i18n="todo4">Open today's door</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <p class="hint" data-i18n="hint">Try it: sweep your mouse through the snow.</p>
+</header>
+
+<main>
+  <section class="what">
+    <div class="wrap">
+      <h2 data-i18n="whatTitle">What happens on your screen</h2>
+      <div class="feats">
+        <div class="feat"><div class="ico">❄️</div><div><h3 data-i18n="f1t">Snow that stays</h3><p data-i18n="f1">Flakes settle on top of your windows and along the bottom of the screen. Piles slide, spill over the edges and move along with their window.</p></div></div>
+        <div class="feat"><div class="ico">🧹</div><div><h3 data-i18n="f2t">Shovel it away</h3><p data-i18n-html="f2">Hold <kbd>⌥</kbd> on the Mac or <kbd>Ctrl</kbd>+<kbd>Shift</kbd> on Windows and push the mouse through the snow. Or shake a window to throw it off.</p></div></div>
+        <div class="feat"><div class="ico">💡</div><div><h3 data-i18n="f3t">Decorate your windows</h3><p data-i18n="f3">Baubles, stickers, Santa hats, snowmen and light strings that you drag from window to window. Six light modes, from steady to disco.</p></div></div>
+        <div class="feat"><div class="ico">🚜</div><div><h3 data-i18n="f4t">The snowplow</h3><p data-i18n="f4">Now and then a plow drives by with its beacon flashing, scrapes the ground clean and spreads salt.</p></div></div>
+        <div class="feat"><div class="ico">🎅</div><div><h3 data-i18n="f5t">Santa drops by</h3><p data-i18n="f5">He flies past with Rudolph, says something silly and drops presents that land on your windows.</p></div></div>
+        <div class="feat"><div class="ico">🪟</div><div><h3 data-i18n="f6t">Out of your way</h3><p data-i18n="f6">Snow stays outside your windows and never covers what you work on. Clicks go straight through, and one shortcut switches the snow off.</p></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="advent">
+    <div class="wrap">
+      <img src="img/advent-en.jpg" id="adventImg" width="897" height="900" loading="lazy" alt="The WinterWunder advent calendar with 24 numbered doors" data-i18n-alt="adventAlt">
+      <div>
+        <h2 data-i18n="adventTitle">24 doors until Christmas</h2>
+        <p data-i18n="advent1">One door opens on each December day. Behind it: a new sticker for your windows, a joke, or an effect like golden snow, cookie rain or shooting stars.</p>
+        <p data-i18n="advent2">Missed a day? Open the door later. A small reminder in the menu bar or tray shows when today's door is still closed.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="install" id="install">
+    <div class="wrap">
+      <h2 data-i18n="installTitle">Install it</h2>
+      <div class="cols">
+        <div class="os">
+          <h3>macOS</h3>
+          <ol>
+            <li data-i18n="mac1">Open the DMG and drag WinterWunder into Applications.</li>
+            <li data-i18n-html="mac2">macOS blocks the first start because the app isn't notarized. Open <em>System Settings → Privacy &amp; Security</em> and click <em>Open Anyway</em>.</li>
+            <li data-i18n="mac3">Click the 🎄 in the menu bar for the settings and the advent calendar.</li>
+          </ol>
+          <a class="btn primary" data-file="WinterWunder-{v}.dmg" href="#"><span data-i18n="dlMac">Download for macOS</span></a>
+          <p class="files"><span data-i18n="macReq">macOS 14 or later, Apple Silicon and Intel.</span> <span data-i18n="also">Also as</span> <a data-file="WinterWunder-{v}-mac.zip" href="#">ZIP</a>.</p>
+        </div>
+        <div class="os">
+          <h3>Windows</h3>
+          <ol>
+            <li data-i18n="win1">Run the setup. It installs for your user only and needs no admin rights.</li>
+            <li data-i18n-html="win2">SmartScreen shows "Windows protected your PC" because the setup isn't code-signed. Click <em>More info</em>, then <em>Run anyway</em>.</li>
+            <li data-i18n="win3">Find the 🎄 in the system tray, possibly behind the ^ arrow.</li>
+          </ol>
+          <a class="btn primary" data-file="WinterWunder-Setup-{v}-x64.exe" href="#"><span data-i18n="dlWin">Download for Windows</span></a>
+          <p class="files"><span data-i18n="winReq">Windows 10 and 11.</span> <span data-i18n="also">Also as</span> <a data-file="WinterWunder-Setup-{v}-arm64.exe" href="#" data-i18n="winArm">setup for ARM PCs</a>, <a data-file="WinterWunder-{v}-x64-portable.zip" href="#" data-i18n="winPortable">portable ZIP</a>, <a data-file="WinterWunder-{v}-arm64-portable.zip" href="#" data-i18n="winPortableArm">portable ZIP for ARM</a>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="keys">
+    <div class="wrap">
+      <h2 data-i18n="keysTitle">Shortcuts</h2>
+      <table>
+        <thead><tr><th>macOS</th><th>Windows</th><th data-i18n="kAction">What it does</th></tr></thead>
+        <tbody>
+          <tr><td><kbd>⌃⌥D</kbd></td><td><kbd>Ctrl+Alt+D</kbd></td><td data-i18n="k1">Decoration mode</td></tr>
+          <tr><td><kbd>⌃⌥S</kbd></td><td><kbd>Ctrl+Alt+S</kbd></td><td data-i18n="k2">Snow on or off</td></tr>
+          <tr><td><kbd>⌃⌥B</kbd></td><td><kbd>Ctrl+Alt+B</kbd></td><td data-i18n="k3">Blizzard</td></tr>
+          <tr><td><kbd>⌃⌥P</kbd></td><td><kbd>Ctrl+Alt+P</kbd></td><td data-i18n="k4">Call the snowplow</td></tr>
+          <tr><td><kbd>⌥</kbd></td><td><kbd>Ctrl+Shift</kbd></td><td data-i18n="k5">Hold to shovel with the mouse</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top">WinterWunder</a>
+    <span>Version <span data-v></span></span>
+    <a id="relLink" href="#" data-i18n="relNotes">Release notes and checksums</a>
+    <a href="https://github.com/defcore/WinterWonder" data-i18n="source">Source code on GitHub</a>
+  </div>
+</footer>
+
+<script>
+'use strict';
+/* Release the download buttons point to. Change both values for a new release. */
+const REPO = 'defcore/WinterWonder';
+const VERSION = '1.4.0';
+
+const I18N = {
+  de: {
+    title: 'WinterWunder – Schnee auf deinem Desktop',
+    h1: 'Es schneit auf deinem Desktop.',
+    lead: 'WinterWunder lässt Schnee über deinen Bildschirm fallen. Er bleibt auf deinen Fenstern liegen, und du kannst ihn wegschaufeln, Lichterketten aufhängen und jeden Tag ein Türchen im Adventskalender öffnen.',
+    dlMac: 'Für macOS laden', dlWin: 'Für Windows laden',
+    fine: 'Kostenlos. Version <span data-v></span> für macOS 14 oder neuer und Windows 10 und 11. <a href="#install">Hinweise zur Installation</a>',
+    count: 'Tage bis Heiligabend',
+    todo1: 'Schneien lassen', todo2: 'Bildschirm freischaufeln', todo3: 'Lichterkette aufhängen', todo4: 'Heutiges Türchen öffnen',
+    hint: 'Probier es aus: Fahr mit der Maus durch den Schnee.',
+    whatTitle: 'Was auf deinem Bildschirm passiert',
+    f1t: 'Schnee, der liegen bleibt', f1: 'Flocken sammeln sich oben auf deinen Fenstern und am unteren Bildschirmrand. Die Haufen rutschen, fallen über die Kanten und wandern mit dem Fenster mit.',
+    f2t: 'Wegschaufeln', f2: 'Halte <kbd>⌥</kbd> am Mac oder <kbd>Strg</kbd>+<kbd>Umschalt</kbd> unter Windows und schieb die Maus durch den Schnee. Oder schüttle ein Fenster, dann fliegt er herunter.',
+    f3t: 'Fenster schmücken', f3: 'Kugeln, Sticker, Nikolausmützen, Schneemänner und Lichterketten, die du von Fenster zu Fenster ziehst. Sechs Lichtmodi, von Dauerlicht bis Disco.',
+    f4t: 'Der Schneepflug', f4: 'Ab und zu fährt ein Pflug mit Blinklicht vorbei, räumt den Boden frei und streut Salz.',
+    f5t: 'Der Weihnachtsmann schaut vorbei', f5: 'Er fliegt mit Rudolph durchs Bild, sagt etwas Albernes und wirft Geschenke ab, die auf deinen Fenstern landen.',
+    f6t: 'Stört nicht bei der Arbeit', f6: 'Der Schnee bleibt außerhalb deiner Fenster und verdeckt nie, woran du arbeitest. Klicks gehen einfach hindurch, und ein Tastenkürzel schaltet den Schnee aus.',
+    adventAlt: 'Der WinterWunder-Adventskalender mit 24 nummerierten Türchen',
+    adventTitle: '24 Türchen bis Weihnachten',
+    advent1: 'An jedem Dezembertag öffnet sich ein Türchen. Dahinter: ein neuer Sticker für deine Fenster, ein Witz oder ein Effekt wie Goldschnee, Keksregen oder Sternschnuppen.',
+    advent2: 'Einen Tag verpasst? Öffne das Türchen später. Eine kleine Erinnerung in der Menüleiste oder im Tray zeigt, wenn das heutige Türchen noch zu ist.',
+    installTitle: 'So installierst du es',
+    mac1: 'Öffne das DMG und zieh WinterWunder in den Ordner „Programme“.',
+    mac2: 'macOS blockiert den ersten Start, weil die App nicht notarisiert ist. Öffne <em>Systemeinstellungen → Datenschutz &amp; Sicherheit</em> und klick auf <em>Dennoch öffnen</em>.',
+    mac3: 'Klick auf den 🎄 in der Menüleiste für die Einstellungen und den Adventskalender.',
+    macReq: 'macOS 14 oder neuer, Apple Silicon und Intel.', also: 'Auch als',
+    win1: 'Starte das Setup. Es installiert nur für deinen Benutzer und braucht keine Adminrechte.',
+    win2: 'SmartScreen meldet „Der Computer wurde durch Windows geschützt“, weil das Setup nicht signiert ist. Klick auf <em>Weitere Informationen</em> und dann auf <em>Trotzdem ausführen</em>.',
+    win3: 'Du findest den 🎄 im Infobereich der Taskleiste, eventuell hinter dem Pfeil ^.',
+    winReq: 'Windows 10 und 11.', winArm: 'Setup für ARM-PCs', winPortable: 'portables ZIP', winPortableArm: 'portables ZIP für ARM',
+    keysTitle: 'Tastenkürzel', kAction: 'Was es macht',
+    k1: 'Dekorationsmodus', k2: 'Schnee an oder aus', k3: 'Schneesturm', k4: 'Schneepflug rufen', k5: 'Halten, um mit der Maus zu schaufeln',
+    relNotes: 'Versionshinweise und Prüfsummen', source: 'Quellcode auf GitHub',
+  },
+  it: {
+    title: 'WinterWunder – neve sul tuo desktop',
+    h1: 'Nevica sul tuo desktop.',
+    lead: 'WinterWunder fa cadere la neve sul tuo schermo. Si accumula sulle finestre, e tu puoi spalarla, appendere fili di luci e aprire ogni giorno una casella del calendario dell\'Avvento.',
+    dlMac: 'Scarica per macOS', dlWin: 'Scarica per Windows',
+    fine: 'Gratis. Versione <span data-v></span> per macOS 14 o successivo e Windows 10 e 11. <a href="#install">Note per l\'installazione</a>',
+    count: 'giorni alla Vigilia di Natale',
+    todo1: 'Far nevicare', todo2: 'Spalare lo schermo', todo3: 'Appendere le luci', todo4: 'Aprire la casella di oggi',
+    hint: 'Prova: passa il mouse nella neve.',
+    whatTitle: 'Cosa succede sul tuo schermo',
+    f1t: 'Neve che resta', f1: 'I fiocchi si posano sopra le finestre e lungo il bordo inferiore dello schermo. I mucchi scivolano, cadono dai bordi e si spostano insieme alla finestra.',
+    f2t: 'Spalala via', f2: 'Tieni premuto <kbd>⌥</kbd> sul Mac o <kbd>Ctrl</kbd>+<kbd>Maiusc</kbd> su Windows e spingi il mouse nella neve. Oppure scuoti una finestra per farla cadere.',
+    f3t: 'Decora le finestre', f3: 'Palline, adesivi, cappelli di Babbo Natale, pupazzi di neve e fili di luci che trascini da una finestra all\'altra. Sei modalità di luce, da fissa a disco.',
+    f4t: 'Lo spazzaneve', f4: 'Ogni tanto passa uno spazzaneve con il lampeggiante, pulisce il fondo e sparge il sale.',
+    f5t: 'Passa Babbo Natale', f5: 'Vola sullo schermo con Rudolph, dice qualcosa di buffo e lascia cadere regali che atterrano sulle finestre.',
+    f6t: 'Non dà fastidio', f6: 'La neve resta fuori dalle finestre e non copre mai quello su cui lavori. I clic la attraversano, e una scorciatoia spegne la neve.',
+    adventAlt: 'Il calendario dell\'Avvento di WinterWunder con 24 caselle numerate',
+    adventTitle: '24 caselle fino a Natale',
+    advent1: 'Ogni giorno di dicembre si apre una casella. Dentro: un nuovo adesivo per le finestre, una battuta o un effetto come neve dorata, pioggia di biscotti o stelle cadenti.',
+    advent2: 'Hai saltato un giorno? Apri la casella più tardi. Un piccolo promemoria nella barra dei menu o nel tray indica quando la casella di oggi è ancora chiusa.',
+    installTitle: 'Come installarlo',
+    mac1: 'Apri il DMG e trascina WinterWunder nella cartella Applicazioni.',
+    mac2: 'macOS blocca il primo avvio perché l\'app non è autenticata da Apple. Apri <em>Impostazioni di Sistema → Privacy e sicurezza</em> e fai clic su <em>Apri comunque</em>.',
+    mac3: 'Fai clic sul 🎄 nella barra dei menu per le impostazioni e il calendario dell\'Avvento.',
+    macReq: 'macOS 14 o successivo, Apple Silicon e Intel.', also: 'Anche come',
+    win1: 'Avvia il setup. Installa solo per il tuo utente e non richiede diritti di amministratore.',
+    win2: 'SmartScreen mostra "PC protetto da Windows" perché il setup non è firmato. Fai clic su <em>Ulteriori informazioni</em> e poi su <em>Esegui comunque</em>.',
+    win3: 'Trovi il 🎄 nell\'area di notifica, eventualmente dietro la freccia ^.',
+    winReq: 'Windows 10 e 11.', winArm: 'setup per PC ARM', winPortable: 'ZIP portatile', winPortableArm: 'ZIP portatile per ARM',
+    keysTitle: 'Scorciatoie', kAction: 'Cosa fa',
+    k1: 'Modalità decorazione', k2: 'Neve sì o no', k3: 'Bufera', k4: 'Chiama lo spazzaneve', k5: 'Tieni premuto per spalare con il mouse',
+    relNotes: 'Note di rilascio e checksum', source: 'Codice sorgente su GitHub',
+  },
+};
+
+/* ---------- Language ---------- */
+const english = { title: document.title };
+function applyLang(lang) {
+  const dict = I18N[lang] || {};
+  const pick = (el, attr, read, write) => {
+    const key = el.getAttribute(attr);
+    if (!(key in english)) english[key] = read(el);
+    write(el, key in dict ? dict[key] : english[key]);
+  };
+  document.querySelectorAll('[data-i18n]').forEach((el) => pick(el, 'data-i18n', (e) => e.textContent, (e, v) => { e.textContent = v; }));
+  document.querySelectorAll('[data-i18n-html]').forEach((el) => pick(el, 'data-i18n-html', (e) => e.innerHTML, (e, v) => { e.innerHTML = v; }));
+  document.querySelectorAll('[data-i18n-alt]').forEach((el) => pick(el, 'data-i18n-alt', (e) => e.alt, (e, v) => { e.alt = v; }));
+  document.getElementById('adventImg').src = `img/advent-${lang in I18N ? lang : 'en'}.jpg`;
+  document.title = dict.title || english.title;
+  document.documentElement.lang = lang;
+  document.querySelectorAll('.langs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  document.querySelectorAll('[data-v]').forEach((el) => { el.textContent = VERSION; });
+}
+function initialLang() {
+  try {
+    const saved = localStorage.getItem('ww.lang');
+    if (saved) return saved;
+  } catch (e) { /* storage unavailable */ }
+  const nav = (navigator.language || 'en').slice(0, 2).toLowerCase();
+  return nav === 'de' || nav === 'it' ? nav : 'en';
+}
+document.querySelectorAll('.langs button').forEach((b) => b.addEventListener('click', () => {
+  try { localStorage.setItem('ww.lang', b.dataset.lang); } catch (e) { /* storage unavailable */ }
+  applyLang(b.dataset.lang);
+}));
+
+/* ---------- Downloads ---------- */
+const base = `https://github.com/${REPO}/releases`;
+document.querySelectorAll('[data-file]').forEach((a) => {
+  a.href = `${base}/download/v${VERSION}/${a.dataset.file.replace('{v}', VERSION)}`;
+});
+document.getElementById('relLink').href = `${base}/tag/v${VERSION}`;
+
+// Highlight the button for the visitor's system; ARM PCs get the ARM setup.
+(async () => {
+  const uaData = navigator.userAgentData;
+  const platform = (uaData && uaData.platform) || navigator.platform || '';
+  const mac = document.getElementById('dlMac');
+  const win = document.getElementById('dlWin');
+  if (/win/i.test(platform)) {
+    win.classList.add('primary');
+    mac.classList.remove('primary');
+    win.parentNode.insertBefore(win, mac);
+    try {
+      const info = await uaData.getHighEntropyValues(['architecture']);
+      if (info.architecture === 'arm') {
+        document.querySelectorAll('.btn[data-file*="Setup"]').forEach((a) => { a.href = a.href.replace('-x64.exe', '-arm64.exe'); });
+      }
+    } catch (e) { /* architecture unknown: keep x64 */ }
+  }
+})();
+
+/* ---------- Countdown window ---------- */
+(() => {
+  const now = new Date();
+  let eve = new Date(now.getFullYear(), 11, 24);
+  if (now > new Date(now.getFullYear(), 11, 24, 23, 59)) eve = new Date(now.getFullYear() + 1, 11, 24);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  document.getElementById('days').textContent = Math.round((eve - today) / 86400000);
+})();
+
+applyLang(initialLang());
+
+/* ---------- Light string across the top of the hero ---------- */
+const hero = document.querySelector('.hero');
+function buildLights() {
+  const svg = document.getElementById('lights');
+  const w = hero.clientWidth;
+  const colors = ['#ff5a5f', '#f5c04e', '#58d68d', '#6fb7ff'];
+  const swags = Math.max(2, Math.round(w / 380));
+  const span = w / swags;
+  let path = 'M0 8';
+  let bulbs = '';
+  let n = 0;
+  for (let s = 0; s < swags; s++) {
+    const x0 = s * span;
+    const sag = 46 + (s % 2) * 16;
+    path += ` Q${x0 + span / 2} ${8 + sag * 2} ${x0 + span} 8`;
+    const count = Math.max(4, Math.round(span / 62));
+    for (let i = 1; i < count; i++) {
+      const t = i / count;
+      const x = x0 + span * t;
+      const y = 8 + 4 * sag * t * (1 - t);
+      const c = colors[n % colors.length];
+      bulbs += `<g class="bulb" style="animation-delay:${(-(n * 0.37) % 2.6).toFixed(2)}s"><circle cx="${x.toFixed(1)}" cy="${(y + 8).toFixed(1)}" r="13" fill="${c}" opacity="0.22"/><ellipse cx="${x.toFixed(1)}" cy="${(y + 8).toFixed(1)}" rx="4.5" ry="6.5" fill="${c}"/></g>`;
+      n++;
+    }
+  }
+  svg.setAttribute('viewBox', `0 0 ${w} 120`);
+  svg.innerHTML = `<path d="${path}" fill="none" stroke="#0c1430" stroke-width="2"/>${bulbs}`;
+}
+
+/* ---------- Snow: falls, piles up on [data-snow] elements and the ground, can be shoveled ---------- */
+(() => {
+  const canvas = document.getElementById('snow');
+  const ctx = canvas.getContext('2d');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const COL = 3;           // width of one height-map column in px
+  const GROUND_MAX = 64;
+  let W = 0, H = 0;
+  let surfaces = [];       // {el, x, y, n, max, h: Float32Array}
+  let flakes = [];
+  let time = 0;
+  let visible = true;
+  const mouse = { x: -999, y: -999, vx: 0, vy: 0, t: 0 };
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  function measure() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const box = hero.getBoundingClientRect();
+    W = box.width; H = box.height;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const old = new Map(surfaces.map((s) => [s.el, s]));
+    surfaces = [];
+    hero.querySelectorAll('[data-snow]').forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (!r.width) return;
+      addSurface(el, r.left - box.left + 5, r.top - box.top + 1, r.width - 10, Number(el.dataset.snow), old.get(el));
+    });
+    addSurface(hero, 0, H, W, GROUND_MAX, old.get(hero));
+  }
+  function addSurface(el, x, y, width, max, prev) {
+    const n = Math.max(2, Math.floor(width / COL));
+    const s = { el, x, y, n, max, h: new Float32Array(n) };
+    if (prev && prev.n === n) s.h.set(prev.h);
+    else seed(s);
+    surfaces.push(s);
+  }
+  // Start with some snow so the scene does not look empty on load.
+  function seed(s) {
+    const ground = s.el === hero;
+    const phase = Math.random() * 9;
+    for (let i = 0; i < s.n; i++) {
+      const wave = Math.sin(i * 0.035 + phase) * 0.5 + Math.sin(i * 0.11 + phase * 2) * 0.25 + 0.75;
+      s.h[i] = Math.min(cap(s, i), (ground ? 30 : s.max * (reduced ? 0.7 : 0.3)) * wave + (ground ? 14 : 0));
+    }
+  }
+  // Piles taper towards the ends of an element so they look rounded.
+  function cap(s, i) {
+    if (s.el === hero) return s.max;
+    const edge = Math.min(i, s.n - 1 - i) * COL;
+    return s.max * Math.min(1, Math.sqrt((edge + 2) / 26));
+  }
+
+  function spawn(top) {
+    const big = Math.random() < 0.22;
+    return { x: rnd(-40, W + 40), y: top ? -8 : rnd(0, H), r: big ? rnd(2.2, 3.4) : rnd(0.9, 2), vy: 0, vx: 0, sway: rnd(0, 6.3), clump: false, a: big ? 0.95 : rnd(0.55, 0.9) };
+  }
+
+  function deposit(s, i, amount) {
+    for (let k = -2; k <= 2; k++) {
+      const j = i + k;
+      if (j < 0 || j >= s.n) continue;
+      s.h[j] = Math.min(cap(s, j), s.h[j] + amount * (k === 0 ? 0.4 : Math.abs(k) === 1 ? 0.2 : 0.1));
+    }
+  }
+  // Angle of repose: steep steps slide to the lower neighbor.
+  function relax(s) {
+    for (let i = 0; i < s.n - 1; i++) {
+      const d = s.h[i] - s.h[i + 1];
+      if (d > 2.4) { const m = (d - 2.4) * 0.3; s.h[i] -= m; s.h[i + 1] += m; }
+      else if (d < -2.4) { const m = (-d - 2.4) * 0.3; s.h[i] += m; s.h[i + 1] -= m; }
+    }
+  }
+
+  function shovel() {
+    const R = 24;
+    for (const s of surfaces) {
+      if (mouse.x < s.x - R || mouse.x > s.x + s.n * COL + R) continue;
+      let removed = 0;
+      const i0 = Math.max(0, Math.floor((mouse.x - R - s.x) / COL));
+      const i1 = Math.min(s.n - 1, Math.ceil((mouse.x + R - s.x) / COL));
+      for (let i = i0; i <= i1; i++) {
+        const dx = s.x + i * COL - mouse.x;
+        const reach = Math.sqrt(Math.max(0, R * R - dx * dx));      // blade is a circle around the pointer
+        const keep = Math.max(0, s.y - (mouse.y + reach));          // snow below the blade stays
+        if (mouse.y - reach < s.y && s.h[i] > keep) { removed += s.h[i] - keep; s.h[i] = keep; }
+      }
+      const chunks = Math.min(10, Math.floor(removed / 7));
+      for (let k = 0; k < chunks; k++) {
+        flakes.push({ x: mouse.x + rnd(-10, 10), y: Math.min(mouse.y, s.y - 4) - rnd(0, 8), r: rnd(2.4, 4.2), vx: mouse.vx * 0.35 + rnd(-90, 90), vy: -rnd(120, 300) + Math.min(0, mouse.vy * 0.3), sway: 0, clump: true, a: 1 });
+      }
+    }
+  }
+
+  function step(dt) {
+    time += dt;
+    const wind = Math.sin(time * 0.23) * 16 + Math.sin(time * 0.61) * 8;
+    const target = Math.min(240, Math.round(W / 6));
+    while (flakes.length < target) flakes.push(spawn(true));
+    for (let k = flakes.length - 1; k >= 0; k--) {
+      const f = flakes[k];
+      const py = f.y;
+      if (f.clump) { f.vy += 900 * dt; f.x += f.vx * dt; f.y += f.vy * dt; }
+      else {
+        f.sway += dt * 1.6;
+        f.x += (wind * (0.5 + f.r * 0.25) + Math.sin(f.sway) * 14) * dt;
+        f.y += (26 + f.r * 17) * dt;
+      }
+      let landed = f.y > H + 10 || f.x < -60 || f.x > W + 60;
+      if (!landed && f.y > py) {
+        for (const s of surfaces) {
+          const i = Math.floor((f.x - s.x) / COL);
+          if (i < 0 || i >= s.n) continue;
+          const top = s.y - s.h[i];
+          if (py <= top + 2 && f.y >= top) { deposit(s, i, f.clump ? f.r * 2.2 : f.r * 1.5); landed = true; break; }
+        }
+      }
+      if (landed) { if (f.clump) flakes.splice(k, 1); else flakes[k] = spawn(true); }
+    }
+    for (const s of surfaces) relax(s);
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    for (const s of surfaces) {
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y + 1);
+      for (let i = 0; i < s.n; i++) ctx.lineTo(s.x + i * COL + COL / 2, s.y - s.h[i]);
+      ctx.lineTo(s.x + s.n * COL, s.y + 1);
+      ctx.closePath();
+      ctx.fillStyle = '#f4f8fd';
+      ctx.shadowColor = 'rgba(120, 150, 210, 0.55)';
+      ctx.shadowBlur = 5;
+      ctx.shadowOffsetY = -1;
+      ctx.fill();
+    }
+    ctx.shadowColor = 'transparent';
+    ctx.fillStyle = '#fff';
+    for (const f of flakes) {
+      ctx.globalAlpha = f.a;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, 6.2832);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  let last = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    last = now;
+    if (visible) { step(dt); draw(); }
+    requestAnimationFrame(frame);
+  }
+
+  hero.addEventListener('pointermove', (e) => {
+    const box = hero.getBoundingClientRect();
+    const x = e.clientX - box.left, y = e.clientY - box.top;
+    const now = performance.now();
+    const dt = Math.max(8, now - mouse.t) / 1000;
+    mouse.vx = (x - mouse.x) / dt; mouse.vy = (y - mouse.y) / dt;
+    mouse.x = x; mouse.y = y; mouse.t = now;
+    if (!reduced && Math.abs(mouse.vx) < 6000) shovel();
+  });
+
+  let resizeTimer;
+  const relayout = () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { buildLights(); measure(); if (reduced) draw(); }, 80); };
+  window.addEventListener('resize', relayout);
+  new MutationObserver(relayout).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(relayout);
+  new IntersectionObserver((entries) => { visible = entries[0].isIntersecting; }).observe(hero);
+
+  buildLights();
+  measure();
+  if (reduced) {
+    // No animation: show a still scene with settled snow and a few flakes.
+    for (let i = 0; i < 90; i++) flakes.push(spawn(false));
+    draw();
+  } else {
+    for (let i = 0; i < Math.min(240, Math.round(W / 6)); i++) flakes.push(spawn(false));
+    requestAnimationFrame(frame);
+  }
+})();
+</script>
+</body>
+</html>
