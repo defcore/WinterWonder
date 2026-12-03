@@ -615,7 +615,7 @@ let spawnAcc = 0;
 function spawnFlakes(dt) {
   const blizzard = isBlizzard();
   if (!S.snowEnabled && !blizzard) return;
-  let rate = Math.pow(S.intensity, 1.3) * 170 * (W / 1440);
+  let rate = Math.pow(S.usageIntensity ?? S.intensity, 1.3) * 170 * (W / 1440);
   if (blizzard) rate = Math.max(rate, 60) * 3.5;
   spawnAcc += rate * dt;
   while (spawnAcc >= 1) {

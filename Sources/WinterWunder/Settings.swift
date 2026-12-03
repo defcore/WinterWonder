@@ -113,6 +113,12 @@ final class AppSettings: ObservableObject {
     @Published var plow: SantaFrequency { didSet { d.set(plow.rawValue, forKey: "plow") } }
     @Published var sounds: Bool { didSet { d.set(sounds, forKey: "sounds") } }
     @Published var countdown: Bool { didSet { d.set(countdown, forKey: "countdown") } }
+    @Published var usageSnow: Bool { didSet { d.set(usageSnow, forKey: "usageSnow") } }
+    @Published var usageWindow: UsageWindow { didSet { d.set(usageWindow.rawValue, forKey: "usageWindow") } }
+    @Published var usageMode: UsageMode { didSet { d.set(usageMode.rawValue, forKey: "usageMode") } }
+    @Published var usageMin: Double { didSet { d.set(usageMin, forKey: "usageMin") } }
+    @Published var usageMax: Double { didSet { d.set(usageMax, forKey: "usageMax") } }
+    @Published var usageBlizzard: Bool { didSet { d.set(usageBlizzard, forKey: "usageBlizzard") } }
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
     @Published var highFrameRate: Bool { didSet { d.set(highFrameRate, forKey: "highFrameRate") } }
     @Published var language: String {
@@ -145,6 +151,8 @@ final class AppSettings: ObservableObject {
             "plow": SantaFrequency.rare.rawValue,
             "sounds": false, "countdown": true, "highFrameRate": true, "language": "auto",
             "autoUpdate": true,
+            "usageSnow": false, "usageWindow": UsageWindow.fiveHour.rawValue, "usageMode": UsageMode.used.rawValue,
+            "usageMin": 0.05, "usageMax": 1.0, "usageBlizzard": true,
         ])
         snowEnabled = d.bool(forKey: "snowEnabled")
         intensity = d.double(forKey: "intensity")
@@ -170,6 +178,12 @@ final class AppSettings: ObservableObject {
         sounds = d.bool(forKey: "sounds")
         countdown = d.bool(forKey: "countdown")
         autoUpdate = d.bool(forKey: "autoUpdate")
+        usageSnow = d.bool(forKey: "usageSnow")
+        usageWindow = UsageWindow(rawValue: d.string(forKey: "usageWindow") ?? "") ?? .fiveHour
+        usageMode = UsageMode(rawValue: d.string(forKey: "usageMode") ?? "") ?? .used
+        usageMin = d.double(forKey: "usageMin")
+        usageMax = d.double(forKey: "usageMax")
+        usageBlizzard = d.bool(forKey: "usageBlizzard")
         highFrameRate = d.bool(forKey: "highFrameRate")
         let lang = d.string(forKey: "language") ?? "auto"
         language = lang

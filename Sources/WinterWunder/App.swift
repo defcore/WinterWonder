@@ -129,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         DebugTools.setUpFromLaunchArguments()
         Updater.shared.start()
+        ClaudeUsage.shared.start()
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { AdventStore.shared.remindIfNeeded() }
         adventTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { _ in
