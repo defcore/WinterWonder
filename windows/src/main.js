@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 const i18n = require('./i18n');
 const updater = require('./updater');
+const { DecorationStore } = require('./decostore');
 const claudeUsage = require('./usage');
 const systemLoad = require('./load');
 
@@ -116,8 +117,11 @@ function broadcast(channel, data) {
 }
 
 function createOverlays() {
+  // Decorations of the old overlays go to the new ones (display changes rebuild every overlay).
+  const carried = collectUndelivered();
   for (const win of overlays.values()) if (!win.isDestroyed()) win.destroy();
   overlays.clear();
+  loadedOverlays.clear();
   const primaryId = screen.getPrimaryDisplay().id;
   for (const d of screen.getAllDisplays()) {
     const win = new BrowserWindow({
@@ -139,8 +143,11 @@ function createOverlays() {
       win.setBounds(d.bounds);
       win.showInactive();
     });
+    // Windows is shutting down: before-quit may not come.
+    win.on('session-end', saveDecorations);
     overlays.set(d.id, win);
   }
+  deliver(carried);
 }
 
 function setDeco(on) {
@@ -181,6 +188,92 @@ function listWindows() {
   return win32.listWindows(process.pid).map(toDip);
 }
 
+// ---------------------------------------------------------------- saved decorations
+
+const DECO_FILE = () => path.join(app.getPath('userData'), 'decorations.json');
+const outbox = new Map(); // display id -> decorations waiting for that overlay to load
+const loadedOverlays = new Set(); // display ids whose overlay already asked for its decorations
+let lastList = [];
+let decorations = null;
+
+const inside = (r, x, y, m = 0) => x >= r.x - m && x < r.x + r.width + m && y >= r.y - m && y < r.y + r.height + m;
+
+function initDecorations() {
+  decorations = new DecorationStore({
+    // Demo runs neither read nor overwrite the real decorations.
+    read: () => (DEMO || !fs.existsSync(DECO_FILE()) ? null : fs.readFileSync(DECO_FILE(), 'utf8')),
+    write: (text) => {
+      if (DEMO) return;
+      fs.mkdirSync(path.dirname(DECO_FILE()), { recursive: true });
+      fs.writeFileSync(`${DECO_FILE()}.tmp`, text);
+      fs.renameSync(`${DECO_FILE()}.tmp`, DECO_FILE());
+    },
+    exists: (id) => (win32 ? win32.windowExists(id) : FAKE.some((f) => f.id === id)),
+    appOf: (id) => (win32 ? win32.windowApp(id) : 'fake'),
+    onScreen: (x, y) => screen.getAllDisplays().some((d) => inside(d.bounds, x, y, 40)),
+  });
+  decorations.load();
+  try {
+    lastList = listWindows();
+  } catch (_) {
+    lastList = [];
+  }
+  deliver(decorations.restore(lastList));
+}
+
+function saveDecorations() {
+  try {
+    decorations?.save(lastList);
+  } catch (e) {
+    console.error('WinterWunder: could not save decorations', e);
+  }
+}
+
+/** Display that shows a restored anchor (global DIP point, or a point on a window). */
+function displayFor(a) {
+  let p = { x: a.x, y: a.y };
+  if (a.wid != null) {
+    const w = lastList.find((x) => x.id === a.wid) || decorations.known.get(a.wid);
+    if (!w) return screen.getPrimaryDisplay().id;
+    p = { x: (a.fromRight ? w.x + w.width : w.x) + a.x, y: w.y + a.y };
+  }
+  return screen.getDisplayNearestPoint({ x: Math.round(p.x), y: Math.round(p.y) }).id;
+}
+
+function deliver(bundle) {
+  const byDisplay = new Map();
+  const slot = (id) => {
+    if (!byDisplay.has(id)) byDisplay.set(id, { ornaments: [], lights: [] });
+    return byDisplay.get(id);
+  };
+  for (const o of bundle.ornaments) slot(displayFor(o.anchor)).ornaments.push(o);
+  for (const l of bundle.lights) slot(displayFor(l.a)).lights.push(l);
+  for (const [id, b] of byDisplay) {
+    const win = overlays.get(id);
+    if (win && !win.isDestroyed() && loadedOverlays.has(id)) {
+      win.webContents.send('deco:restore', b);
+    } else {
+      const box = outbox.get(id) || { ornaments: [], lights: [] };
+      box.ornaments.push(...b.ornaments);
+      box.lights.push(...b.lights);
+      outbox.set(id, box);
+    }
+  }
+}
+
+/** Live decorations of all overlays plus those not yet delivered; desktop points off every display are dropped. */
+function collectUndelivered() {
+  const out = decorations ? decorations.takeLive() : { ornaments: [], lights: [] };
+  for (const b of outbox.values()) {
+    out.ornaments.push(...b.ornaments);
+    out.lights.push(...b.lights);
+  }
+  outbox.clear();
+  const displays = screen.getAllDisplays();
+  const ok = (a) => a && (a.wid != null || displays.some((d) => inside(d.bounds, a.x, a.y, 40)));
+  return { ornaments: out.ornaments.filter((o) => ok(o.anchor)), lights: out.lights.filter((l) => ok(l.a) && ok(l.b)) };
+}
+
 let lastVisible = new Set();
 let tickCount = 0;
 
@@ -204,10 +297,14 @@ function tick() {
       if (!now.has(id) && !(win32 ? win32.windowExists(id) : FAKE.some((f) => f.id === id))) gone.push(id);
     }
     lastVisible = now;
+    lastList = list;
     payload.windows = list;
     payload.gone = gone;
+    // Apps opening after a reboot: look for the windows saved decorations belong to.
+    if (decorations?.hasPending() && tickCount % 120 === 0) deliver(decorations.restore(list));
   }
   broadcast('tick', payload);
+  if (tickCount % 300 === 0) saveDecorations();
 }
 
 // ---------------------------------------------------------------- tray & settings window
@@ -250,6 +347,10 @@ function openSettings() {
 }
 
 function action(name) {
+  if (name === 'clearDeco') {
+    decorations?.clear();
+    outbox.clear();
+  }
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   broadcast('action', { name, displayId: display.id });
 }
@@ -421,6 +522,17 @@ ipcMain.handle('update:get', () => updateInfo());
 ipcMain.on('update:check', () => updater.check(true));
 ipcMain.on('update:install', () => updater.install());
 ipcMain.handle('advent:open', (_e, day) => openAdventDoor(Number(day)));
+ipcMain.handle('deco:load', (_e, displayId) => {
+  loadedOverlays.add(displayId);
+  const box = outbox.get(displayId) || { ornaments: [], lights: [] };
+  outbox.delete(displayId);
+  return box;
+});
+ipcMain.on('deco:save', (e, { displayId, data } = {}) => {
+  // Ignore late reports from overlays that were already replaced.
+  if (overlays.get(displayId)?.webContents !== e.sender) return;
+  decorations?.update(displayId, data);
+});
 
 // ---------------------------------------------------------------- debug helpers
 
@@ -462,6 +574,7 @@ if (!app.requestSingleInstanceLock()) {
     if (IS_WIN) app.setAppUserModelId('eu.infominds.winterwunder');
     if (process.platform === 'darwin') app.dock?.hide();
     loadSettings();
+    initDecorations();
     createOverlays();
     createTray();
     setInterval(tick, 16);
@@ -505,5 +618,6 @@ if (!app.requestSingleInstanceLock()) {
     scheduleDebug();
   });
   app.on('window-all-closed', () => { /* keep running in the tray */ });
+  app.on('before-quit', saveDecorations);
   app.on('will-quit', () => globalShortcut.unregisterAll());
 }

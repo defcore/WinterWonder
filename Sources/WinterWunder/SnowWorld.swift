@@ -5,6 +5,9 @@ import QuartzCore
 struct TrackedWindow {
     let id: CGWindowID
     var frame: CGRect
+    /// Owning process and its name (no permission needed), used to find a window again after a restart.
+    var pid: Int = 0
+    var owner: String = ""
 }
 
 enum WindowState {
@@ -41,7 +44,8 @@ final class WindowTracker {
             if let alpha = info[kCGWindowAlpha as String] as? Double, alpha < 0.1 { continue }
             if b.width < 80 || b.height < 40 { continue }
             out.append(TrackedWindow(id: CGWindowID(num),
-                                     frame: CGRect(x: b.minX, y: primaryH - b.maxY, width: b.width, height: b.height)))
+                                     frame: CGRect(x: b.minX, y: primaryH - b.maxY, width: b.width, height: b.height),
+                                     pid: pid, owner: info[kCGWindowOwnerName as String] as? String ?? ""))
         }
         return out
     }
@@ -49,6 +53,18 @@ final class WindowTracker {
     func exists(_ id: CGWindowID) -> Bool {
         guard let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]] else { return false }
         return !list.isEmpty
+    }
+
+    /// Owner and frame of one window, also when it is not on screen (other Space, minimized).
+    func describe(_ id: CGWindowID) -> TrackedWindow? {
+        guard let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]],
+              let info = list.first(where: { ($0[kCGWindowNumber as String] as? Int) == Int(id) }),
+              let pid = info[kCGWindowOwnerPID as String] as? Int,
+              let bd = info[kCGWindowBounds as String] as? NSDictionary,
+              let b = CGRect(dictionaryRepresentation: bd) else { return nil }
+        let primaryH = NSScreen.screens.first?.frame.height ?? 0
+        return TrackedWindow(id: id, frame: CGRect(x: b.minX, y: primaryH - b.maxY, width: b.width, height: b.height),
+                             pid: pid, owner: info[kCGWindowOwnerName as String] as? String ?? "")
     }
 }
 
@@ -529,6 +545,16 @@ final class SnowWorld {
         if let i = windowIndex[id] { return .visible(windows[i].frame) }
         if hiddenWindows[id] != nil { return .hidden }
         return .gone
+    }
+
+    /// The on-screen window with this ID, if any.
+    func window(_ id: CGWindowID) -> TrackedWindow? {
+        windowIndex[id].map { windows[$0] }
+    }
+
+    /// Treats an existing window that is not on screen (restored decorations on another Space) as hidden, not closed.
+    func adoptHidden(_ id: CGWindowID) {
+        if windowIndex[id] == nil { hiddenWindows[id] = time }
     }
 
     func frontWindow(containing p: CGPoint, margin: CGFloat = 0) -> TrackedWindow? {
