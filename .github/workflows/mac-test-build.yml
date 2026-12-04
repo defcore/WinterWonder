@@ -56,7 +56,7 @@ jobs:
         shell: bash
         working-directory: windows
     env:
-      npm_config_script_shell: C:\\Program Files\\Git\\bin\\bash.exe
+      npm_config_script_shell: "C:/Program Files/Git/bin/bash.exe"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -54,7 +54,7 @@ jobs:
         working-directory: windows
     env:
       # The npm scripts use rm -rf; run them in Git Bash instead of cmd.exe.
-      npm_config_script_shell: C:\\Program Files\\Git\\bin\\bash.exe
+      npm_config_script_shell: "C:/Program Files/Git/bin/bash.exe"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
