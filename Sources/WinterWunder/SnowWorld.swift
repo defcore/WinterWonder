@@ -50,6 +50,13 @@ final class WindowTracker {
         return out
     }
 
+    /// Radius of the rounded top corners of normal windows. The window server does not report it;
+    /// macOS 26 (Tahoe) rounds windows clearly more than earlier versions.
+    static let cornerRadius: CGFloat = {
+        if #available(macOS 26, *) { return 16 }
+        return 10
+    }()
+
     func exists(_ id: CGWindowID) -> Bool {
         guard let list = CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]] else { return false }
         return !list.isEmpty
@@ -90,8 +97,25 @@ final class Surface {
     var spillLeft: CGFloat = 0
     var spillRight: CGFloat = 0
     var lastRelaxBump: TimeInterval = 0
+    /// Radius of the window's rounded top corners (0 for the ground).
+    var corner: CGFloat = 0
 
     var baseY: CGFloat { frame.maxY }
+
+    /// How far the window's top edge falls below `baseY` at `rel` (x relative to `frame.minX`)
+    /// because of the rounded corners, so snow follows the curve instead of floating above it.
+    func edgeDrop(atRel rel: CGFloat) -> CGFloat {
+        let r = min(corner, frame.width / 2)
+        guard r > 0 else { return 0 }
+        let d = rel < r ? r - rel : (rel > frame.width - r ? rel - (frame.width - r) : 0)
+        guard d > 0 else { return 0 }
+        return r - sqrt(max(0, r * r - min(d, r) * min(d, r)))
+    }
+
+    /// Height of the window's top edge at column `i`, relative to `baseY` (zero or negative).
+    func edgeY(column i: Int) -> CGFloat {
+        -edgeDrop(atRel: (CGFloat(i) + 0.5) * Surface.colW)
+    }
 
     init(key: Int, isGround: Bool, frame: CGRect) {
         self.key = key
@@ -237,6 +261,7 @@ final class SnowWorld {
                 s.lastSeen = now
             } else {
                 let s = Surface(key: key, isGround: false, frame: w.frame)
+                s.corner = WindowTracker.cornerRadius
                 s.lastSeen = now
                 surfaces[key] = s
             }
@@ -380,11 +405,11 @@ final class SnowWorld {
             }
         }
         if s.spillLeft > 5 {
-            emit(Clump(pos: CGPoint(x: s.frame.minX - 2, y: s.baseY + 2), vel: CGVector(dx: .rnd(-50, -10), dy: .rnd(0, 30)), size: .rnd(2.5, 4)))
+            emit(Clump(pos: CGPoint(x: s.frame.minX - 2, y: s.baseY - s.corner * 0.6 + 2), vel: CGVector(dx: .rnd(-50, -10), dy: .rnd(0, 30)), size: .rnd(2.5, 4)))
             s.spillLeft = 0
         }
         if s.spillRight > 5 {
-            emit(Clump(pos: CGPoint(x: s.frame.maxX + 2, y: s.baseY + 2), vel: CGVector(dx: .rnd(10, 50), dy: .rnd(0, 30)), size: .rnd(2.5, 4)))
+            emit(Clump(pos: CGPoint(x: s.frame.maxX + 2, y: s.baseY - s.corner * 0.6 + 2), vel: CGVector(dx: .rnd(10, 50), dy: .rnd(0, 30)), size: .rnd(2.5, 4)))
             s.spillRight = 0
         }
         if maxH < 0.01 { s.active = false }
@@ -407,7 +432,7 @@ final class SnowWorld {
             if acc > 3 && budget > 0 && i % step == 0 {
                 let x = s.frame.minX + (CGFloat(i) + 0.5) * Surface.colW
                 if s.spanContains(x - s.frame.minX) {
-                    emit(Clump(pos: CGPoint(x: x, y: s.baseY + s.heights[i] + 2),
+                    emit(Clump(pos: CGPoint(x: x, y: s.baseY + s.edgeY(column: i) + s.heights[i] + 2),
                                vel: CGVector(dx: vel.dx * 0.5 + .rnd(-70, 70), dy: max(0, vel.dy * 0.4) + .rnd(30, 220)),
                                size: min(7, 2 + acc * 0.25)))
                     budget -= 1
@@ -447,7 +472,7 @@ final class SnowWorld {
             let rel = x - s.frame.minX
             if !s.isGround && !s.spanContains(rel) { continue }
             let i = min(s.heights.count - 1, Int(rel / Surface.colW))
-            let top = s.baseY + s.heights[i]
+            let top = s.baseY + s.edgeY(column: i) + s.heights[i]
             if y0 >= top - 1.5 && y1 <= top {
                 if best == nil || top > best!.1 { best = (s, top) }
             }
@@ -488,14 +513,15 @@ final class SnowWorld {
                 if !s.spanContains(cx - s.frame.minX) { continue }
                 let dx = cx - p.x
                 let half = sqrt(max(0, r * r - dx * dx))
-                let limit = max(0, p.y - half - s.baseY)
+                let edge = s.edgeY(column: i)
+                let limit = max(0, p.y - half - s.baseY - edge)
                 if s.heights[i] > limit {
                     acc += s.heights[i] - limit
                     s.heights[i] = limit
                     changed = true
                     if acc > 2.5 && budget > 0 {
                         let up = max(140, abs(mouseVel.dx) * 0.25) + .rnd(0, 160) + max(0, mouseVel.dy * 0.3)
-                        emit(Clump(pos: CGPoint(x: cx, y: s.baseY + limit + 3),
+                        emit(Clump(pos: CGPoint(x: cx, y: s.baseY + edge + limit + 3),
                                    vel: CGVector(dx: mouseVel.dx * 0.55 + .rnd(-60, 60), dy: up),
                                    size: min(7, 2 + acc * 0.35)))
                         acc = 0

@@ -375,9 +375,25 @@ function makeSurface(key, isGround, x, y, w) {
     key, isGround, x, y, w, h: new Float32Array(Math.max(1, Math.ceil(w / COL))),
     spans: [[0, w]], visible: true, active: false, version: 0, spanVersion: 0,
     svx: 0, svy: 0, lastSign: 0, reversals: [], spillL: 0, spillR: 0, lastBump: 0,
-    path: null, pathVersion: -1, pathSpanVersion: -1, pathTime: 0,
+    path: null, pathVersion: -1, pathSpanVersion: -1, pathTime: 0, corner: 0,
   };
 }
+
+/**
+ * How far a window's top edge lies below s.y at rel (x relative to s.x) because of its
+ * rounded corners, so snow follows the curve instead of floating above it.
+ */
+function edgeDrop(s, rel) {
+  const r = Math.min(s.corner || 0, s.w / 2);
+  if (r <= 0) return 0;
+  const d = rel < r ? r - rel : rel > s.w - r ? rel - (s.w - r) : 0;
+  if (d <= 0) return 0;
+  const c = Math.min(d, r);
+  return r - Math.sqrt(Math.max(0, r * r - c * c));
+}
+
+/** Window top edge at column i, as a downward offset from s.y. */
+const edgeY = (s, i) => edgeDrop(s, (i + 0.5) * COL);
 
 function enabled(s) {
   return s.visible && (s.isGround ? S.pileOnGround : S.pileOnWindows);
@@ -405,7 +421,7 @@ function shed(s, fraction, vx, vy, maxClumps) {
     if (acc > 3 && budget > 0 && i % step === 0) {
       const x = s.x + (i + 0.5) * COL;
       if (inSpans(s, x - s.x)) {
-        emitClump(x, s.y - s.h[i] - 2, vx * 0.5 + rnd(-70, 70), Math.min(0, vy * 0.4) - rnd(30, 220), Math.min(7, 2 + acc * 0.25));
+        emitClump(x, s.y + edgeY(s, i) - s.h[i] - 2, vx * 0.5 + rnd(-70, 70), Math.min(0, vy * 0.4) - rnd(30, 220), Math.min(7, 2 + acc * 0.25));
         budget--;
       }
       acc = 0;
@@ -440,6 +456,7 @@ function updateSurfaceFrame(s, w, dt) {
   s.svx = s.svx * 0.55 + vx * 0.45;
   s.svy = s.svy * 0.55 + vy * 0.45;
   s.x = w.x; s.y = w.y; s.w = w.w;
+  if (s.corner !== w.corner) { s.corner = w.corner; s.version++; }
   if (!S.shakeOff || !s.active) return;
   const axis = Math.abs(s.svx) >= Math.abs(s.svy) ? s.svx : s.svy;
   const sign = axis > 350 ? 1 : axis < -350 ? -1 : 0;
@@ -469,7 +486,7 @@ function updateWindows(list, gone) {
   for (const id of gone) goneIds.add(id);
   if (goneIds.size > 1000) goneIds.clear();
 
-  windows = list.map((r) => ({ id: r.id, x: r.x - B.x, y: r.y - B.y, w: r.width, h: r.height }));
+  windows = list.map((r) => ({ id: r.id, x: r.x - B.x, y: r.y - B.y, w: r.width, h: r.height, corner: r.corner || 0 }));
   winIndex = new Map(windows.map((w, i) => [w.id, i]));
   const seen = new Set();
   for (const w of windows) {
@@ -479,7 +496,9 @@ function updateWindows(list, gone) {
       updateSurfaceFrame(s, w, dt);
       s.visible = true;
     } else {
-      surfaces.set(w.id, makeSurface(w.id, false, w.x, w.y, w.w));
+      const s = makeSurface(w.id, false, w.x, w.y, w.w);
+      s.corner = w.corner;
+      surfaces.set(w.id, s);
     }
   }
   for (const [key, s] of surfaces) {
@@ -527,8 +546,8 @@ function relax(s, dt) {
     h[i] = v;
     if (v > maxH) maxH = v;
   }
-  if (s.spillL > 5) { emitClump(s.x - 2, s.y - 2, rnd(-50, -10), -rnd(0, 30), rnd(2.5, 4)); s.spillL = 0; }
-  if (s.spillR > 5) { emitClump(s.x + s.w + 2, s.y - 2, rnd(10, 50), -rnd(0, 30), rnd(2.5, 4)); s.spillR = 0; }
+  if (s.spillL > 5) { emitClump(s.x - 2, s.y + s.corner * 0.6 - 2, rnd(-50, -10), -rnd(0, 30), rnd(2.5, 4)); s.spillL = 0; }
+  if (s.spillR > 5) { emitClump(s.x + s.w + 2, s.y + s.corner * 0.6 - 2, rnd(10, 50), -rnd(0, 30), rnd(2.5, 4)); s.spillR = 0; }
   if (maxH < 0.01) s.active = false;
   if (time - s.lastBump > 0.15) { s.lastBump = time; s.version++; }
 }
@@ -542,7 +561,7 @@ function landing(x, y0, y1, any = false) {
     const rel = x - s.x;
     if (!s.isGround && !inSpans(s, rel)) continue;
     const i = Math.min(s.h.length - 1, (rel / COL) | 0);
-    const top = s.y - s.h[i];
+    const top = s.y + edgeY(s, i) - s.h[i];
     if (y0 <= top + 1.5 && y1 >= top && top < bestTop) { best = s; bestTop = top; }
   }
   return best ? { s: best, top: bestTop } : null;
@@ -575,14 +594,15 @@ function applyShovel() {
       const cx = s.x + (i + 0.5) * COL;
       if (!inSpans(s, cx - s.x)) continue;
       const half = Math.sqrt(Math.max(0, r * r - (cx - px) ** 2));
-      const limit = Math.max(0, s.y - (py + half));
+      const edge = edgeY(s, i);
+      const limit = Math.max(0, s.y + edge - (py + half));
       if (s.h[i] > limit) {
         acc += s.h[i] - limit;
         s.h[i] = limit;
         changed = true;
         if (acc > 2.5 && budget > 0) {
           const up = Math.max(140, Math.abs(mouse.vx) * 0.25) + rnd(0, 160) + Math.max(0, -mouse.vy * 0.3);
-          emitClump(cx, s.y - limit - 3, mouse.vx * 0.55 + rnd(-60, 60), -up, Math.min(7, 2 + acc * 0.35));
+          emitClump(cx, s.y + edge - limit - 3, mouse.vx * 0.55 + rnd(-60, 60), -up, Math.min(7, 2 + acc * 0.35));
           acc = 0;
           budget--;
         }
@@ -1414,12 +1434,21 @@ function buildPilePath(s) {
       if (!on && run >= 0) {
         const a = run, b = i - 1;
         const xa = Math.max(sp[0], a * COL), xb = Math.min(sp[1], (b + 1) * COL);
-        path.moveTo(xa, 0.5);
-        path.lineTo(xa, -h[a] * 0.5);
-        for (let k = a; k <= b; k += 2) path.lineTo((k + 0.5) * COL, -h[k]);
-        path.lineTo((b + 0.5) * COL, -h[b]);
-        path.lineTo(xb, -h[b] * 0.5);
-        path.lineTo(xb, 0.5);
+        // The bottom follows the window's top edge, which curves down at rounded corners.
+        const ea = edgeDrop(s, xa), eb = edgeDrop(s, xb);
+        path.moveTo(xa, ea + 0.5);
+        path.lineTo(xa, ea - h[a] * 0.5);
+        for (let k = a; k <= b; k += 2) path.lineTo((k + 0.5) * COL, edgeY(s, k) - h[k]);
+        path.lineTo((b + 0.5) * COL, edgeY(s, b) - h[b]);
+        path.lineTo(xb, eb - h[b] * 0.5);
+        path.lineTo(xb, eb + 0.5);
+        if (s.corner > 0) {
+          // Walk back along the curved edge; the straight middle part needs no points.
+          const r = Math.min(s.corner, s.w / 2);
+          for (let x = xb - 1; x > xa;) {
+            if (x <= r || x >= s.w - r) { path.lineTo(x, edgeDrop(s, x) + 0.5); x -= 1; } else x = r;
+          }
+        }
         path.closePath();
         run = -1;
       }

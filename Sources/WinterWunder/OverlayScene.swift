@@ -422,16 +422,31 @@ final class OverlayScene: SKScene {
                     let b = i - 1
                     let xa = max(span.lowerBound, CGFloat(a) * w)
                     let xb = min(span.upperBound, CGFloat(b + 1) * w)
-                    path.move(to: CGPoint(x: xa, y: -0.5))
-                    path.addLine(to: CGPoint(x: xa, y: h[a] * 0.5))
+                    // The bottom follows the window's top edge, which curves down at rounded corners.
+                    let ea = -s.edgeDrop(atRel: xa), eb = -s.edgeDrop(atRel: xb)
+                    path.move(to: CGPoint(x: xa, y: ea - 0.5))
+                    path.addLine(to: CGPoint(x: xa, y: ea + h[a] * 0.5))
                     var k = a
                     while k <= b {
-                        path.addLine(to: CGPoint(x: (CGFloat(k) + 0.5) * w, y: h[k]))
+                        path.addLine(to: CGPoint(x: (CGFloat(k) + 0.5) * w, y: s.edgeY(column: k) + h[k]))
                         k += 2
                     }
-                    path.addLine(to: CGPoint(x: (CGFloat(b) + 0.5) * w, y: h[b]))
-                    path.addLine(to: CGPoint(x: xb, y: h[b] * 0.5))
-                    path.addLine(to: CGPoint(x: xb, y: -0.5))
+                    path.addLine(to: CGPoint(x: (CGFloat(b) + 0.5) * w, y: s.edgeY(column: b) + h[b]))
+                    path.addLine(to: CGPoint(x: xb, y: eb + h[b] * 0.5))
+                    path.addLine(to: CGPoint(x: xb, y: eb - 0.5))
+                    if s.corner > 0 {
+                        // Walk back along the curved edge; the straight middle part needs no points.
+                        let r = min(s.corner, s.frame.width / 2)
+                        var x = xb - 1
+                        while x > xa {
+                            if x <= r || x >= s.frame.width - r {
+                                path.addLine(to: CGPoint(x: x, y: -s.edgeDrop(atRel: x) - 0.5))
+                                x -= 1
+                            } else {
+                                x = r
+                            }
+                        }
+                    }
                     path.closeSubpath()
                     runStart = nil
                 }
