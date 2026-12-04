@@ -31,11 +31,26 @@ final class OverlayManager {
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
         ) { _ in
-            MainActor.assumeIsolated { OverlayManager.shared.rebuild() }
+            MainActor.assumeIsolated { OverlayManager.shared.screensChanged() }
         }
     }
 
+    /// Screens as the overlays were built for them: frame and scale.
+    private var builtLayout: [String] = []
+
+    private static func layout() -> [String] {
+        NSScreen.screens.map { "\(NSStringFromRect($0.frame)) @\($0.backingScaleFactor)" }.sorted()
+    }
+
+    /// macOS posts the screen notification also when only the Dock or menu bar changes (a full-screen
+    /// window closing, Dock hiding). Rebuilding would drop the falling snow, so only rebuild when a
+    /// screen was added, removed, moved, resized or rescaled.
+    private func screensChanged() {
+        if Self.layout() != builtLayout || windows.isEmpty { rebuild() }
+    }
+
     func rebuild() {
+        builtLayout = Self.layout()
         for w in windows { w.orderOut(nil) }
         windows.removeAll()
         // Above the menu bar so snow also falls over it and piles on maximized windows stay visible.

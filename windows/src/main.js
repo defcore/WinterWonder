@@ -122,6 +122,7 @@ function createOverlays() {
   for (const win of overlays.values()) if (!win.isDestroyed()) win.destroy();
   overlays.clear();
   loadedOverlays.clear();
+  builtLayout = displayLayout();
   const primaryId = screen.getPrimaryDisplay().id;
   for (const d of screen.getAllDisplays()) {
     const win = new BrowserWindow({
@@ -148,6 +149,31 @@ function createOverlays() {
     overlays.set(d.id, win);
   }
   deliver(carried);
+}
+
+/** Displays as the overlays were built for them: id, bounds and scale (work areas are updated in place). */
+function displayLayout() {
+  return JSON.stringify(screen.getAllDisplays().map((d) => [d.id, d.bounds, d.scaleFactor]).sort((a, b) => a[0] - b[0]));
+}
+
+let builtLayout = null;
+
+/**
+ * Display events: Windows sends them for much more than a new or moved screen, for example when a
+ * window closes and the taskbar or another app bar changes the work area, or when an app
+ * broadcasts a settings change. Rebuilding the overlays would wipe all snow, so they are only
+ * rebuilt when a display was added, removed, moved, resized or rescaled; a new work area moves
+ * the ground of the existing overlay.
+ */
+function refreshOverlays() {
+  if (displayLayout() !== builtLayout || overlays.size === 0) {
+    createOverlays();
+    return;
+  }
+  for (const d of screen.getAllDisplays()) {
+    const win = overlays.get(d.id);
+    if (win && !win.isDestroyed()) win.webContents.send('workArea', d.workArea);
+  }
 }
 
 function setDeco(on) {
@@ -582,7 +608,7 @@ if (!app.requestSingleInstanceLock()) {
     let rebuildTimer = null;
     const rebuild = () => {
       clearTimeout(rebuildTimer);
-      rebuildTimer = setTimeout(createOverlays, 500);
+      rebuildTimer = setTimeout(refreshOverlays, 500);
     };
     screen.on('display-added', rebuild);
     screen.on('display-removed', rebuild);
