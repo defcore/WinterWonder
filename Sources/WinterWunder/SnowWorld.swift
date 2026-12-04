@@ -99,6 +99,12 @@ final class Surface {
     var lastRelaxBump: TimeInterval = 0
     /// Radius of the window's rounded top corners (0 for the ground).
     var corner: CGFloat = 0
+    /// The window covers a whole screen (full screen or maximized). Its top edge then sits right
+    /// under the menu bar, so only a thin layer may lie on it to keep the menu bar readable.
+    var fillsScreen = false
+
+    /// Snow depth on a window that fills the whole screen; thin enough to leave menu bar text readable.
+    static let fullScreenPile: CGFloat = 3
 
     var baseY: CGFloat { frame.maxY }
 
@@ -171,6 +177,23 @@ final class SnowWorld {
     private var settings: AppSettings { AppSettings.shared }
 
     var maxPile: CGFloat { CGFloat(settings.maxPile) }
+
+    /// Highest snow allowed on a surface: deeper on the ground, thin on windows that fill a screen.
+    func pileCap(_ s: Surface) -> CGFloat {
+        if s.isGround { return maxPile * 1.4 }
+        return s.fillsScreen ? min(maxPile, Surface.fullScreenPile) : maxPile
+    }
+
+    /// Whether a window covers a whole screen: native full screen, or zoomed / maximized to the
+    /// area between menu bar and Dock (small margins allowed for tiling gaps).
+    static func fillsScreen(_ f: CGRect, screens: [NSScreen]) -> Bool {
+        let tol: CGFloat = 24
+        return screens.contains { sc in
+            let v = sc.visibleFrame
+            return f.minX <= v.minX + tol && f.maxX >= v.maxX - tol
+                && f.minY <= v.minY + tol && f.maxY >= v.maxY - tol
+        }
+    }
 
     // MARK: Ticking
 
@@ -250,6 +273,7 @@ final class SnowWorld {
         windows = list
         windowIndex.removeAll(keepingCapacity: true)
         var seen = Set<Int>()
+        let screens = NSScreen.screens
         for (i, w) in list.enumerated() {
             windowIndex[w.id] = i
             let key = Int(w.id)
@@ -259,10 +283,12 @@ final class SnowWorld {
                 update(s, to: w.frame, dt: dt, now: now)
                 s.visible = true
                 s.lastSeen = now
+                s.fillsScreen = Self.fillsScreen(w.frame, screens: screens)
             } else {
                 let s = Surface(key: key, isGround: false, frame: w.frame)
                 s.corner = WindowTracker.cornerRadius
                 s.lastSeen = now
+                s.fillsScreen = Self.fillsScreen(w.frame, screens: screens)
                 surfaces[key] = s
             }
         }
@@ -374,7 +400,7 @@ final class SnowWorld {
     private func relax(_ s: Surface, dt: CGFloat) {
         let n = s.heights.count
         guard n > 1 else { return }
-        let cap = maxPile * (s.isGround ? 1.4 : 1)
+        let cap = pileCap(s)
         let repose: CGFloat = 1.3
         let meltRate = CGFloat(settings.melt) * 0.06 * dt
         var maxH: CGFloat = 0
@@ -483,7 +509,7 @@ final class SnowWorld {
     func addSnow(_ s: Surface, x: CGFloat, amount: CGFloat) {
         let n = s.heights.count
         let i = Int((x - s.frame.minX) / Surface.colW)
-        let cap = maxPile * (s.isGround ? 1.4 : 1)
+        let cap = pileCap(s)
         let kernel: [(Int, CGFloat)] = [(-2, 0.1), (-1, 0.2), (0, 0.4), (1, 0.2), (2, 0.1)]
         for (k, w) in kernel {
             let j = i + k
