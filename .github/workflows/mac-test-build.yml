@@ -1,8 +1,9 @@
-# Builds the macOS app (DMG + zip) on a macOS runner and keeps it as a workflow artifact.
+# Builds the macOS app (DMG + zip) and the Windows installers on GitHub runners and keeps them as
+# workflow artifacts.
 # The default version is <windows/package.json version>.<run number>, e.g. 1.7.1.3: newer than the
 # published version (so the in-app update leaves it alone) and older than the next real release.
 # It publishes nothing: no release, no tag, no change to the update feed (docs/latest.json).
-name: macOS test build
+name: Test build
 
 on:
   workflow_dispatch:
@@ -21,6 +22,7 @@ on:
       - "release.sh"
       - "i18n/**"
       - "scripts/gen-i18n.js"
+      - "windows/**"
       - ".github/workflows/mac-test-build.yml"
 
 jobs:
@@ -45,4 +47,28 @@ jobs:
         with:
           name: WinterWunder-${{ steps.v.outputs.version }}-mac
           path: dist/*
+          retention-days: 14
+
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: windows
+    env:
+      npm_config_script_shell: C:\\Program Files\\Git\\bin\\bash.exe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WinterWunder-windows
+          path: |
+            windows/dist/*.exe
+            windows/dist/*-portable.zip
           retention-days: 14
