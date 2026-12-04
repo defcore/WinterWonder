@@ -7,7 +7,7 @@ const DEBUG_WINDOWS = params.get('debug') === '1';
 const B = DISPLAY.bounds;
 const W = B.width;
 const H = B.height;
-const GROUND_Y = DISPLAY.workArea.y + DISPLAY.workArea.height - B.y;
+let GROUND_Y = DISPLAY.workArea.y + DISPLAY.workArea.height - B.y;
 const COL = 3;
 const EMOJI_FONT = '"Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
 
@@ -1909,6 +1909,14 @@ window.ww.on('action', ({ name, displayId, day, version }) => {
       if (displayId === DISPLAY.id) say(tr('welcome.win'), W / 2, H / 2 - 120, 8);
       break;
   }
+});
+
+// The work area changed (taskbar moved or resized) while the display stayed: move the ground, keep the snow.
+window.ww.on('workArea', (wa) => {
+  DISPLAY.workArea = wa;
+  GROUND_Y = wa.y + wa.height - B.y;
+  ground.y = GROUND_Y;
+  ground.spanVersion++;
 });
 
 window.ww.on('deco:restore', restoreDecorations);
