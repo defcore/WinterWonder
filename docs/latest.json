@@ -1,43 +1,43 @@
 {
-  "version": "1.7.0",
+  "version": "1.7.1",
   "published": "2026-12-04",
-  "notes": "https://github.com/defcore/WinterWonder/releases/tag/v1.7.0",
+  "notes": "https://github.com/defcore/WinterWonder/releases/tag/v1.7.1",
   "files": {
     "macDmg": {
-      "name": "WinterWunder-1.7.0.dmg",
-      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.7.0/WinterWunder-1.7.0.dmg",
-      "size": 2010947,
-      "sha256": "4fc311d295a84bf428f7a05d4e1f62cb4e2497dfbb84e36574b3d65d1d38ef2b"
+      "name": "WinterWunder-1.7.1.dmg",
+      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.7.1/WinterWunder-1.7.1.dmg",
+      "size": 2013495,
+      "sha256": "9bf1d09b2fd35a77ab4536102c10c3b35641e906c9e73ae1eeaf5e14567504af"
     },
     "macZip": {
-      "name": "WinterWunder-1.7.0-mac.zip",
-      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.7.0/WinterWunder-1.7.0-mac.zip",
-      "size": 1574113,
-      "sha256": "e189ae45f40a377a0f90ca7a05ec21780e450845350e2a280d86657ae64fe7fe"
+      "name": "WinterWunder-1.7.1-mac.zip",
+      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.7.1/WinterWunder-1.7.1-mac.zip",
+      "size": 1575736,
+      "sha256": "51fd9dc8a6ac55b844c800cb22df818414ca62b27175d403da8256896763bb76"
     },
     "winSetupX64": {
-      "name": "WinterWunder-Setup-1.7.0-x64.exe",
-      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.7.0/WinterWunder-Setup-1.7.0-x64.exe",
-      "size": 113849947,
-      "sha256": "328ca55b10c2d845881244a108f9079b39645e23167c74f5c9681bcf2bd24841"
+      "name": "WinterWunder-Setup-1.7.1-x64.exe",
+      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.7.1/WinterWunder-Setup-1.7.1-x64.exe",
+      "size": 113850124,
+      "sha256": "0a8c01252c44a027755982b700cdb8fb882ab6f7ada2e5c6e316d492564deaa6"
     },
     "winSetupArm64": {
-      "name": "WinterWunder-Setup-1.7.0-arm64.exe",
-      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.7.0/WinterWunder-Setup-1.7.0-arm64.exe",
-      "size": 108029494,
-      "sha256": "a2f2705398b27f739eaed4f32a53eb07be642d23120b4f4ecd7ded0bafbeb7e5"
+      "name": "WinterWunder-Setup-1.7.1-arm64.exe",
+      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.7.1/WinterWunder-Setup-1.7.1-arm64.exe",
+      "size": 108029594,
+      "sha256": "fa6281b17d35d23c700eb4805e9a1e6eddb51014e8a523c7e8b65893c474c4d5"
     },
     "winPortableX64": {
-      "name": "WinterWunder-1.7.0-x64-portable.zip",
-      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.7.0/WinterWunder-1.7.0-x64-portable.zip",
-      "size": 142915715,
-      "sha256": "7c5c1357e2816da9bd0ff6601e454319bfaa9a215bbb07a82e1c1f7601e3dc69"
+      "name": "WinterWunder-1.7.1-x64-portable.zip",
+      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.7.1/WinterWunder-1.7.1-x64-portable.zip",
+      "size": 142916118,
+      "sha256": "6b6c63359da5806d0e0f39fef174ffba94a6c42bde928ba19eb6372fc34eb4d1"
     },
     "winPortableArm64": {
-      "name": "WinterWunder-1.7.0-arm64-portable.zip",
-      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.7.0/WinterWunder-1.7.0-arm64-portable.zip",
-      "size": 140656632,
-      "sha256": "a9a149a79392f7665a0205c9d422203f5ce388cdd6f97e73c3413dce573d543c"
+      "name": "WinterWunder-1.7.1-arm64-portable.zip",
+      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.7.1/WinterWunder-1.7.1-arm64-portable.zip",
+      "size": 140656796,
+      "sha256": "7fd5ec425d4c8463b8484b84f56dfa02aa11b5d12217ee94d0b309a7f9546c84"
     }
   }
 }
