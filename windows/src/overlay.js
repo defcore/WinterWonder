@@ -375,7 +375,7 @@ function makeSurface(key, isGround, x, y, w) {
     key, isGround, x, y, w, h: new Float32Array(Math.max(1, Math.ceil(w / COL))),
     spans: [[0, w]], visible: true, active: false, version: 0, spanVersion: 0,
     svx: 0, svy: 0, lastSign: 0, reversals: [], spillL: 0, spillR: 0, lastBump: 0,
-    path: null, pathVersion: -1, pathSpanVersion: -1, pathTime: 0, corner: 0,
+    path: null, pathVersion: -1, pathSpanVersion: -1, pathTime: 0, corner: 0, fillsScreen: false,
   };
 }
 
@@ -394,6 +394,25 @@ function edgeDrop(s, rel) {
 
 /** Window top edge at column i, as a downward offset from s.y. */
 const edgeY = (s, i) => edgeDrop(s, (i + 0.5) * COL);
+
+// Snow depth on a window that fills the whole display (maximized or full screen). Its top edge
+// then touches the top of the work area, so only a thin layer may lie there to keep a taskbar
+// docked at the top readable.
+const FULL_SCREEN_PILE = 3;
+
+/** Whether a window (display-local DIP) covers this display's whole work area. */
+function fillsScreen(w) {
+  const wa = DISPLAY.workArea, tol = 24;
+  const ax = wa.x - B.x, ay = wa.y - B.y;
+  return w.x <= ax + tol && w.x + w.w >= ax + wa.width - tol
+    && w.y <= ay + tol && w.y + w.h >= ay + wa.height - tol;
+}
+
+/** Highest snow allowed on a surface: deeper on the ground, thin on windows that fill the display. */
+function pileCap(s) {
+  if (s.isGround) return maxPile() * 1.4;
+  return s.fillsScreen ? Math.min(maxPile(), FULL_SCREEN_PILE) : maxPile();
+}
 
 function enabled(s) {
   return s.visible && (s.isGround ? S.pileOnGround : S.pileOnWindows);
@@ -495,9 +514,11 @@ function updateWindows(list, gone) {
     if (s) {
       updateSurfaceFrame(s, w, dt);
       s.visible = true;
+      s.fillsScreen = fillsScreen(w);
     } else {
       const s = makeSurface(w.id, false, w.x, w.y, w.w);
       s.corner = w.corner;
+      s.fillsScreen = fillsScreen(w);
       surfaces.set(w.id, s);
     }
   }
@@ -525,7 +546,7 @@ function updateWindows(list, gone) {
 function relax(s, dt) {
   const h = s.h, n = h.length;
   if (n < 2) return;
-  const cap = maxPile() * (s.isGround ? 1.4 : 1);
+  const cap = pileCap(s);
   const repose = 1.3;
   const melt = (S.melt || 0) * 0.06 * dt;
   let maxH = 0;
@@ -570,7 +591,7 @@ function landing(x, y0, y1, any = false) {
 function addSnow(s, x, amount) {
   const n = s.h.length;
   const i = ((x - s.x) / COL) | 0;
-  const cap = maxPile() * (s.isGround ? 1.4 : 1);
+  const cap = pileCap(s);
   const kernel = [[-2, 0.1], [-1, 0.2], [0, 0.4], [1, 0.2], [2, 0.1]];
   for (const [k, w] of kernel) {
     const j = i + k;
