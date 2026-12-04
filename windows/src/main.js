@@ -1,10 +1,12 @@
 'use strict';
-const { app, BrowserWindow, screen, Tray, Menu, ipcMain, globalShortcut, nativeImage } = require('electron');
+const { app, BrowserWindow, screen, Tray, Menu, ipcMain, globalShortcut, nativeImage, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const i18n = require('./i18n');
 const updater = require('./updater');
 const { DecorationStore } = require('./decostore');
+const claudeUsage = require('./usage');
+const systemLoad = require('./load');
 
 const IS_WIN = process.platform === 'win32';
 const ARGS = process.argv;
@@ -25,6 +27,8 @@ const DEFAULTS = {
   shovelModifier: 'ctrlShift',
   lightMode: 'twinkle', lightPalette: 'classic', lightBrightness: 0.9, lightSpeed: 0.5,
   windowHats: false, santa: 'rare', plow: 'rare', sounds: false, launchAtLogin: false, language: 'auto', autoUpdate: true,
+  loadSnow: false, loadSource: 'cpu', loadMin: 0.05, loadMax: 1, loadBlizzard: true,
+  usageSnow: false, usageWindow: 'fiveHour', usageMode: 'used', usageMin: 0.05, usageMax: 1, usageBlizzard: true,
 };
 
 const lang = () => i18n.resolveLang(settings.language, app.getLocale());
@@ -32,7 +36,42 @@ const tr = (key, ...args) => i18n.t(lang(), key, ...args);
 /** Settings as sent to renderers, including the resolved UI language and advent calendar state. */
 const publicSettings = () => ({
   ...settings, lang: lang(), unlockedStickers: unlockedStickers(), adventPending: adventPending(),
+  // Claude usage in percent per window (for the settings window).
+  usage,
 });
+
+/**
+ * Snowfall intensity from the optional drivers (Claude usage, system load). With several on, the
+ * strongest wins; null means none applies and the normal intensity setting is used.
+ */
+function driveIntensity() {
+  const values = [claudeUsage.intensity(usage, settings), systemLoad.intensity(settings)].filter((v) => v != null);
+  return values.length ? Math.max(...values) : null;
+}
+
+/** Samples the system load and sends the drivers' state: intensity to the overlays, load to the settings window. */
+function pollLoad() {
+  if (systemLoad.sample(settings)) action('blizzard');
+  broadcast('drive', driveIntensity());
+  settingsWindow?.webContents.send('load', systemLoad.state);
+}
+
+let usage = { fiveHour: null, sevenDay: null };
+let usageWasAbove = false;
+
+/** Re-reads the Claude usage file; tells the renderers when it changed and starts the threshold blizzard. */
+function pollUsage() {
+  const next = claudeUsage.read();
+  const changed = next.fiveHour !== usage.fiveHour || next.sevenDay !== usage.sevenDay;
+  usage = next;
+  if (changed) {
+    broadcast('settings', publicSettings());
+    settingsWindow?.webContents.send('settings', publicSettings());
+  }
+  const above = (claudeUsage.used(usage, settings) ?? 0) >= claudeUsage.BLIZZARD_THRESHOLD;
+  if (above && !usageWasAbove && settings.usageSnow && settings.usageBlizzard) action('blizzard');
+  usageWasAbove = above;
+}
 
 let settingsFile;
 let settings = { ...DEFAULTS };
@@ -475,6 +514,7 @@ ipcMain.on('deco:tool', (_e, patch) => {
 ipcMain.on('action', (_e, name) => {
   if (name === 'quit') app.quit();
   else if (name === 'advent') openAdvent();
+  else if (name === 'usageSetup') shell.openExternal(claudeUsage.SETUP_URL);
   else action(name);
 });
 ipcMain.handle('advent:get', () => adventState());
@@ -571,6 +611,9 @@ if (!app.requestSingleInstanceLock()) {
         broadcast('settings', publicSettings());
       }
     }, 60000);
+    setTimeout(pollUsage, 3000);
+    setInterval(pollUsage, 15000);
+    setInterval(pollLoad, 2000);
     updater.start({ onChange: onUpdateState, shouldDownload: () => settings.autoUpdate });
     scheduleDebug();
   });

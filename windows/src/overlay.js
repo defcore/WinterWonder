@@ -611,11 +611,14 @@ function clearSnow() {
 // ------------------------------------------------------------------ particles
 
 let spawnAcc = 0;
+// Intensity from Claude usage or system load (sent by the main process every 2 s); null: use the setting.
+let driveIntensity = null;
+window.ww.on('drive', (v) => { driveIntensity = v; });
 
 function spawnFlakes(dt) {
   const blizzard = isBlizzard();
   if (!S.snowEnabled && !blizzard) return;
-  let rate = Math.pow(S.intensity, 1.3) * 170 * (W / 1440);
+  let rate = Math.pow(driveIntensity ?? S.intensity, 1.3) * 170 * (W / 1440);
   if (blizzard) rate = Math.max(rate, 60) * 3.5;
   spawnAcc += rate * dt;
   while (spawnAcc >= 1) {
