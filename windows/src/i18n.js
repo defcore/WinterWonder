@@ -202,10 +202,15 @@
     "en": "❄️ Snow",
     "it": "❄️ Neve"
   },
-  "section.claude": {
-    "de": "🤖 Claude-Nutzung",
-    "en": "🤖 Claude usage",
-    "it": "🤖 Utilizzo di Claude"
+  "section.experimental": {
+    "de": "🧪 Experimentell",
+    "en": "🧪 Experimental",
+    "it": "🧪 Sperimentale"
+  },
+  "experimental.note": {
+    "de": "Diese Funktionen sind noch nicht ausgereift und funktionieren möglicherweise nicht zuverlässig.",
+    "en": "These features are unfinished and may not work reliably.",
+    "it": "Queste funzioni non sono ancora mature e potrebbero non funzionare in modo affidabile."
   },
   "set.usageSnow": {
     "de": "Schneefall folgt der Claude-Nutzung",

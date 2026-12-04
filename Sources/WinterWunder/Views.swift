@@ -124,25 +124,6 @@ struct SettingsView: View {
                         Toggle(L("set.mouseWind"), isOn: $settings.mouseWind)
                         Toggle(L("set.outsideWindows"), isOn: $settings.outsideWindows)
                     }
-                    section(L("section.claude")) {
-                        Toggle(L("set.usageSnow"), isOn: $settings.usageSnow)
-                        Picker(L("set.usageWindow"), selection: $settings.usageWindow) {
-                            ForEach(UsageWindow.allCases) { Text($0.label).tag($0) }
-                        }
-                        Picker(L("set.usageMode"), selection: $settings.usageMode) {
-                            ForEach(UsageMode.allCases) { Text($0.label).tag($0) }
-                        }
-                        slider(L("set.usageMin"), $settings.usageMin, 0...1)
-                        slider(L("set.usageMax"), $settings.usageMax, 0...1)
-                        Toggle(L("set.usageBlizzard"), isOn: $settings.usageBlizzard)
-                        HStack {
-                            Text(usage.statusText).font(.caption).foregroundStyle(.secondary)
-                            Spacer()
-                            if !usage.hasData {
-                                Button(L("action.usageSetup")) { NSWorkspace.shared.open(ClaudeUsage.setupURL) }
-                            }
-                        }
-                    }
                     section(L("section.load")) {
                         Toggle(L("set.loadSnow"), isOn: $settings.loadSnow)
                         Picker(L("set.loadSource"), selection: $settings.loadSource) {
@@ -213,6 +194,26 @@ struct SettingsView: View {
                             Spacer()
                             Button(L("action.checkUpdate")) { Task { await updater.check(manual: true) } }
                                 .disabled(updater.state == .checking || updater.currentVersion == nil)
+                        }
+                    }
+                    section(L("section.experimental")) {
+                        Text(L("experimental.note")).font(.caption).foregroundStyle(.secondary)
+                        Toggle(L("set.usageSnow"), isOn: $settings.usageSnow)
+                        Picker(L("set.usageWindow"), selection: $settings.usageWindow) {
+                            ForEach(UsageWindow.allCases) { Text($0.label).tag($0) }
+                        }
+                        Picker(L("set.usageMode"), selection: $settings.usageMode) {
+                            ForEach(UsageMode.allCases) { Text($0.label).tag($0) }
+                        }
+                        slider(L("set.usageMin"), $settings.usageMin, 0...1)
+                        slider(L("set.usageMax"), $settings.usageMax, 0...1)
+                        Toggle(L("set.usageBlizzard"), isOn: $settings.usageBlizzard)
+                        HStack {
+                            Text(usage.statusText).font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            if !usage.hasData {
+                                Button(L("action.usageSetup")) { NSWorkspace.shared.open(ClaudeUsage.setupURL) }
+                            }
                         }
                     }
                     HStack {

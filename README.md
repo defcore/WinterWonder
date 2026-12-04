@@ -50,6 +50,8 @@ A copy that cannot replace itself (opened from the disk image, or in a folder th
 
 ### Claude usage
 
+**Experimental:** this feature sits under "🧪 Experimental" at the end of the settings, because the usage numbers do not arrive reliably yet (they depend on the Claude Code status line running and receiving `rate_limits`).
+
 With "Snowfall follows Claude usage" on, the snowfall follows how much of your Claude subscription limit is used: the 5-hour window, the weekly window or the fuller of the two. The settings choose the direction (more snow the more is used, or the more is left), the snowfall at both ends of the scale and whether a blizzard starts when usage passes 90 %. Without usage data the normal "How much" slider applies.
 
 The numbers come from Claude Code: it passes `rate_limits` to the [status line](https://code.claude.com/docs/en/statusline) command, and the app reads them from `~/.claude/winterwunder-usage.json`. So the status line has to save them there. Claude Code only provides them for claude.ai subscriptions (Pro, Max, Ultra) and only while a session runs; a window whose reset time has passed counts as empty.
@@ -97,7 +99,7 @@ With both drivers on (Claude usage and system load), the one asking for more sno
 - **Santa** – flies across the screen now and then with Rudolph, says something silly and drops presents that land on windows. Open them in decoration mode for a surprise.
 - **Snowplow** – now and then (when the ground has snow) a snowplow with a flashing beacon drives along the bottom of a screen, scrapes the ground clean, pushes a berm of snow off the screen and spreads salt. The driver changes every time. Frequency in the settings, or call it with ⌃⌥P.
 - **Advent calendar** – 24 doors (settings → 🗓️ Advent calendar), one per December day: new stickers for decoration mode, jokes and effects (golden snow, cookie rain, shooting stars, giant flakes, a light garland in disco mode, confetti, Santa, the snowplow) and a finale on the 24th. Missed doors can be opened later, opened ones replayed. A 🚪 in the menu bar and a daily bubble remind you while today's door is closed. The doors are defined in `i18n/strings.json` (`advent`).
-- **Claude usage** – optionally the snowfall follows how much of your Claude subscription limit is used or left (see "Claude usage" above).
+- **Claude usage (experimental)** – optionally the snowfall follows how much of your Claude subscription limit is used or left (see "Claude usage" above).
 - **System load** – optionally the snowfall follows the processor or memory load: the busier the computer, the more snow (see "System load" above).
 - **Languages** – German, English and Italian; follows the system language (fallback English) or can be chosen in the settings. All texts live in `i18n/strings.json` and are generated into Swift and JavaScript by `scripts/gen-i18n.js` (run automatically by the builds).
 - **Extras** – automatic Santa hats on all windows, optional sounds and speech, Christmas countdown in the menu bar, launch at login, 30/60 FPS.

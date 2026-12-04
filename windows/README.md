@@ -36,7 +36,7 @@ Debug flags: `--ww-demo`, `--ww-settings` (open settings on start), `--ww-fake-w
 
 ## Claude usage
 
-"Snowfall follows Claude usage" works as on macOS: the app reads `%USERPROFILE%\.claude\winterwunder-usage.json`, which the Claude Code status line has to write (see "Claude usage" in the main README). Debug flag: `--ww-usage-file=<path>`. The code is in `src/usage.js`.
+"Snowfall follows Claude usage" (experimental, at the end of the settings) works as on macOS: the app reads `%USERPROFILE%\.claude\winterwunder-usage.json`, which the Claude Code status line has to write (see "Claude usage" in the main README). Debug flag: `--ww-usage-file=<path>`. The code is in `src/usage.js`.
 
 ## System load
 

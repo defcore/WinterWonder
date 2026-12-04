@@ -85,27 +85,6 @@
     <label class="line"><span data-i18n="set.outsideWindows"></span><label class="switch"><input type="checkbox" data-key="outsideWindows"><i></i></label></label>
   </div></section>
 
-  <section><h2 data-i18n="section.claude"></h2><div class="card">
-    <label class="line"><span data-i18n="set.usageSnow"></span><label class="switch"><input type="checkbox" data-key="usageSnow"><i></i></label></label>
-    <label class="line"><span data-i18n="set.usageWindow"></span>
-      <select data-key="usageWindow">
-        <option value="fiveHour" data-i18n="usage.window.fiveHour"></option>
-        <option value="sevenDay" data-i18n="usage.window.sevenDay"></option>
-        <option value="max" data-i18n="usage.window.max"></option>
-      </select>
-    </label>
-    <label class="line"><span data-i18n="set.usageMode"></span>
-      <select data-key="usageMode">
-        <option value="used" data-i18n="usage.mode.used"></option>
-        <option value="left" data-i18n="usage.mode.left"></option>
-      </select>
-    </label>
-    <label class="line"><span data-i18n="set.usageMin"></span><input type="range" min="0" max="1" step="0.01" data-key="usageMin"></label>
-    <label class="line"><span data-i18n="set.usageMax"></span><input type="range" min="0" max="1" step="0.01" data-key="usageMax"></label>
-    <label class="line"><span data-i18n="set.usageBlizzard"></span><label class="switch"><input type="checkbox" data-key="usageBlizzard"><i></i></label></label>
-    <div class="line"><span class="note" id="usageStatus"></span><button id="usageSetup" data-action="usageSetup" style="flex:0 0 auto" data-i18n="action.usageSetup" hidden></button></div>
-  </div></section>
-
   <section><h2 data-i18n="section.load"></h2><div class="card">
     <label class="line"><span data-i18n="set.loadSnow"></span><label class="switch"><input type="checkbox" data-key="loadSnow"><i></i></label></label>
     <label class="line"><span data-i18n="set.loadSource"></span>
@@ -198,6 +177,28 @@
     <div class="note" data-i18n="set.shortcuts.win"></div>
     <label class="line"><span data-i18n="set.autoUpdate"></span><label class="switch"><input type="checkbox" data-key="autoUpdate"><i></i></label></label>
     <div class="line"><span class="note" id="updateStatus"></span><button id="updateCheck" style="flex:0 0 auto" data-i18n="action.checkUpdate"></button></div>
+  </div></section>
+
+  <section><h2 data-i18n="section.experimental"></h2><div class="card">
+    <div class="note" data-i18n="experimental.note"></div>
+    <label class="line"><span data-i18n="set.usageSnow"></span><label class="switch"><input type="checkbox" data-key="usageSnow"><i></i></label></label>
+    <label class="line"><span data-i18n="set.usageWindow"></span>
+      <select data-key="usageWindow">
+        <option value="fiveHour" data-i18n="usage.window.fiveHour"></option>
+        <option value="sevenDay" data-i18n="usage.window.sevenDay"></option>
+        <option value="max" data-i18n="usage.window.max"></option>
+      </select>
+    </label>
+    <label class="line"><span data-i18n="set.usageMode"></span>
+      <select data-key="usageMode">
+        <option value="used" data-i18n="usage.mode.used"></option>
+        <option value="left" data-i18n="usage.mode.left"></option>
+      </select>
+    </label>
+    <label class="line"><span data-i18n="set.usageMin"></span><input type="range" min="0" max="1" step="0.01" data-key="usageMin"></label>
+    <label class="line"><span data-i18n="set.usageMax"></span><input type="range" min="0" max="1" step="0.01" data-key="usageMax"></label>
+    <label class="line"><span data-i18n="set.usageBlizzard"></span><label class="switch"><input type="checkbox" data-key="usageBlizzard"><i></i></label></label>
+    <div class="line"><span class="note" id="usageStatus"></span><button id="usageSetup" data-action="usageSetup" style="flex:0 0 auto" data-i18n="action.usageSetup" hidden></button></div>
   </div></section>
 
   <footer><button data-action="quit" data-i18n="action.quit"></button></footer>
