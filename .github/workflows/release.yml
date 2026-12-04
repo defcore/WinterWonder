@@ -1,0 +1,112 @@
+# Official release: pushing a tag vX.Y.Z builds all six files, publishes the GitHub release and then
+# updates the release feed docs/latest.json on main, which makes the page and both apps offer it.
+# Same result as release.sh + windows "npm run dist" + scripts/publish.sh, without needing a Mac.
+# The tag must point at a commit whose windows/package.json has version X.Y.Z.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag $GITHUB_REF_NAME is not vX.Y.Z"; exit 1; }
+          pkg="$(node -p "require('./windows/package.json').version")"
+          [[ "$pkg" == "$v" ]] || { echo "windows/package.json is $pkg, tag is $v"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+  mac:
+    needs: version
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build DMG and zip
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: ./release.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: dist/*
+          retention-days: 7
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+        working-directory: windows
+    env:
+      # The npm scripts use rm -rf; run them in Git Bash instead of cmd.exe.
+      npm_config_script_shell: "C:/Program Files/Git/bin/bash.exe"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            windows/dist/*.exe
+            windows/dist/*-portable.zip
+          retention-days: 7
+
+  publish:
+    needs: [version, mac, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: mac
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: windows/dist
+      - name: Publish the GitHub release
+        run: |
+          mapfile -t FILES < <(node scripts/make-feed.js "$VERSION" --paths)
+          ls -l "${FILES[@]}"
+          TAG="v$VERSION"
+          # Draft first, so an interrupted upload never leaves a public release with missing files.
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --draft --verify-tag --title "WinterWunder $VERSION" --generate-notes
+          fi
+          gh release upload "$TAG" "${FILES[@]}" --clobber
+          gh release edit "$TAG" --draft=false --latest
+      - name: Update the release feed on main
+        run: |
+          node scripts/make-feed.js "$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/latest.json
+          git commit -m "Release $VERSION"
+          git push origin HEAD:main
