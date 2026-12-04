@@ -348,9 +348,9 @@ enum Countdown {
 
     static var shortText: String {
         let d = daysUntilChristmasEve
-        if d > 0 { return "🎄 \(d)" }
+        if d > 0 { return "\(d)" }
         if d == 0 { return L("countdown.short.today") }
-        return "🎄"
+        return ""
     }
 
     static var longText: String {

@@ -678,9 +678,9 @@
     "it": "Buon Natale! 🎄"
   },
   "countdown.short.today": {
-    "de": "🎁 Heute!",
-    "en": "🎁 Today!",
-    "it": "🎁 Oggi!"
+    "de": "Heute!",
+    "en": "Today!",
+    "it": "Oggi!"
   },
   "welcome.mac": {
     "de": "Willkommen bei WinterWunder! ❄️  Einstellungen: oben rechts in der Menüleiste",
