@@ -192,15 +192,15 @@ function setDeco(on) {
 // ---------------------------------------------------------------- window tracking
 
 const FAKE = [
-  { id: 101, x: 520, y: 260, width: 820, height: 560 },
-  { id: 102, x: 140, y: 140, width: 760, height: 520 },
-  { id: 103, x: 980, y: 420, width: 600, height: 420 },
+  { id: 101, x: 520, y: 260, width: 820, height: 560, corner: 8 },
+  { id: 102, x: 140, y: 140, width: 760, height: 520, corner: 8 },
+  { id: 103, x: 980, y: 420, width: 600, height: 420, corner: 8 },
 ];
 
 function toDip(r) {
-  if (!IS_WIN) return { id: r.id, x: r.x, y: r.y, width: r.width, height: r.height };
+  if (!IS_WIN) return { id: r.id, x: r.x, y: r.y, width: r.width, height: r.height, corner: r.corner };
   const d = screen.screenToDipRect(null, { x: r.x, y: r.y, width: r.width, height: r.height });
-  return { id: r.id, x: d.x, y: d.y, width: d.width, height: d.height };
+  return { id: r.id, x: d.x, y: d.y, width: d.width, height: d.height, corner: r.corner };
 }
 
 function listWindows() {

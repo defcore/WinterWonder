@@ -3,6 +3,7 @@
 // Only bounds and styles are read; no special permissions are required.
 
 const koffi = require('koffi');
+const os = require('os');
 
 const user32 = koffi.load('user32.dll');
 const dwmapi = koffi.load('dwmapi.dll');
@@ -14,6 +15,7 @@ const EnumProc = koffi.proto('bool __stdcall WW_EnumWindowsProc(intptr_t hwnd, i
 const EnumWindows = user32.func('bool __stdcall EnumWindows(WW_EnumWindowsProc *cb, intptr_t lParam)');
 const IsWindowVisible = user32.func('bool __stdcall IsWindowVisible(intptr_t hwnd)');
 const IsIconic = user32.func('bool __stdcall IsIconic(intptr_t hwnd)');
+const IsZoomed = user32.func('bool __stdcall IsZoomed(intptr_t hwnd)');
 const IsWindow = user32.func('bool __stdcall IsWindow(intptr_t hwnd)');
 const GetWindowLongPtrW = user32.func('intptr_t __stdcall GetWindowLongPtrW(intptr_t hwnd, int index)');
 const GetWindowThreadProcessId = user32.func('uint32 __stdcall GetWindowThreadProcessId(intptr_t hwnd, _Out_ uint32 *pid)');
@@ -33,6 +35,25 @@ const WS_EX_TRANSPARENT = 0x20;
 const WS_EX_NOACTIVATE = 0x08000000;
 const DWMWA_EXTENDED_FRAME_BOUNDS = 9;
 const DWMWA_CLOAKED = 14;
+const DWMWA_WINDOW_CORNER_PREFERENCE = 33;
+const DWMWCP_DONOTROUND = 1, DWMWCP_ROUNDSMALL = 3;
+
+// Windows 11 (build 22000+) rounds the corners of normal windows; Windows 10 does not.
+const ROUNDED_CORNERS = Number(os.release().split('.')[2] || 0) >= 22000;
+
+/**
+ * Radius of a window's rounded top corners in DIP (DWM scales it with the DPI).
+ * Maximized windows and windows that opted out are square.
+ */
+function cornerRadius(hwnd) {
+  if (!ROUNDED_CORNERS || IsZoomed(hwnd)) return 0;
+  const pref = [0];
+  if (DwmGetInt(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, pref, 4) === 0) {
+    if (pref[0] === DWMWCP_DONOTROUND) return 0;
+    if (pref[0] === DWMWCP_ROUNDSMALL) return 4;
+  }
+  return 8;
+}
 
 const IGNORED_CLASSES = new Set([
   'Progman', 'WorkerW', 'Shell_TrayWnd', 'Shell_SecondaryTrayWnd', 'NotifyIconOverflowWindow',
@@ -66,7 +87,7 @@ function listWindows(ownPid) {
       if (DwmGetRect(hwnd, DWMWA_EXTENDED_FRAME_BOUNDS, r, 16) !== 0) return true;
       const width = r.right - r.left, height = r.bottom - r.top;
       if (width < 80 || height < 40) return true;
-      out.push({ id: Number(hwnd), x: r.left, y: r.top, width, height });
+      out.push({ id: Number(hwnd), x: r.left, y: r.top, width, height, corner: cornerRadius(hwnd) });
     } catch (_) {
       // Ignore windows that disappear while enumerating.
     }
