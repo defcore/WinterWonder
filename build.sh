@@ -29,8 +29,9 @@ if [[ ! -f "$ICNS" ]]; then
   rm -rf "$TMP"
 fi
 
-# Language tables from i18n/strings.json
+# Language tables from i18n/strings.json and the live wallpaper page from wallpaper/
 node scripts/gen-i18n.js
+node scripts/gen-wallpaper.js
 
 swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
 BIN="$(swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)/WinterWunder"

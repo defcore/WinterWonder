@@ -347,6 +347,106 @@
     "en": "🎅 Fun",
     "it": "🎅 Divertimento"
   },
+  "section.wallpaper": {
+    "de": "🏔️ Lebendiger Hintergrund",
+    "en": "🏔️ Live wallpaper",
+    "it": "🏔️ Sfondo animato"
+  },
+  "set.wallpaper": {
+    "de": "Szene",
+    "en": "Scene",
+    "it": "Scena"
+  },
+  "wallpaper.off": {
+    "de": "Aus (normaler Hintergrund)",
+    "en": "Off (normal wallpaper)",
+    "it": "Spento (sfondo normale)"
+  },
+  "wallpaper.ski": {
+    "de": "⛷️ Skipiste mit Sessellift",
+    "en": "⛷️ Ski slope with chairlift",
+    "it": "⛷️ Pista da sci con seggiovia"
+  },
+  "wallpaper.lake": {
+    "de": "⛸️ Eislaufen am See",
+    "en": "⛸️ Skating on the lake",
+    "it": "⛸️ Pattinaggio sul lago"
+  },
+  "wallpaper.village": {
+    "de": "🏘️ Weihnachtsdorf bei Nacht",
+    "en": "🏘️ Christmas village at night",
+    "it": "🏘️ Villaggio di Natale di notte"
+  },
+  "set.wallpaperTime": {
+    "de": "Tageszeit",
+    "en": "Time of day",
+    "it": "Ora del giorno"
+  },
+  "wallpaperTime.auto": {
+    "de": "Wie draußen (folgt der Uhr)",
+    "en": "Like outside (follows the clock)",
+    "it": "Come fuori (segue l'orologio)"
+  },
+  "wallpaperTime.day": {
+    "de": "Immer Tag",
+    "en": "Always day",
+    "it": "Sempre giorno"
+  },
+  "wallpaperTime.dawn": {
+    "de": "Immer Morgenrot",
+    "en": "Always sunrise",
+    "it": "Sempre alba"
+  },
+  "wallpaperTime.dusk": {
+    "de": "Immer Abendrot",
+    "en": "Always sunset",
+    "it": "Sempre tramonto"
+  },
+  "wallpaperTime.night": {
+    "de": "Immer Nacht",
+    "en": "Always night",
+    "it": "Sempre notte"
+  },
+  "wallpaper.beach": {
+    "de": "🏖️ Meer und Strand",
+    "en": "🏖️ Sea and beach",
+    "it": "🏖️ Mare e spiaggia"
+  },
+  "wallpaper.forest": {
+    "de": "🌲 Wald mit Lichtung",
+    "en": "🌲 Forest with a clearing",
+    "it": "🌲 Bosco con radura"
+  },
+  "wallpaper.meadow": {
+    "de": "🌼 Blumenwiese",
+    "en": "🌼 Flower meadow",
+    "it": "🌼 Prato fiorito"
+  },
+  "wallpaper.farm": {
+    "de": "🐄 Bauernhof",
+    "en": "🐄 Farm",
+    "it": "🐄 Fattoria"
+  },
+  "wallpaper.underwater": {
+    "de": "🐠 Unterwasserwelt",
+    "en": "🐠 Underwater world",
+    "it": "🐠 Mondo sottomarino"
+  },
+  "wallpaper.note": {
+    "de": "Ersetzt den Desktop-Hintergrund. Wo Ordner und Verknüpfungen liegen, wachsen Bäume (oder Korallen), und die Szene passt sich an, wenn du sie verschiebst.",
+    "en": "Replaces the desktop wallpaper. Trees (or corals) grow where your folders and shortcuts are, and the scene adapts when you move them.",
+    "it": "Sostituisce lo sfondo del desktop. Dove ci sono cartelle e collegamenti crescono alberi (o coralli), e la scena si adatta quando li sposti."
+  },
+  "wallpaper.permission.mac": {
+    "de": "Um die Symbole auf dem Schreibtisch zu finden, braucht WinterWunder die Freigabe unter Bedienungshilfen.",
+    "en": "To find the icons on the desktop, WinterWunder needs Accessibility access.",
+    "it": "Per trovare le icone sulla scrivania, WinterWunder ha bisogno dell'accesso in Accessibilità."
+  },
+  "action.grantAccess": {
+    "de": "Freigeben …",
+    "en": "Allow…",
+    "it": "Consenti…"
+  },
   "section.system": {
     "de": "⚙️ System",
     "en": "⚙️ System",

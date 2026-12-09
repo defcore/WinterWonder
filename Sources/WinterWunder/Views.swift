@@ -176,6 +176,22 @@ struct SettingsView: View {
                         Toggle(L("set.sounds"), isOn: $settings.sounds)
                         Toggle(L("set.countdown"), isOn: $settings.countdown)
                     }
+                    section(L("section.wallpaper")) {
+                        Picker(L("set.wallpaper"), selection: $settings.wallpaper) {
+                            ForEach(WallpaperScene.allCases) { Text($0.label).tag($0) }
+                        }
+                        Picker(L("set.wallpaperTime"), selection: $settings.wallpaperTime) {
+                            ForEach(WallpaperTime.allCases) { Text($0.label).tag($0) }
+                        }
+                        Text(L("wallpaper.note")).font(.caption).foregroundStyle(.secondary)
+                        if settings.wallpaper != .off && !WallpaperManager.shared.hasAccess {
+                            HStack {
+                                Text(L("wallpaper.permission.mac")).font(.caption).foregroundStyle(.secondary)
+                                Spacer()
+                                Button(L("action.grantAccess")) { WallpaperManager.shared.openAccessSettings() }
+                            }
+                        }
+                    }
                     section(L("section.system")) {
                         Toggle(L("set.highFrameRate"), isOn: $settings.highFrameRate)
                             .onChange(of: settings.highFrameRate) { _, _ in OverlayManager.shared.applyFrameRate() }

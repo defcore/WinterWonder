@@ -126,6 +126,18 @@ final class AppSettings: ObservableObject {
     @Published var loadBlizzard: Bool { didSet { d.set(loadBlizzard, forKey: "loadBlizzard") } }
     @Published var autoUpdate: Bool { didSet { d.set(autoUpdate, forKey: "autoUpdate") } }
     @Published var highFrameRate: Bool { didSet { d.set(highFrameRate, forKey: "highFrameRate") } }
+    @Published var wallpaper: WallpaperScene {
+        didSet {
+            d.set(wallpaper.rawValue, forKey: "wallpaper")
+            WallpaperManager.shared.apply()
+        }
+    }
+    @Published var wallpaperTime: WallpaperTime {
+        didSet {
+            d.set(wallpaperTime.rawValue, forKey: "wallpaperTime")
+            WallpaperManager.shared.apply()
+        }
+    }
     @Published var language: String {
         didSet {
             d.set(language, forKey: "language")
@@ -159,6 +171,7 @@ final class AppSettings: ObservableObject {
             "usageSnow": false, "usageWindow": UsageWindow.fiveHour.rawValue, "usageMode": UsageMode.used.rawValue,
             "loadSnow": false, "loadSource": LoadSource.cpu.rawValue, "loadMin": 0.05, "loadMax": 1.0, "loadBlizzard": true,
             "usageMin": 0.05, "usageMax": 1.0, "usageBlizzard": true,
+            "wallpaper": WallpaperScene.off.rawValue, "wallpaperTime": WallpaperTime.auto.rawValue,
         ])
         snowEnabled = d.bool(forKey: "snowEnabled")
         intensity = d.double(forKey: "intensity")
@@ -196,6 +209,8 @@ final class AppSettings: ObservableObject {
         usageMax = d.double(forKey: "usageMax")
         usageBlizzard = d.bool(forKey: "usageBlizzard")
         highFrameRate = d.bool(forKey: "highFrameRate")
+        wallpaper = WallpaperScene(rawValue: d.string(forKey: "wallpaper") ?? "") ?? .off
+        wallpaperTime = WallpaperTime(rawValue: d.string(forKey: "wallpaperTime") ?? "") ?? .auto
         let lang = d.string(forKey: "language") ?? "auto"
         language = lang
         L10n.apply(setting: lang)

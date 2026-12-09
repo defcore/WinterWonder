@@ -15,6 +15,12 @@ const SNAPSHOT_DIR = (ARGS.find((a) => a.startsWith('--ww-snapshot=')) || '').sp
 // Outside Windows there is no window list; use fake windows so the overlay can be previewed.
 const FAKE_WINDOWS = !IS_WIN || ARGS.includes('--ww-fake-windows');
 const win32 = IS_WIN && !FAKE_WINDOWS ? require('./win32') : null;
+// Live wallpaper behind the desktop icons (Windows only).
+const desktop = IS_WIN && !FAKE_WINDOWS ? require('./desktop') : null;
+const WALLPAPER_SCENES = ['ski', 'lake', 'village', 'beach', 'forest', 'meadow', 'farm', 'underwater'];
+
+// The wallpaper windows sit behind other windows all the time; Chromium must not stop painting them.
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 
 const PRELOAD = path.join(__dirname, 'preload.js');
 const ASSETS = path.join(__dirname, '..', 'build');
@@ -29,6 +35,7 @@ const DEFAULTS = {
   windowHats: false, santa: 'rare', plow: 'rare', sounds: false, launchAtLogin: false, language: 'auto', autoUpdate: true,
   loadSnow: false, loadSource: 'cpu', loadMin: 0.05, loadMax: 1, loadBlizzard: true,
   usageSnow: false, usageWindow: 'fiveHour', usageMode: 'used', usageMin: 0.05, usageMax: 1, usageBlizzard: true,
+  wallpaper: 'off', wallpaperTime: 'auto',
 };
 
 const lang = () => i18n.resolveLang(settings.language, app.getLocale());
@@ -99,6 +106,10 @@ function setSetting(key, value) {
   settings[key] = value;
   saveSettings();
   if (key === 'launchAtLogin') app.setLoginItemSettings({ openAtLogin: !!value });
+  if (key === 'wallpaper') applyWallpaper();
+  if (key === 'wallpaperTime') {
+    for (const win of wallpapers.values()) if (!win.isDestroyed()) win.webContents.send('wallpaper:time', value);
+  }
   broadcast('settings', publicSettings());
   settingsWindow?.webContents.send('settings', publicSettings());
   settingsWindow?.webContents.send('update', updateInfo());
@@ -168,11 +179,102 @@ let builtLayout = null;
 function refreshOverlays() {
   if (displayLayout() !== builtLayout || overlays.size === 0) {
     createOverlays();
+    applyWallpaper();
     return;
   }
   for (const d of screen.getAllDisplays()) {
     const win = overlays.get(d.id);
     if (win && !win.isDestroyed()) win.webContents.send('workArea', d.workArea);
+  }
+}
+
+// ---------------------------------------------------------------- live wallpaper
+
+const wallpapers = new Map(); // display id -> BrowserWindow behind the desktop icons
+let wallpaperLayout = null;
+let lastIcons = new Map(); // display id -> JSON of the icons last sent
+
+/** Physical-pixel rectangle of a display, as the Win32 desktop windows use them. */
+const physical = (d) => (IS_WIN ? screen.dipToScreenRect(null, d.bounds) : d.bounds);
+
+function destroyWallpapers() {
+  const had = wallpapers.size > 0;
+  for (const win of wallpapers.values()) if (!win.isDestroyed()) win.destroy();
+  wallpapers.clear();
+  lastIcons.clear();
+  wallpaperLayout = null;
+  if (had && desktop) {
+    try {
+      desktop.restoreWallpaper();
+    } catch (e) {
+      console.error('WinterWunder: could not restore the wallpaper', e);
+    }
+  }
+}
+
+/** Creates, switches or removes the wallpaper windows to match the setting and the displays. */
+function applyWallpaper() {
+  const scene = WALLPAPER_SCENES.includes(settings.wallpaper) ? settings.wallpaper : null;
+  if (!scene || !desktop) {
+    destroyWallpapers();
+    return;
+  }
+  if (wallpapers.size > 0 && wallpaperLayout === displayLayout()) {
+    for (const win of wallpapers.values()) if (!win.isDestroyed()) win.webContents.send('wallpaper:scene', scene);
+    return;
+  }
+  destroyWallpapers();
+  wallpaperLayout = displayLayout();
+  for (const d of screen.getAllDisplays()) {
+    const win = new BrowserWindow({
+      x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height,
+      frame: false, show: false, skipTaskbar: true, focusable: false, resizable: false, movable: false,
+      minimizable: false, maximizable: false, fullscreenable: false, hasShadow: false, enableLargerThanScreen: true,
+      backgroundColor: '#e9f0f8', title: 'WinterWunder Wallpaper',
+      webPreferences: { preload: PRELOAD, backgroundThrottling: false },
+    });
+    win.setIgnoreMouseEvents(true);
+    win.loadFile(path.join(__dirname, 'wallpaper.html'), { query: { scene, time: settings.wallpaperTime, display: String(d.id) } });
+    win.once('ready-to-show', () => {
+      if (win.isDestroyed()) return;
+      win.showInactive();
+      attachWallpaper(win, d);
+    });
+    wallpapers.set(d.id, win);
+  }
+}
+
+function attachWallpaper(win, d) {
+  try {
+    if (!desktop.attach(desktop.handleOf(win), physical(d))) console.error('WinterWunder: desktop windows not found');
+  } catch (e) {
+    console.error('WinterWunder: could not attach the wallpaper', e);
+  }
+}
+
+/** Reads the desktop icons, sends each wallpaper its icons (display-local DIP) and re-attaches after an Explorer restart. */
+function pollDesktopIcons() {
+  if (!desktop || wallpapers.size === 0) return;
+  let icons = [];
+  try {
+    icons = desktop.desktopIcons().map((r) => screen.screenToDipRect(null, r));
+  } catch (e) {
+    console.error('WinterWunder: desktop icons failed', e);
+  }
+  for (const d of screen.getAllDisplays()) {
+    const win = wallpapers.get(d.id);
+    if (!win || win.isDestroyed()) continue;
+    try {
+      if (!desktop.isAttached(desktop.handleOf(win))) attachWallpaper(win, d);
+    } catch (_) { /* window closing */ }
+    const b = d.bounds;
+    const mine = icons
+      .filter((r) => inside(b, r.x + r.width / 2, r.y + r.height / 2))
+      .map((r) => ({ x: Math.round(r.x - b.x), y: Math.round(r.y - b.y), w: Math.round(r.width), h: Math.round(r.height) }));
+    const json = JSON.stringify(mine);
+    if (lastIcons.get(d.id) === json) continue;
+    lastIcons.set(d.id, json);
+    win.webContents.send('wallpaper:icons', mine);
   }
 }
 
@@ -554,6 +656,10 @@ ipcMain.handle('deco:load', (_e, displayId) => {
   outbox.delete(displayId);
   return box;
 });
+ipcMain.on('wallpaper:ready', (_e, displayId) => {
+  // A freshly loaded wallpaper gets the icons on the next poll.
+  lastIcons.delete(displayId);
+});
 ipcMain.on('deco:save', (e, { displayId, data } = {}) => {
   // Ignore late reports from overlays that were already replaced.
   if (overlays.get(displayId)?.webContents !== e.sender) return;
@@ -604,6 +710,8 @@ if (!app.requestSingleInstanceLock()) {
     createOverlays();
     createTray();
     setInterval(tick, 16);
+    applyWallpaper();
+    setInterval(pollDesktopIcons, 1500);
 
     let rebuildTimer = null;
     const rebuild = () => {
@@ -644,6 +752,9 @@ if (!app.requestSingleInstanceLock()) {
     scheduleDebug();
   });
   app.on('window-all-closed', () => { /* keep running in the tray */ });
-  app.on('before-quit', saveDecorations);
+  app.on('before-quit', () => {
+    saveDecorations();
+    destroyWallpapers();
+  });
   app.on('will-quit', () => globalShortcut.unregisterAll());
 }

@@ -102,6 +102,25 @@
   .advent img { width: 100%; height: auto; border-radius: 16px; box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45); display: block; }
   .advent p { margin-top: 20px; color: rgba(255, 255, 255, 0.88); max-width: 30em; font-size: 1.08rem; }
 
+  /* Live wallpaper: the real scenes running in a little desktop, icons can be dragged. */
+  .wall { background: linear-gradient(160deg, #0f2a3d, #1d4a46 60%, #2d5a3a); color: #fff; }
+  .wall .wrap { display: grid; grid-template-columns: 0.8fr 1.2fr; gap: 52px; align-items: center; }
+  .wall p { margin-top: 18px; color: rgba(255, 255, 255, 0.88); font-size: 1.06rem; max-width: 30em; }
+  .wall .new { display: inline-block; margin-bottom: 14px; padding: 4px 12px; border-radius: 999px; background: var(--gold); color: var(--ink); font: 700 0.8rem var(--body); letter-spacing: 0.04em; text-transform: uppercase; }
+  .screen { position: relative; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45), 0 0 0 8px #10151f; background: #c8d5e5; touch-action: none; user-select: none; }
+  .screen canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .dicon { position: absolute; width: 64px; padding-top: 4px; text-align: center; cursor: grab; font: 500 11px var(--body); color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9); border-radius: 6px; }
+  .dicon:hover { background: rgba(255, 255, 255, 0.18); }
+  .dicon.drag { cursor: grabbing; background: rgba(120, 170, 255, 0.35); }
+  .dicon i { display: block; width: 40px; height: 30px; margin: 0 auto 4px; border-radius: 4px; background: linear-gradient(#ffd766, #f2b630); position: relative; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+  .dicon i::before { content: ""; position: absolute; left: 0; top: -5px; width: 16px; height: 7px; border-radius: 3px 3px 0 0; background: #f2b630; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .chips + .chips { margin-top: 10px; }
+  .chips button { font: 600 0.88rem var(--body); color: #fff; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 999px; padding: 6px 13px; cursor: pointer; }
+  .chips button:hover { background: rgba(255, 255, 255, 0.2); }
+  .chips button[aria-pressed="true"] { background: #fff; color: var(--ink); }
+  .wall .tip { font-size: 0.9rem; color: rgba(255, 255, 255, 0.7); margin-top: 12px; }
+
   .install .cols { margin-top: 44px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
   .os { background: #fff; border-radius: 18px; padding: 28px 28px 30px; border: 1px solid #dfe6f1; }
   .os h3 { font: 400 1.6rem var(--display); margin-bottom: 14px; }
@@ -126,7 +145,7 @@
   @media (max-width: 860px) {
     .stage { grid-template-columns: 1fr; padding: 48px 0 150px; gap: 56px; }
     .desk { height: 360px; max-width: 460px; }
-    .feats, .install .cols, .advent .wrap { grid-template-columns: 1fr; }
+    .feats, .install .cols, .advent .wrap, .wall .wrap { grid-template-columns: 1fr; }
     section { padding: 68px 0; }
     .bar .gh { display: none; }
   }
@@ -204,6 +223,23 @@
     </div>
   </section>
 
+  <section class="wall" id="wallpaper">
+    <div class="wrap">
+      <div>
+        <span class="new" data-i18n="wallNew">New</span>
+        <h2 data-i18n="wallTitle">A wallpaper that knows your icons</h2>
+        <p data-i18n="wall1">WinterWunder can replace your desktop picture with a living scene. Where your folders and shortcuts are, trees grow; everything else moves around them. Move an icon and the forest follows.</p>
+        <p data-i18n="wall2">Skiers and a chairlift, skaters on a frozen lake, a Christmas village, and for the rest of the year a beach, a forest clearing, a flower meadow, a farm and an underwater world. It follows the time of day, from sunrise to a starry night with glowing lamps.</p>
+      </div>
+      <div>
+        <div class="screen" id="wallScreen"><canvas id="wallCanvas" aria-label="Live wallpaper demo"></canvas></div>
+        <div class="chips" id="wallScenes" role="group" aria-label="Scene"></div>
+        <div class="chips" id="wallTimes" role="group" aria-label="Time of day"></div>
+        <p class="tip" data-i18n="wallTip">Drag the folders around and watch the trees move with them.</p>
+      </div>
+    </div>
+  </section>
+
   <section class="advent">
     <div class="wrap">
       <img src="img/advent-en.jpg" id="adventImg" width="897" height="900" loading="lazy" alt="The WinterWunder advent calendar with 24 numbered doors" data-i18n-alt="adventAlt">
@@ -269,6 +305,7 @@
   </div>
 </footer>
 
+<script src="wallpaper.js"></script>
 <script>
 'use strict';
 /* Fallback release, used until the feed (latest.json, written by scripts/publish.sh) has loaded. */
@@ -308,6 +345,12 @@ const I18N = {
     keysTitle: 'Tastenkürzel', kAction: 'Was es macht',
     k1: 'Dekorationsmodus', k2: 'Schnee an oder aus', k3: 'Schneesturm', k4: 'Schneepflug rufen', k5: 'Halten, um mit der Maus zu schaufeln',
     relNotes: 'Versionshinweise und Prüfsummen', source: 'Quellcode auf GitHub',
+    wallNew: 'Neu', wallTitle: 'Ein Hintergrund, der deine Icons kennt',
+    wall1: 'WinterWunder kann dein Hintergrundbild durch eine lebendige Szene ersetzen. Wo deine Ordner und Verknüpfungen liegen, wachsen Bäume, alles andere bewegt sich um sie herum. Verschiebst du ein Icon, wandert der Wald mit.',
+    wall2: 'Skifahrer und Sessellift, Eisläufer auf dem zugefrorenen See, ein Weihnachtsdorf und für den Rest des Jahres Strand, Waldlichtung, Blumenwiese, Bauernhof und Unterwasserwelt. Die Szene folgt der Tageszeit, vom Morgenrot bis zur Nacht mit leuchtenden Laternen.',
+    wallTip: 'Zieh die Ordner herum und schau, wie die Bäume mitwandern.', folder: 'Ordner',
+    sc_ski: 'Skipiste', sc_lake: 'Eislaufsee', sc_village: 'Weihnachtsdorf', sc_beach: 'Strand', sc_forest: 'Waldlichtung', sc_meadow: 'Blumenwiese', sc_farm: 'Bauernhof', sc_underwater: 'Unterwasser',
+    tm_auto: 'Jetzt', tm_day: 'Tag', tm_dawn: 'Morgenrot', tm_dusk: 'Abendrot', tm_night: 'Nacht',
   },
   it: {
     title: 'WinterWunder – neve sul tuo desktop',
@@ -341,6 +384,12 @@ const I18N = {
     keysTitle: 'Scorciatoie', kAction: 'Cosa fa',
     k1: 'Modalità decorazione', k2: 'Neve sì o no', k3: 'Bufera', k4: 'Chiama lo spazzaneve', k5: 'Tieni premuto per spalare con il mouse',
     relNotes: 'Note di rilascio e checksum', source: 'Codice sorgente su GitHub',
+    wallNew: 'Novità', wallTitle: 'Uno sfondo che conosce le tue icone',
+    wall1: 'WinterWunder può sostituire l\'immagine del desktop con una scena viva. Dove ci sono cartelle e collegamenti crescono alberi, tutto il resto si muove intorno. Sposta un\'icona e il bosco la segue.',
+    wall2: 'Sciatori e seggiovia, pattinatori sul lago ghiacciato, un villaggio di Natale e per il resto dell\'anno spiaggia, radura nel bosco, prato fiorito, fattoria e mondo sottomarino. La scena segue l\'ora del giorno, dall\'alba alla notte con i lampioni accesi.',
+    wallTip: 'Trascina le cartelle e guarda gli alberi che le seguono.', folder: 'Cartella',
+    sc_ski: 'Pista da sci', sc_lake: 'Lago ghiacciato', sc_village: 'Villaggio di Natale', sc_beach: 'Spiaggia', sc_forest: 'Radura', sc_meadow: 'Prato fiorito', sc_farm: 'Fattoria', sc_underwater: 'Sott\'acqua',
+    tm_auto: 'Adesso', tm_day: 'Giorno', tm_dawn: 'Alba', tm_dusk: 'Tramonto', tm_night: 'Notte',
   },
 };
 
@@ -644,6 +693,102 @@ function buildLights() {
     for (let i = 0; i < Math.min(240, Math.round(W / 6)); i++) flakes.push(spawn(false));
     requestAnimationFrame(frame);
   }
+})();
+
+/* ---------- Live wallpaper demo ---------- */
+(() => {
+  const screenEl = document.getElementById('wallScreen');
+  const canvas = document.getElementById('wallCanvas');
+  if (!screenEl || !window.WWWallpaper) return;
+  const SCENES = ['ski', 'lake', 'village', 'beach', 'forest', 'meadow', 'farm', 'underwater'];
+  const EN = {
+    sc_ski: 'Ski slope', sc_lake: 'Frozen lake', sc_village: 'Christmas village', sc_beach: 'Beach', sc_forest: 'Forest clearing', sc_meadow: 'Flower meadow', sc_farm: 'Farm', sc_underwater: 'Underwater',
+    tm_auto: 'Now', tm_day: 'Day', tm_dawn: 'Sunrise', tm_dusk: 'Sunset', tm_night: 'Night', folder: 'Folder',
+  };
+  const t = (key) => (I18N[document.documentElement.lang] || {})[key] || EN[key];
+  let scene = 'ski';
+  let time = 'auto';
+
+  // A few desktop icons in the corners, like a real desktop (positions as fractions of the screen).
+  const spots = [[0.02, 0.03], [0.02, 0.21], [0.02, 0.39], [0.13, 0.03], [0.13, 0.21], [0.88, 0.03], [0.88, 0.21], [0.88, 0.39], [0.4, 0.7]];
+  const icons = spots.map(([fx, fy]) => {
+    const el = document.createElement('div');
+    el.className = 'dicon';
+    el.innerHTML = '<i></i><span></span>';
+    screenEl.appendChild(el);
+    return { el, fx, fy };
+  });
+  const place = () => {
+    const w = screenEl.clientWidth, h = screenEl.clientHeight;
+    for (const ic of icons) {
+      ic.el.style.left = `${ic.fx * w}px`;
+      ic.el.style.top = `${ic.fy * h}px`;
+    }
+  };
+  const report = () => {
+    const box = screenEl.getBoundingClientRect();
+    WWWallpaper.setIcons(icons.map((ic) => {
+      const r = ic.el.getBoundingClientRect();
+      return { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height };
+    }));
+  };
+
+  // Dragging icons
+  for (const ic of icons) {
+    ic.el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      ic.el.setPointerCapture(e.pointerId);
+      ic.el.classList.add('drag');
+      const box = screenEl.getBoundingClientRect();
+      const r = ic.el.getBoundingClientRect();
+      const ox = e.clientX - r.left, oy = e.clientY - r.top;
+      const move = (ev) => {
+        ic.fx = Math.min(Math.max((ev.clientX - box.left - ox) / box.width, 0), 1 - r.width / box.width);
+        ic.fy = Math.min(Math.max((ev.clientY - box.top - oy) / box.height, 0), 1 - r.height / box.height);
+        place();
+      };
+      const up = () => {
+        ic.el.classList.remove('drag');
+        ic.el.removeEventListener('pointermove', move);
+        ic.el.removeEventListener('pointerup', up);
+        report();
+      };
+      ic.el.addEventListener('pointermove', move);
+      ic.el.addEventListener('pointerup', up);
+    });
+  }
+
+  const sceneBox = document.getElementById('wallScenes');
+  const timeBox = document.getElementById('wallTimes');
+  const chip = (box, id, prefix, onPick) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.id = id;
+    b.dataset.key = prefix + id;
+    b.addEventListener('click', () => {
+      onPick(id);
+      box.querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    });
+    box.appendChild(b);
+    return b;
+  };
+  for (const id of SCENES) chip(sceneBox, id, 'sc_', (v) => { scene = v; WWWallpaper.setScene(v); });
+  for (const id of ['auto', 'day', 'dawn', 'dusk', 'night']) chip(timeBox, id, 'tm_', (v) => { time = v; WWWallpaper.setTimeMode(v); });
+  sceneBox.firstChild.setAttribute('aria-pressed', 'true');
+  timeBox.firstChild.setAttribute('aria-pressed', 'true');
+  const label = () => {
+    document.querySelectorAll('#wallScenes button, #wallTimes button').forEach((b) => { b.textContent = t(b.dataset.key); });
+    icons.forEach((ic, i) => { ic.el.querySelector('span').textContent = `${t('folder')} ${i + 1}`; });
+  };
+  label();
+  new MutationObserver(label).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
+
+  place();
+  WWWallpaper.start(canvas, { scene, time, embedded: true });
+  requestAnimationFrame(report);
+  new ResizeObserver(() => { place(); report(); }).observe(screenEl);
+  // Only animate while the demo is on screen.
+  new IntersectionObserver((entries) => WWWallpaper.setPaused(!entries[0].isIntersecting)).observe(screenEl);
 })();
 </script>
 </body>
