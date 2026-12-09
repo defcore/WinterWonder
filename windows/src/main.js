@@ -35,7 +35,7 @@ const DEFAULTS = {
   windowHats: false, santa: 'rare', plow: 'rare', sounds: false, launchAtLogin: false, language: 'auto', autoUpdate: true,
   loadSnow: false, loadSource: 'cpu', loadMin: 0.05, loadMax: 1, loadBlizzard: true,
   usageSnow: false, usageWindow: 'fiveHour', usageMode: 'used', usageMin: 0.05, usageMax: 1, usageBlizzard: true,
-  wallpaper: 'off',
+  wallpaper: 'off', wallpaperTime: 'auto',
 };
 
 const lang = () => i18n.resolveLang(settings.language, app.getLocale());
@@ -107,6 +107,9 @@ function setSetting(key, value) {
   saveSettings();
   if (key === 'launchAtLogin') app.setLoginItemSettings({ openAtLogin: !!value });
   if (key === 'wallpaper') applyWallpaper();
+  if (key === 'wallpaperTime') {
+    for (const win of wallpapers.values()) if (!win.isDestroyed()) win.webContents.send('wallpaper:time', value);
+  }
   broadcast('settings', publicSettings());
   settingsWindow?.webContents.send('settings', publicSettings());
   settingsWindow?.webContents.send('update', updateInfo());
@@ -231,7 +234,7 @@ function applyWallpaper() {
       webPreferences: { preload: PRELOAD, backgroundThrottling: false },
     });
     win.setIgnoreMouseEvents(true);
-    win.loadFile(path.join(__dirname, 'wallpaper.html'), { query: { scene, display: String(d.id) } });
+    win.loadFile(path.join(__dirname, 'wallpaper.html'), { query: { scene, time: settings.wallpaperTime, display: String(d.id) } });
     win.once('ready-to-show', () => {
       if (win.isDestroyed()) return;
       win.showInactive();

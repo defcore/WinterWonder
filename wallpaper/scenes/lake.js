@@ -302,6 +302,31 @@
     }
 
     let snowman = null;
+    let lanterns = [];
+
+    /** Lantern posts around the shore, where no forest stands. */
+    function placeLanterns() {
+      lanterns = [];
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + 0.2;
+        const f = shore(a, lake.seed) * 1.1;
+        const x = lake.cx + Math.cos(a) * lake.rx * f, y = lake.cy + Math.sin(a) * lake.ry * f + 6;
+        if (x < 20 || x > W - 20 || y < 30 || y > H - 10) continue;
+        if (blockers.some((b) => WW.inside(b, x, y))) continue;
+        lanterns.push({ x, y });
+      }
+    }
+
+    function drawLantern(ctx, l) {
+      ctx.fillStyle = 'rgba(60,90,140,0.22)';
+      ctx.fillRect(l.x, l.y - 1, 14, 2);
+      ctx.fillStyle = '#2f333d';
+      ctx.fillRect(l.x - 1, l.y - 18, 2, 18);
+      ctx.fillStyle = '#3a3f4b';
+      ctx.fillRect(l.x - 3, l.y - 23, 6, 5);
+      ctx.fillStyle = '#f6e2b0';
+      ctx.fillRect(l.x - 2, l.y - 22, 4, 3);
+    }
 
     return {
       resize(w, h) {
@@ -319,6 +344,21 @@
         // Redraw the lake only when it would really move, not for every small icon change.
         if (!prev || Math.abs(prev.cx - next.cx) > 30 || Math.abs(prev.cy - next.cy) > 30 || Math.abs(prev.rx - next.rx) > 30) rebuild();
         snowman = { x: lake.cx + lake.rx * 0.78, y: lake.cy - lake.ry * 0.98 };
+        placeLanterns();
+      },
+
+      lights(time, level) {
+        const ctx = env.ctx;
+        for (const l of lanterns) {
+          WW.glow(ctx, l.x, l.y - 6, 85, [255, 205, 140], 0.32 * level);
+          WW.glow(ctx, l.x, l.y - 20, 8, [255, 235, 185], 0.95 * level);
+        }
+        // The ice catches the light: a faint warm sheen over the lake.
+        ctx.save();
+        lakePath(ctx);
+        ctx.clip();
+        WW.glow(ctx, lake.cx, lake.cy, lake.rx, [255, 220, 170], 0.1 * level);
+        ctx.restore();
       },
 
       frame(dt, time) {
@@ -366,6 +406,7 @@
           const it = drawWalker(ctx, w, time);
           if (it) items.push(it);
         }
+        for (const l of lanterns) items.push({ y: l.y, draw: () => drawLantern(ctx, l) });
         if (snowman && snowman.x < W - 20 && snowman.y > 40) items.push({ y: snowman.y, draw: () => drawSnowman(ctx, snowman.x, snowman.y) });
         items.sort((a, b) => a.y - b.y);
         for (const it of items) it.draw();

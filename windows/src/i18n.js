@@ -377,6 +377,36 @@
     "en": "🏘️ Christmas village at night",
     "it": "🏘️ Villaggio di Natale di notte"
   },
+  "set.wallpaperTime": {
+    "de": "Tageszeit",
+    "en": "Time of day",
+    "it": "Ora del giorno"
+  },
+  "wallpaperTime.auto": {
+    "de": "Wie draußen (folgt der Uhr)",
+    "en": "Like outside (follows the clock)",
+    "it": "Come fuori (segue l'orologio)"
+  },
+  "wallpaperTime.day": {
+    "de": "Immer Tag",
+    "en": "Always day",
+    "it": "Sempre giorno"
+  },
+  "wallpaperTime.dawn": {
+    "de": "Immer Morgenrot",
+    "en": "Always sunrise",
+    "it": "Sempre alba"
+  },
+  "wallpaperTime.dusk": {
+    "de": "Immer Abendrot",
+    "en": "Always sunset",
+    "it": "Sempre tramonto"
+  },
+  "wallpaperTime.night": {
+    "de": "Immer Nacht",
+    "en": "Always night",
+    "it": "Sempre notte"
+  },
   "wallpaper.note": {
     "de": "Ersetzt den Desktop-Hintergrund. Wo Ordner und Verknüpfungen liegen, wächst Wald, und die Szene passt sich an, wenn du sie verschiebst.",
     "en": "Replaces the desktop wallpaper. Forests grow where your folders and shortcuts are, and the scene adapts when you move them.",

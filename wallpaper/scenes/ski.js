@@ -17,6 +17,21 @@
     let chairs = [];
     let skiers = [];
     let iconsNow = [];
+    let masts = [];
+
+    /** Floodlight poles in a loose grid over the free slope (away from forests and the lift). */
+    function placeMasts() {
+      masts = [];
+      for (let y = 170; y < H - 120; y += 280) {
+        for (let x = 140; x < W - 80; x += 380) {
+          const px = x + (Math.round((y - 170) / 280) % 2) * 190;
+          if (px > W - 60) continue;
+          if (blockers.some((b) => WW.inside(WW.inflate(b, 20), px, y))) continue;
+          if (Math.abs(px - liftXAt(y)) < 90) continue;
+          masts.push({ x: px, y });
+        }
+      }
+    }
     const rand = Math.random;
 
     // ------------------------------------------------------------ background
@@ -25,16 +40,27 @@
       bg = WW.layer(W, H, env.dpr);
       const c = bg.ctx;
       const g = c.createLinearGradient(0, 0, W * 0.3, H);
-      g.addColorStop(0, '#f7fafd');
-      g.addColorStop(1, '#e6eef7');
+      // Not pure white: a blue-grey slope with visible relief is easier on the eyes and lets
+      // the white desktop labels stand out.
+      g.addColorStop(0, '#dfe7f1');
+      g.addColorStop(1, '#c8d5e5');
       c.fillStyle = g;
       c.fillRect(0, 0, W, H);
-      WW.speckle(c, W, H, 7, { dark: [110, 140, 190, 0.06], light: [255, 255, 255, 0.6] });
+      WW.speckle(c, W, H, 7, { dark: [80, 105, 150, 0.12], light: [245, 249, 253, 0.45], count: 1.6 });
+      // Groomed corduroy stripes from the snow groomer, running down the hill.
+      c.strokeStyle = 'rgba(255,255,255,0.10)';
+      c.lineWidth = 1;
+      for (let x = 0; x < W; x += 5) {
+        c.beginPath();
+        c.moveTo(x, 0);
+        c.lineTo(x + W * 0.03, H);
+        c.stroke();
+      }
       // Gentle moguls: soft shaded arcs.
       const r = WW.rng(99);
       for (let i = 0; i < (W * H) / 40000; i++) {
         const x = r() * W, y = r() * H, rad = 14 + r() * 26;
-        c.fillStyle = WW.radial(c, x, y, rad, [160, 180, 215, 0.10], rad * 0.2);
+        c.fillStyle = WW.radial(c, x, y, rad, [120, 145, 185, 0.16], rad * 0.2);
         c.beginPath();
         c.ellipse(x, y, rad * 1.4, rad, 0, 0, Math.PI * 2);
         c.fill();
@@ -129,7 +155,7 @@
 
     function drawLiftShadows(ctx) {
       const { bottom, top, n, gap } = lift;
-      ctx.strokeStyle = 'rgba(80,100,140,0.16)';
+      ctx.strokeStyle = 'rgba(60,80,120,0.2)';
       ctx.lineWidth = 1.2;
       for (const side of [1, -1]) {
         ctx.beginPath();
@@ -286,14 +312,14 @@
           // Tracks: two thin lines for skis, one wide groove for a snowboard.
           const nx = -dir.y, ny = dir.x;
           if (s.board) {
-            tc.strokeStyle = 'rgba(150,170,205,0.32)';
+            tc.strokeStyle = 'rgba(240,245,252,0.55)';
             tc.lineWidth = 3.6;
             tc.beginPath();
             tc.moveTo(px, py);
             tc.lineTo(s.x, s.y);
             tc.stroke();
           } else {
-            tc.strokeStyle = 'rgba(135,155,195,0.42)';
+            tc.strokeStyle = 'rgba(245,248,253,0.7)';
             tc.lineWidth = 1;
             for (const o of [-2.2, 2.2]) {
               tc.beginPath();
@@ -326,6 +352,7 @@
         tracks = WW.Tracks(W, H, env.dpr, 90);
         blockers = forest.blockers();
         buildLift(true);
+        placeMasts();
         skiers = [];
         // Start with people already on the slope.
         const n = Math.round(maxSkiers() * 0.6);
@@ -339,6 +366,23 @@
         forest.setIcons(list);
         blockers = forest.blockers();
         buildLift(false);
+        placeMasts();
+      },
+
+      /** Night skiing: floodlights on the lift towers and along the slope, lit station windows. */
+      lights(time, level) {
+        const ctx = env.ctx;
+        for (const t of towers()) {
+          for (const side of [-1, 1]) {
+            WW.glow(ctx, t.x + lift.n.x * 70 * side, t.y + lift.n.y * 70 * side + 20, 120, [255, 240, 205], 0.28 * level);
+          }
+          WW.glow(ctx, t.x, t.y, 9, [255, 250, 225], 0.9 * level);
+        }
+        for (const m of masts) {
+          WW.glow(ctx, m.x, m.y + 25, 130, [255, 240, 205], 0.26 * level);
+          WW.glow(ctx, m.x, m.y, 7, [255, 250, 225], 0.9 * level);
+        }
+        for (const p of [lift.top, lift.bottom]) WW.glow(ctx, p.x, p.y, 60, [255, 200, 130], 0.4 * level);
       },
 
       frame(dt, time) {
@@ -357,6 +401,23 @@
         // Trees and skiers sorted by depth so a skier passes in front of or behind a tree.
         const items = trees.map((it) => ({ y: it.y, draw: () => forest.drawTree(ctx, it, 'day', env.dpr) }));
         for (const s of skiers) items.push({ y: s.y, draw: () => WW.drawSkier(ctx, s.x, s.y, s.heading, { ...s.p, board: s.board }, s.phase) });
+        for (const m of masts) {
+          items.push({
+            y: m.y,
+            draw: () => {
+              ctx.strokeStyle = 'rgba(60,80,120,0.25)';
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.moveTo(m.x, m.y);
+              ctx.lineTo(m.x + 22, m.y + 12);
+              ctx.stroke();
+              ctx.fillStyle = '#4a4f5c';
+              ctx.fillRect(m.x - 1.2, m.y - 22, 2.4, 22);
+              ctx.fillStyle = '#2f333d';
+              ctx.fillRect(m.x - 5, m.y - 25, 10, 4);
+            },
+          });
+        }
         items.sort((a, b) => a.y - b.y);
         for (const it of items) it.draw();
 

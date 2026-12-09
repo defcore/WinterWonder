@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>WinterWunder wallpaper preview</title>
-<!-- Development preview: open in a browser. ?scene=ski|lake|village and fake desktop icons. -->
+<!-- Development preview: open in a browser. ?scene=ski|lake|village&time=auto|day|dawn|dusk|night, fake desktop icons. -->
 <style>
   html, body { margin: 0; overflow: hidden; width: 100%; height: 100%; }
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
@@ -14,6 +14,7 @@
 <body>
 <canvas id="c"></canvas>
 <script src="engine.js"></script>
+<script src="daylight.js"></script>
 <script src="forest.js"></script>
 <script src="scenes/ski.js"></script>
 <script src="scenes/lake.js"></script>
@@ -38,7 +39,7 @@
       document.body.appendChild(d);
     }
   }
-  WWWallpaper.start(document.getElementById('c'), { scene: q.get('scene') || 'ski', icons });
+  WWWallpaper.start(document.getElementById('c'), { scene: q.get('scene') || 'ski', icons, time: q.get('time') || 'auto' });
 </script>
 </body>
 </html>

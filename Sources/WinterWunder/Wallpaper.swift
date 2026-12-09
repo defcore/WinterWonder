@@ -12,6 +12,15 @@ enum WallpaperScene: String, CaseIterable, Identifiable {
     var label: String { L("wallpaper.\(rawValue)") }
 }
 
+/// Time of day of the live wallpaper: follow the clock or stay fixed.
+enum WallpaperTime: String, CaseIterable, Identifiable {
+    case auto, day, dawn, dusk, night
+
+    var id: String { rawValue }
+
+    var label: String { L("wallpaperTime.\(rawValue)") }
+}
+
 /// Window at desktop level: above the system wallpaper, below the Finder desktop icons.
 final class WallpaperWindow: NSWindow {
     override var canBecomeKey: Bool { false }
@@ -57,7 +66,7 @@ final class WallpaperManager: NSObject, WKNavigationDelegate {
         if entries.isEmpty || Self.layout() != builtLayout {
             rebuild()
         } else {
-            for e in entries where e.loaded { run(e.view, "WWWallpaper.setScene('\(scene.rawValue)')") }
+            for e in entries where e.loaded { configure(e.view) }
         }
         requestAccessIfNeeded()
     }
@@ -103,8 +112,14 @@ final class WallpaperManager: NSObject, WKNavigationDelegate {
         guard let i = entries.firstIndex(where: { $0.view === webView }) else { return }
         entries[i].loaded = true
         entries[i].lastIcons = ""
-        run(webView, "WWWallpaper.setScene('\(AppSettings.shared.wallpaper.rawValue)')")
+        configure(webView)
         pollIcons()
+    }
+
+    /// Sends the scene and the time-of-day mode from the settings.
+    private func configure(_ view: WKWebView) {
+        let s = AppSettings.shared
+        run(view, "WWWallpaper.setTimeMode('\(s.wallpaperTime.rawValue)'); WWWallpaper.setScene('\(s.wallpaper.rawValue)')")
     }
 
     private func run(_ view: WKWebView, _ js: String) {

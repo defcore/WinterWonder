@@ -97,6 +97,16 @@
   let t0 = 0;
   let fps = 30;
   let paused = false;
+  // Time of day: 'auto' follows the clock; 'day', 'dawn', 'dusk' and 'night' are fixed.
+  let timeMode = 'auto';
+  let place = { lat: 47, lon: null };
+  let light = null;
+  let lightAt = 0;
+
+  function updateLight(now) {
+    light = WW.lightingFor(timeMode, new Date(), place.lat, place.lon);
+    lightAt = now;
+  }
 
   function resize() {
     dpr = window.devicePixelRatio || 1;
@@ -118,15 +128,20 @@
     if (last && now - last < minStep) return;
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / fps;
     last = now;
+    if (!light || now - lightAt > 15000) updateLight(now);
+    const time = (now - t0) / 1000;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    current.scene.frame(dt, (now - t0) / 1000);
+    current.scene.frame(dt, time);
+    WW.applyLighting(ctx, W, H, light);
+    // Lamps, windows and fairy lights are drawn on top of the darkened picture so they glow.
+    if (current.scene.lights && light.level > 0.01) current.scene.lights(time, light.level);
   }
 
   function setScene(id) {
     if (!factories.has(id)) id = factories.keys().next().value;
     if (id === currentId) return;
     currentId = id;
-    const env = { ctx, dpr, get w() { return W; }, get h() { return H; } };
+    const env = { ctx, dpr, get w() { return W; }, get h() { return H; }, get light() { return light; } };
     const scene = factories.get(id)(env);
     current = { env, scene };
     scene.resize(W, H);
@@ -149,6 +164,8 @@
       t0 = performance.now();
       window.addEventListener('resize', resize);
       resize();
+      if (opts.time) timeMode = opts.time;
+      updateLight(performance.now());
       setScene(opts.scene || 'ski');
       if (opts.icons) setIcons(opts.icons);
       requestAnimationFrame(loop);
@@ -156,6 +173,17 @@
     setScene,
     setIcons,
     setFps(v) { fps = WW.clamp(+v || 30, 5, 60); },
+    /** 'auto' (follows the clock) or a fixed 'day', 'dawn', 'dusk', 'night'. */
+    setTimeMode(mode) {
+      timeMode = ['auto', 'day', 'dawn', 'dusk', 'night'].includes(mode) ? mode : 'auto';
+      updateLight(performance.now());
+    },
+    /** Location for the sun position; lon null guesses it from the time zone. */
+    setLocation(lat, lon = null) {
+      place = { lat: +lat || 47, lon: lon == null ? null : +lon };
+      updateLight(performance.now());
+    },
+    lighting: () => light,
     setPaused(v) { paused = !!v; last = 0; },
     scenes: () => WW.sceneIds(),
   };

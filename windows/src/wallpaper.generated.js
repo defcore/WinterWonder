@@ -99,6 +99,16 @@
   let t0 = 0;
   let fps = 30;
   let paused = false;
+  // Time of day: 'auto' follows the clock; 'day', 'dawn', 'dusk' and 'night' are fixed.
+  let timeMode = 'auto';
+  let place = { lat: 47, lon: null };
+  let light = null;
+  let lightAt = 0;
+
+  function updateLight(now) {
+    light = WW.lightingFor(timeMode, new Date(), place.lat, place.lon);
+    lightAt = now;
+  }
 
   function resize() {
     dpr = window.devicePixelRatio || 1;
@@ -120,15 +130,20 @@
     if (last && now - last < minStep) return;
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / fps;
     last = now;
+    if (!light || now - lightAt > 15000) updateLight(now);
+    const time = (now - t0) / 1000;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    current.scene.frame(dt, (now - t0) / 1000);
+    current.scene.frame(dt, time);
+    WW.applyLighting(ctx, W, H, light);
+    // Lamps, windows and fairy lights are drawn on top of the darkened picture so they glow.
+    if (current.scene.lights && light.level > 0.01) current.scene.lights(time, light.level);
   }
 
   function setScene(id) {
     if (!factories.has(id)) id = factories.keys().next().value;
     if (id === currentId) return;
     currentId = id;
-    const env = { ctx, dpr, get w() { return W; }, get h() { return H; } };
+    const env = { ctx, dpr, get w() { return W; }, get h() { return H; }, get light() { return light; } };
     const scene = factories.get(id)(env);
     current = { env, scene };
     scene.resize(W, H);
@@ -151,6 +166,8 @@
       t0 = performance.now();
       window.addEventListener('resize', resize);
       resize();
+      if (opts.time) timeMode = opts.time;
+      updateLight(performance.now());
       setScene(opts.scene || 'ski');
       if (opts.icons) setIcons(opts.icons);
       requestAnimationFrame(loop);
@@ -158,10 +175,146 @@
     setScene,
     setIcons,
     setFps(v) { fps = WW.clamp(+v || 30, 5, 60); },
+    /** 'auto' (follows the clock) or a fixed 'day', 'dawn', 'dusk', 'night'. */
+    setTimeMode(mode) {
+      timeMode = ['auto', 'day', 'dawn', 'dusk', 'night'].includes(mode) ? mode : 'auto';
+      updateLight(performance.now());
+    },
+    /** Location for the sun position; lon null guesses it from the time zone. */
+    setLocation(lat, lon = null) {
+      place = { lat: +lat || 47, lon: lon == null ? null : +lon };
+      updateLight(performance.now());
+    },
+    lighting: () => light,
     setPaused(v) { paused = !!v; last = 0; },
     scenes: () => WW.sceneIds(),
   };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+// ---- wallpaper/daylight.js
+'use strict';
+/*
+ * Time of day for the wallpaper. The sun's elevation is computed from the local clock and an
+ * approximate location (the time zone gives the longitude; the latitude defaults to central Europe
+ * unless the host sets one). From it follow the scene's lighting:
+ *   ambient   colour the whole picture is multiplied with (white by day, deep blue at night)
+ *   tint      warm colour of sunrise or sunset, stronger on the side where the sun is
+ *   level     0...1, how much artificial lights glow (lamps, windows, fairy lights)
+ */
+(function (WW) {
+  const RAD = Math.PI / 180;
+
+  /** Sun elevation in degrees (NOAA approximation) and whether it is before noon. */
+  WW.sunElevation = function (date, lat, lon) {
+    const start = Date.UTC(date.getUTCFullYear(), 0, 0);
+    const day = Math.floor((date.getTime() - start) / 864e5);
+    const hours = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600;
+    const g = ((2 * Math.PI) / 365) * (day - 1 + (hours - 12) / 24);
+    const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g)
+      + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+    const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g)
+      - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    const solarMinutes = hours * 60 + eqt + 4 * lon;
+    const hourAngle = (solarMinutes / 4 - 180) * RAD;
+    const cosZ = Math.sin(lat * RAD) * Math.sin(decl) + Math.cos(lat * RAD) * Math.cos(decl) * Math.cos(hourAngle);
+    const elevation = 90 - Math.acos(WW.clamp(cosZ, -1, 1)) / RAD;
+    // Hour angle below zero (wrapped to -180...180) means the sun is still rising.
+    const ha = ((((hourAngle / RAD) % 360) + 540) % 360) - 180;
+    return { elevation, morning: ha < 0 };
+  };
+
+  /** Longitude guessed from the standard (winter) time zone offset: 15° per hour. */
+  WW.guessLongitude = function (date = new Date()) {
+    const y = date.getFullYear();
+    const standard = Math.max(new Date(y, 0, 1).getTimezoneOffset(), new Date(y, 6, 1).getTimezoneOffset());
+    return (-standard / 60) * 15;
+  };
+
+  // Keyframes by sun elevation: ambient multiply colour, sunrise/sunset tint and its strength.
+  const KEYS = [
+    { h: 14, amb: [255, 255, 255], tint: [255, 200, 140], a: 0 },
+    { h: 6, amb: [255, 246, 236], tint: [255, 175, 100], a: 0.18 },
+    { h: 1, amb: [245, 215, 205], tint: [255, 140, 95], a: 0.26 },
+    { h: -3, amb: [175, 155, 195], tint: [240, 110, 140], a: 0.3 },
+    { h: -7, amb: [100, 105, 165], tint: [150, 100, 180], a: 0.14 },
+    { h: -12, amb: [52, 62, 115], tint: [80, 80, 150], a: 0 },
+  ];
+  // Mornings are pinker, evenings more orange-red.
+  const MORNING_TINT = [255, 150, 175];
+
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+
+  /** Lighting for a sun elevation (degrees). */
+  WW.lighting = function (h, morning) {
+    let amb = KEYS[KEYS.length - 1].amb, tint = KEYS[0].tint, a = 0;
+    if (h >= KEYS[0].h) {
+      amb = KEYS[0].amb;
+    } else if (h > KEYS[KEYS.length - 1].h) {
+      for (let i = 0; i < KEYS.length - 1; i++) {
+        const k0 = KEYS[i], k1 = KEYS[i + 1];
+        if (h <= k0.h && h >= k1.h) {
+          const t = (k0.h - h) / (k0.h - k1.h);
+          amb = mix(k0.amb, k1.amb, t);
+          tint = mix(k0.tint, k1.tint, t);
+          a = k0.a + (k1.a - k0.a) * t;
+          break;
+        }
+      }
+    }
+    if (morning) tint = mix(tint, MORNING_TINT, 0.6);
+    return {
+      elevation: h, morning,
+      ambient: amb.map(Math.round), tint: tint.map(Math.round), tintAlpha: a,
+      level: WW.clamp((3 - h) / 9, 0, 1),
+    };
+  };
+
+  // Fixed times of day for the setting (and for testing).
+  const FIXED = { day: [40, false], dawn: [1, true], dusk: [-1.5, false], night: [-25, false] };
+
+  /** Lighting for a mode: 'auto' follows the clock, the others are fixed. */
+  WW.lightingFor = function (mode, date = new Date(), lat = 47, lon = null) {
+    if (FIXED[mode]) return WW.lighting(...FIXED[mode]);
+    const sun = WW.sunElevation(date, lat, lon == null ? WW.guessLongitude(date) : lon);
+    return WW.lighting(sun.elevation, sun.morning);
+  };
+
+  /**
+   * Darkens and tints the finished frame. Multiply keeps the snow's shading; the sun side
+   * (east in the morning = right, west in the evening = left) gets the strongest colour.
+   */
+  WW.applyLighting = function (ctx, w, h, L) {
+    const white = L.ambient.every((v) => v >= 254) && L.tintAlpha < 0.01;
+    if (white) return;
+    const near = mix([255, 255, 255], L.tint, L.tintAlpha).map((v, i) => Math.round((v * L.ambient[i]) / 255));
+    const far = mix([255, 255, 255], L.tint, L.tintAlpha * 0.35).map((v, i) => Math.round((v * L.ambient[i]) / 255));
+    const g = L.morning ? ctx.createLinearGradient(w, 0, 0, h) : ctx.createLinearGradient(0, 0, w, h);
+    g.addColorStop(0, `rgb(${near})`);
+    g.addColorStop(1, `rgb(${far})`);
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    if (L.tintAlpha > 0.02) {
+      // A soft glow of the low sun along its edge.
+      ctx.globalCompositeOperation = 'screen';
+      const sx = L.morning ? w : 0;
+      const glow = ctx.createRadialGradient(sx, h * 0.15, 0, sx, h * 0.15, Math.max(w, h) * 0.8);
+      glow.addColorStop(0, `rgba(${L.tint},${L.tintAlpha * 0.45})`);
+      glow.addColorStop(1, `rgba(${L.tint},0)`);
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, w, h);
+    }
+    ctx.restore();
+  };
+
+  /** A warm glow drawn after the lighting, for lamps and windows. */
+  WW.glow = function (ctx, x, y, r, color, alpha) {
+    if (alpha <= 0.01) return;
+    ctx.fillStyle = WW.radial(ctx, x, y, r, [...color, alpha]);
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+})(window.WW);
 
 // ---- wallpaper/forest.js
 'use strict';
@@ -496,7 +649,7 @@
       },
 
       /** Twinkling fairy lights on trees that have them. */
-      drawLights(ctx, it, time, colors) {
+      drawLights(ctx, it, time, colors, level = 1) {
         const t = it.tree;
         if (!t.light || it.scale < 0.9 || t.type === 'birch') return;
         const s = t.size;
@@ -507,12 +660,12 @@
           const y = t.y - s * fy;
           const on = 0.45 + 0.55 * Math.sin(time * (1.5 + r() * 2.5) + r() * 6.28);
           const c = colors[i % colors.length];
-          ctx.globalAlpha = 0.25 * on;
+          ctx.globalAlpha = 0.3 * on * level;
           ctx.fillStyle = c;
           ctx.beginPath();
-          ctx.arc(x, y, 3.6, 0, Math.PI * 2);
+          ctx.arc(x, y, 3.6 + 2 * level, 0, Math.PI * 2);
           ctx.fill();
-          ctx.globalAlpha = 0.5 + 0.5 * on;
+          ctx.globalAlpha = (0.5 + 0.5 * on) * Math.min(1, 0.4 + level);
           ctx.beginPath();
           ctx.arc(x, y, 1.3, 0, Math.PI * 2);
           ctx.fill();
@@ -959,6 +1112,31 @@
     }
 
     let snowman = null;
+    let lanterns = [];
+
+    /** Lantern posts around the shore, where no forest stands. */
+    function placeLanterns() {
+      lanterns = [];
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2 + 0.2;
+        const f = shore(a, lake.seed) * 1.1;
+        const x = lake.cx + Math.cos(a) * lake.rx * f, y = lake.cy + Math.sin(a) * lake.ry * f + 6;
+        if (x < 20 || x > W - 20 || y < 30 || y > H - 10) continue;
+        if (blockers.some((b) => WW.inside(b, x, y))) continue;
+        lanterns.push({ x, y });
+      }
+    }
+
+    function drawLantern(ctx, l) {
+      ctx.fillStyle = 'rgba(60,90,140,0.22)';
+      ctx.fillRect(l.x, l.y - 1, 14, 2);
+      ctx.fillStyle = '#2f333d';
+      ctx.fillRect(l.x - 1, l.y - 18, 2, 18);
+      ctx.fillStyle = '#3a3f4b';
+      ctx.fillRect(l.x - 3, l.y - 23, 6, 5);
+      ctx.fillStyle = '#f6e2b0';
+      ctx.fillRect(l.x - 2, l.y - 22, 4, 3);
+    }
 
     return {
       resize(w, h) {
@@ -976,6 +1154,21 @@
         // Redraw the lake only when it would really move, not for every small icon change.
         if (!prev || Math.abs(prev.cx - next.cx) > 30 || Math.abs(prev.cy - next.cy) > 30 || Math.abs(prev.rx - next.rx) > 30) rebuild();
         snowman = { x: lake.cx + lake.rx * 0.78, y: lake.cy - lake.ry * 0.98 };
+        placeLanterns();
+      },
+
+      lights(time, level) {
+        const ctx = env.ctx;
+        for (const l of lanterns) {
+          WW.glow(ctx, l.x, l.y - 6, 85, [255, 205, 140], 0.32 * level);
+          WW.glow(ctx, l.x, l.y - 20, 8, [255, 235, 185], 0.95 * level);
+        }
+        // The ice catches the light: a faint warm sheen over the lake.
+        ctx.save();
+        lakePath(ctx);
+        ctx.clip();
+        WW.glow(ctx, lake.cx, lake.cy, lake.rx, [255, 220, 170], 0.1 * level);
+        ctx.restore();
       },
 
       frame(dt, time) {
@@ -1023,6 +1216,7 @@
           const it = drawWalker(ctx, w, time);
           if (it) items.push(it);
         }
+        for (const l of lanterns) items.push({ y: l.y, draw: () => drawLantern(ctx, l) });
         if (snowman && snowman.x < W - 20 && snowman.y > 40) items.push({ y: snowman.y, draw: () => drawSnowman(ctx, snowman.x, snowman.y) });
         items.sort((a, b) => a.y - b.y);
         for (const it of items) it.draw();
@@ -1051,6 +1245,21 @@
     let chairs = [];
     let skiers = [];
     let iconsNow = [];
+    let masts = [];
+
+    /** Floodlight poles in a loose grid over the free slope (away from forests and the lift). */
+    function placeMasts() {
+      masts = [];
+      for (let y = 170; y < H - 120; y += 280) {
+        for (let x = 140; x < W - 80; x += 380) {
+          const px = x + (Math.round((y - 170) / 280) % 2) * 190;
+          if (px > W - 60) continue;
+          if (blockers.some((b) => WW.inside(WW.inflate(b, 20), px, y))) continue;
+          if (Math.abs(px - liftXAt(y)) < 90) continue;
+          masts.push({ x: px, y });
+        }
+      }
+    }
     const rand = Math.random;
 
     // ------------------------------------------------------------ background
@@ -1059,16 +1268,27 @@
       bg = WW.layer(W, H, env.dpr);
       const c = bg.ctx;
       const g = c.createLinearGradient(0, 0, W * 0.3, H);
-      g.addColorStop(0, '#f7fafd');
-      g.addColorStop(1, '#e6eef7');
+      // Not pure white: a blue-grey slope with visible relief is easier on the eyes and lets
+      // the white desktop labels stand out.
+      g.addColorStop(0, '#dfe7f1');
+      g.addColorStop(1, '#c8d5e5');
       c.fillStyle = g;
       c.fillRect(0, 0, W, H);
-      WW.speckle(c, W, H, 7, { dark: [110, 140, 190, 0.06], light: [255, 255, 255, 0.6] });
+      WW.speckle(c, W, H, 7, { dark: [80, 105, 150, 0.12], light: [245, 249, 253, 0.45], count: 1.6 });
+      // Groomed corduroy stripes from the snow groomer, running down the hill.
+      c.strokeStyle = 'rgba(255,255,255,0.10)';
+      c.lineWidth = 1;
+      for (let x = 0; x < W; x += 5) {
+        c.beginPath();
+        c.moveTo(x, 0);
+        c.lineTo(x + W * 0.03, H);
+        c.stroke();
+      }
       // Gentle moguls: soft shaded arcs.
       const r = WW.rng(99);
       for (let i = 0; i < (W * H) / 40000; i++) {
         const x = r() * W, y = r() * H, rad = 14 + r() * 26;
-        c.fillStyle = WW.radial(c, x, y, rad, [160, 180, 215, 0.10], rad * 0.2);
+        c.fillStyle = WW.radial(c, x, y, rad, [120, 145, 185, 0.16], rad * 0.2);
         c.beginPath();
         c.ellipse(x, y, rad * 1.4, rad, 0, 0, Math.PI * 2);
         c.fill();
@@ -1163,7 +1383,7 @@
 
     function drawLiftShadows(ctx) {
       const { bottom, top, n, gap } = lift;
-      ctx.strokeStyle = 'rgba(80,100,140,0.16)';
+      ctx.strokeStyle = 'rgba(60,80,120,0.2)';
       ctx.lineWidth = 1.2;
       for (const side of [1, -1]) {
         ctx.beginPath();
@@ -1320,14 +1540,14 @@
           // Tracks: two thin lines for skis, one wide groove for a snowboard.
           const nx = -dir.y, ny = dir.x;
           if (s.board) {
-            tc.strokeStyle = 'rgba(150,170,205,0.32)';
+            tc.strokeStyle = 'rgba(240,245,252,0.55)';
             tc.lineWidth = 3.6;
             tc.beginPath();
             tc.moveTo(px, py);
             tc.lineTo(s.x, s.y);
             tc.stroke();
           } else {
-            tc.strokeStyle = 'rgba(135,155,195,0.42)';
+            tc.strokeStyle = 'rgba(245,248,253,0.7)';
             tc.lineWidth = 1;
             for (const o of [-2.2, 2.2]) {
               tc.beginPath();
@@ -1360,6 +1580,7 @@
         tracks = WW.Tracks(W, H, env.dpr, 90);
         blockers = forest.blockers();
         buildLift(true);
+        placeMasts();
         skiers = [];
         // Start with people already on the slope.
         const n = Math.round(maxSkiers() * 0.6);
@@ -1373,6 +1594,23 @@
         forest.setIcons(list);
         blockers = forest.blockers();
         buildLift(false);
+        placeMasts();
+      },
+
+      /** Night skiing: floodlights on the lift towers and along the slope, lit station windows. */
+      lights(time, level) {
+        const ctx = env.ctx;
+        for (const t of towers()) {
+          for (const side of [-1, 1]) {
+            WW.glow(ctx, t.x + lift.n.x * 70 * side, t.y + lift.n.y * 70 * side + 20, 120, [255, 240, 205], 0.28 * level);
+          }
+          WW.glow(ctx, t.x, t.y, 9, [255, 250, 225], 0.9 * level);
+        }
+        for (const m of masts) {
+          WW.glow(ctx, m.x, m.y + 25, 130, [255, 240, 205], 0.26 * level);
+          WW.glow(ctx, m.x, m.y, 7, [255, 250, 225], 0.9 * level);
+        }
+        for (const p of [lift.top, lift.bottom]) WW.glow(ctx, p.x, p.y, 60, [255, 200, 130], 0.4 * level);
       },
 
       frame(dt, time) {
@@ -1391,6 +1629,23 @@
         // Trees and skiers sorted by depth so a skier passes in front of or behind a tree.
         const items = trees.map((it) => ({ y: it.y, draw: () => forest.drawTree(ctx, it, 'day', env.dpr) }));
         for (const s of skiers) items.push({ y: s.y, draw: () => WW.drawSkier(ctx, s.x, s.y, s.heading, { ...s.p, board: s.board }, s.phase) });
+        for (const m of masts) {
+          items.push({
+            y: m.y,
+            draw: () => {
+              ctx.strokeStyle = 'rgba(60,80,120,0.25)';
+              ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              ctx.moveTo(m.x, m.y);
+              ctx.lineTo(m.x + 22, m.y + 12);
+              ctx.stroke();
+              ctx.fillStyle = '#4a4f5c';
+              ctx.fillRect(m.x - 1.2, m.y - 22, 2.4, 22);
+              ctx.fillStyle = '#2f333d';
+              ctx.fillRect(m.x - 5, m.y - 25, 10, 4);
+            },
+          });
+        }
         items.sort((a, b) => a.y - b.y);
         for (const it of items) it.draw();
 
@@ -1403,10 +1658,10 @@
 // ---- wallpaper/scenes/village.js
 'use strict';
 /*
- * Christmas village at night, seen from above. Every desktop icon becomes a snowed-in house with
- * lit windows and a smoking chimney, surrounded by trees with fairy lights. A road winds through
- * the free part of the screen; street lamps light it, people walk along it and a reindeer sleigh
- * passes now and then.
+ * Christmas village seen from above. Every desktop icon becomes a snowed-in house with a smoking
+ * chimney, surrounded by trees with fairy lights. A road winds through the free part of the
+ * screen with street lamps; people walk along it and a reindeer sleigh passes now and then.
+ * With the time of day the village gets dark and windows, lamps and fairy lights glow.
  */
 (function (WW) {
   const LIGHTS = ['#ff5d5d', '#ffd166', '#7bdff2', '#b9fbc0', '#f7aef8', '#fff3b0'];
@@ -1422,7 +1677,7 @@
     let nextSleigh = 6;
     let blockers = [];
     const forest = WW.Forest({
-      palette: 'night', density: 0.75, lights: 0.55, size: [26, 54], pad: 26, clearing: true,
+      palette: 'day', density: 0.75, lights: 0.55, size: [26, 54], pad: 26, clearing: true,
       types: { spruce: 5, fir: 4, pine: 1, snowy: 1, birch: 1 },
     });
     const rand = Math.random;
@@ -1462,20 +1717,11 @@
       bg = WW.layer(W, H, env.dpr);
       const c = bg.ctx;
       const g = c.createLinearGradient(0, 0, W * 0.4, H);
-      g.addColorStop(0, '#1a2945');
-      g.addColorStop(1, '#22365c');
+      g.addColorStop(0, '#f5f8fc');
+      g.addColorStop(1, '#e6edf6');
       c.fillStyle = g;
       c.fillRect(0, 0, W, H);
-      WW.speckle(c, W, H, 3, { dark: [5, 10, 30, 0.12], light: [160, 185, 235, 0.07] });
-      // Moonlight from the top left.
-      c.fillStyle = WW.radial(c, W * 0.15, H * 0.1, Math.max(W, H) * 0.6, [170, 195, 255, 0.10]);
-      c.fillRect(0, 0, W, H);
-      // Glittering snow.
-      const r = WW.rng(11);
-      for (let i = 0; i < (W * H) / 2500; i++) {
-        c.fillStyle = `rgba(220,235,255,${0.1 + r() * 0.25})`;
-        c.fillRect(r() * W, r() * H, 1, 1);
-      }
+      WW.speckle(c, W, H, 3, { dark: [110, 135, 180, 0.06], light: [255, 255, 255, 0.6] });
       // The road: trodden snow with sledge runner grooves.
       c.lineCap = 'round';
       c.lineJoin = 'round';
@@ -1487,15 +1733,15 @@
         }
       };
       path(0);
-      c.strokeStyle = 'rgba(10,20,40,0.28)';
+      c.strokeStyle = 'rgba(150,170,205,0.35)';
       c.lineWidth = 40;
       c.stroke();
       path(0);
-      c.strokeStyle = '#2b3f66';
+      c.strokeStyle = '#dbe3ee';
       c.lineWidth = 32;
       c.stroke();
       c.lineWidth = 1.4;
-      c.strokeStyle = 'rgba(15,25,50,0.5)';
+      c.strokeStyle = 'rgba(140,160,195,0.6)';
       for (const off of [-8, -4, 5, 9]) {
         path(off);
         c.stroke();
@@ -1521,25 +1767,40 @@
       });
     }
 
-    function drawHouseGlow(ctx, hs, time) {
+    /** Night only: light falling out of the windows onto the snow, and the lit windows. */
+    function drawHouseLights(ctx, hs, time, level) {
       const fl = 0.9 + 0.1 * Math.sin(time * 3 + hs.flicker);
-      ctx.fillStyle = WW.radial(ctx, hs.x + hs.w / 2, hs.y + hs.h + 8, hs.w * 1.1, [255, 190, 110, 0.22 * fl]);
-      ctx.fillRect(hs.x - hs.w, hs.y - hs.h, hs.w * 3, hs.h * 4);
+      WW.glow(ctx, hs.x + hs.w / 2, hs.y + hs.h + 12, hs.w * 1.1, [255, 190, 110], 0.3 * fl * level);
+      for (let i = 0; i < hs.windows; i++) {
+        const wx = x0(hs, i);
+        const on = 0.8 + 0.2 * Math.sin(time * 2 + hs.flicker + i);
+        ctx.fillStyle = `rgba(255,${200 + 30 * on | 0},120,${on * level})`;
+        ctx.fillRect(wx, hs.y + hs.h + 2.5, 7, 5.5);
+      }
+      for (let i = 0; i <= 10; i++) {
+        const lx = hs.x - 2 + ((hs.w + 4) * i) / 10;
+        const on = 0.5 + 0.5 * Math.sin(time * 2.5 + i * 1.7 + hs.flicker);
+        WW.glow(ctx, lx, hs.y + hs.h + 1.5, 5, hexRgb(LIGHTS[i % LIGHTS.length]), 0.5 * on * level);
+      }
     }
+
+    const x0 = (hs, i) => hs.x + ((i + 0.5) * hs.w) / hs.windows - 3.5;
+    const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
     function drawHouse(ctx, hs, time) {
       const { x, y, w, h } = hs;
       // Shadow
-      ctx.fillStyle = 'rgba(0,5,20,0.35)';
+      ctx.fillStyle = 'rgba(70,95,140,0.25)';
       ctx.fillRect(x + 6, y + 6, w, h + 10);
       // Front wall (seen a little from the south) with lit windows.
       ctx.fillStyle = hs.wall;
       ctx.fillRect(x, y + h, w, 10);
       for (let i = 0; i < hs.windows; i++) {
-        const wx = x + ((i + 0.5) * w) / hs.windows - 3.5;
-        const on = 0.8 + 0.2 * Math.sin(time * 2 + hs.flicker + i);
-        ctx.fillStyle = `rgba(255,${200 + 30 * on | 0},120,${on})`;
-        ctx.fillRect(wx, y + h + 2.5, 7, 5.5);
+        // Window frames by day; the night pass lights them up.
+        ctx.fillStyle = '#f3e7cf';
+        ctx.fillRect(x0(hs, i) - 1, y + h + 1.5, 9, 7.5);
+        ctx.fillStyle = '#5d6b80';
+        ctx.fillRect(x0(hs, i), y + h + 2.5, 7, 5.5);
       }
       if (hs.wreath) {
         ctx.strokeStyle = '#2f8f4e';
@@ -1562,7 +1823,7 @@
         const lx = x - 2 + ((w + 4) * i) / 10;
         const on = 0.5 + 0.5 * Math.sin(time * 2.5 + i * 1.7 + hs.flicker);
         ctx.fillStyle = LIGHTS[i % LIGHTS.length];
-        ctx.globalAlpha = 0.4 + 0.6 * on;
+        ctx.globalAlpha = 0.5 + 0.3 * on;
         ctx.beginPath();
         ctx.arc(lx, y + h + 1.5, 1.3, 0, Math.PI * 2);
         ctx.fill();
@@ -1590,12 +1851,8 @@
 
     function drawWalker(ctx, w, time) {
       const x = w.x, y = roadY(x) + w.lane;
-      if (w.lantern) {
-        ctx.fillStyle = WW.radial(ctx, x + 5 * w.dir, y - 4, 26, [255, 200, 120, 0.3]);
-        ctx.fillRect(x - 30, y - 30, 60, 60);
-      }
       const step = Math.sin(time * 6 + w.t) * 1.2;
-      ctx.fillStyle = 'rgba(0,5,20,0.3)';
+      ctx.fillStyle = 'rgba(70,95,140,0.25)';
       ctx.beginPath();
       ctx.ellipse(x + 2, y + 1, 4.5, 2, 0, 0, Math.PI * 2);
       ctx.fill();
@@ -1628,7 +1885,7 @@
       ctx.translate(x, y);
       ctx.rotate(ang);
       // Shadow
-      ctx.fillStyle = 'rgba(0,5,20,0.35)';
+      ctx.fillStyle = 'rgba(70,95,140,0.25)';
       ctx.fillRect(-26, -6, 80, 14);
       // Sleigh body (behind the reindeer).
       ctx.fillStyle = '#c1121f';
@@ -1683,8 +1940,9 @@
       }
       // Red nose in front.
       ctx.fillStyle = '#ff3b3b';
-      ctx.fillStyle = WW.radial(ctx, 35, -4.5, 6, [255, 60, 60, 0.9]);
-      ctx.fillRect(29, -10.5, 12, 12);
+      ctx.beginPath();
+      ctx.arc(35, -4.5, 1.6, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
     }
 
@@ -1692,6 +1950,8 @@
 
     let lampList = [];
     let bigTree = null;
+    let lastTrees = [];
+    let lastTime = 0;
 
     /** The village Christmas tree: on the free spot next to the road furthest from the houses. */
     function placeBigTree() {
@@ -1716,22 +1976,26 @@
 
     function drawBigTree(ctx, time) {
       const t = bigTree.item.tree;
-      ctx.fillStyle = WW.radial(ctx, t.x, t.y - 20, 110, [255, 200, 120, 0.16]);
-      ctx.fillRect(t.x - 110, t.y - 130, 220, 240);
-      forest.drawShadow(ctx, bigTree.item, 'night', env.dpr);
-      forest.drawTree(ctx, bigTree.item, 'night', env.dpr);
+      forest.drawShadow(ctx, bigTree.item, 'day', env.dpr);
+      forest.drawTree(ctx, bigTree.item, 'day', env.dpr);
+      drawBigTreeLights(ctx, time, 0.35);
+    }
+
+    function drawBigTreeLights(ctx, time, level) {
+      const t = bigTree.item.tree;
+      if (level > 0.4) WW.glow(ctx, t.x, t.y - 40, 120, [255, 200, 120], 0.22 * level);
       // Light strings in rows around the tree.
       for (let row = 0; row < 6; row++) {
         const fy = 0.2 + row * 0.12, half = t.size * 0.34 * (1 - fy);
         for (let i = 0; i < 7; i++) {
           const x = t.x - half + (2 * half * (i + 0.5)) / 7, y = t.y - t.size * fy + Math.sin(i) * 2;
           const on = 0.5 + 0.5 * Math.sin(time * 2 + row * 1.3 + i * 2.1);
-          ctx.globalAlpha = 0.3 * on;
+          ctx.globalAlpha = 0.35 * on * level;
           ctx.fillStyle = LIGHTS[(row + i) % LIGHTS.length];
           ctx.beginPath();
-          ctx.arc(x, y, 4, 0, Math.PI * 2);
+          ctx.arc(x, y, 3 + 3 * level, 0, Math.PI * 2);
           ctx.fill();
-          ctx.globalAlpha = 0.6 + 0.4 * on;
+          ctx.globalAlpha = (0.6 + 0.4 * on) * Math.min(1, 0.5 + level);
           ctx.beginPath();
           ctx.arc(x, y, 1.6, 0, Math.PI * 2);
           ctx.fill();
@@ -1739,8 +2003,7 @@
       }
       ctx.globalAlpha = 1;
       const pulse = 0.8 + 0.2 * Math.sin(time * 2);
-      ctx.fillStyle = WW.radial(ctx, t.x, t.y - t.size * 1.0, 22, [255, 230, 140, 0.6 * pulse]);
-      ctx.fillRect(t.x - 22, t.y - t.size - 22, 44, 44);
+      WW.glow(ctx, t.x, t.y - t.size, 26, [255, 230, 140], 0.7 * pulse * level);
       ctx.fillStyle = '#ffe58a';
       ctx.beginPath();
       for (let i = 0; i < 10; i++) {
@@ -1772,6 +2035,25 @@
           lampList = lamps();
         }
         placeBigTree();
+      },
+
+      lights(time, level) {
+        const ctx = env.ctx;
+        for (const l of lampList) {
+          WW.glow(ctx, l.x, l.y - 4, 60, [255, 205, 130], 0.4 * level);
+          WW.glow(ctx, l.x, l.y - 17, 8, [255, 235, 180], 0.9 * level);
+        }
+        for (const hs of houses) drawHouseLights(ctx, hs, time, level);
+        for (const it of lastTrees) forest.drawLights(ctx, it, time, LIGHTS, level);
+        if (bigTree) drawBigTreeLights(ctx, time, level);
+        for (const w of walkers) {
+          if (w.lantern) WW.glow(ctx, w.x + 4 * w.dir, roadY(w.x) + w.lane - 5, 28, [255, 200, 120], 0.45 * level);
+        }
+        if (sleigh) {
+          // Lanterns on the sleigh.
+          const y = roadY(sleigh.x);
+          WW.glow(ctx, sleigh.x, y, 40, [255, 210, 140], 0.35 * level);
+        }
       },
 
       frame(dt, time) {
@@ -1807,19 +2089,15 @@
         smoke = smoke.filter((p) => p.age < 4);
 
         ctx.drawImage(bg.canvas, 0, 0, W, H);
-        for (const l of lampList) {
-          ctx.fillStyle = WW.radial(ctx, l.x, l.y, 46, [255, 205, 130, 0.26]);
-          ctx.fillRect(l.x - 46, l.y - 46, 92, 92);
-        }
-        for (const hs of houses) drawHouseGlow(ctx, hs, time);
 
         const trees = forest.items();
-        for (const it of trees) forest.drawShadow(ctx, it, 'night', env.dpr);
+        lastTrees = trees;
+        for (const it of trees) forest.drawShadow(ctx, it, 'day', env.dpr);
         const items = trees.map((it) => ({
           y: it.y,
           draw: () => {
-            forest.drawTree(ctx, it, 'night', env.dpr);
-            forest.drawLights(ctx, it, time, LIGHTS);
+            forest.drawTree(ctx, it, 'day', env.dpr);
+            forest.drawLights(ctx, it, time, LIGHTS, 0.3);
           },
         }));
         for (const hs of houses) items.push({ y: hs.y + hs.h + 10, draw: () => drawHouse(ctx, hs, time) });
@@ -1830,7 +2108,7 @@
           items.push({
             y: l.y,
             draw: () => {
-              ctx.fillStyle = 'rgba(0,5,20,0.4)';
+              ctx.fillStyle = 'rgba(70,95,140,0.3)';
               ctx.fillRect(l.x, l.y - 1, 14, 2);
               ctx.fillStyle = '#2a2f3d';
               ctx.fillRect(l.x - 1, l.y - 16, 2, 16);
@@ -1845,7 +2123,7 @@
         for (const it of items) it.draw();
 
         for (const p of smoke) {
-          ctx.fillStyle = `rgba(200,210,230,${0.25 * (1 - p.age / 4)})`;
+          ctx.fillStyle = `rgba(150,160,180,${0.3 * (1 - p.age / 4)})`;
           ctx.beginPath();
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fill();

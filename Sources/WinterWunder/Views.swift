@@ -180,6 +180,9 @@ struct SettingsView: View {
                         Picker(L("set.wallpaper"), selection: $settings.wallpaper) {
                             ForEach(WallpaperScene.allCases) { Text($0.label).tag($0) }
                         }
+                        Picker(L("set.wallpaperTime"), selection: $settings.wallpaperTime) {
+                            ForEach(WallpaperTime.allCases) { Text($0.label).tag($0) }
+                        }
                         Text(L("wallpaper.note")).font(.caption).foregroundStyle(.secondary)
                         if settings.wallpaper != .off && !WallpaperManager.shared.hasAccess {
                             HStack {

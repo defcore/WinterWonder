@@ -330,7 +330,7 @@
       },
 
       /** Twinkling fairy lights on trees that have them. */
-      drawLights(ctx, it, time, colors) {
+      drawLights(ctx, it, time, colors, level = 1) {
         const t = it.tree;
         if (!t.light || it.scale < 0.9 || t.type === 'birch') return;
         const s = t.size;
@@ -341,12 +341,12 @@
           const y = t.y - s * fy;
           const on = 0.45 + 0.55 * Math.sin(time * (1.5 + r() * 2.5) + r() * 6.28);
           const c = colors[i % colors.length];
-          ctx.globalAlpha = 0.25 * on;
+          ctx.globalAlpha = 0.3 * on * level;
           ctx.fillStyle = c;
           ctx.beginPath();
-          ctx.arc(x, y, 3.6, 0, Math.PI * 2);
+          ctx.arc(x, y, 3.6 + 2 * level, 0, Math.PI * 2);
           ctx.fill();
-          ctx.globalAlpha = 0.5 + 0.5 * on;
+          ctx.globalAlpha = (0.5 + 0.5 * on) * Math.min(1, 0.4 + level);
           ctx.beginPath();
           ctx.arc(x, y, 1.3, 0, Math.PI * 2);
           ctx.fill();
