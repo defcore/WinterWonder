@@ -157,7 +157,7 @@ let wwStrings: [String: [String]] = [
     "countdown.tomorrow": ["Morgen ist Heiligabend! 🎁", "Christmas Eve is tomorrow! 🎁", "Domani è la Vigilia! 🎁"],
     "countdown.today": ["Heute ist Heiligabend! 🎄✨", "It's Christmas Eve! 🎄✨", "Oggi è la Vigilia! 🎄✨"],
     "countdown.after": ["Frohe Weihnachten! 🎄", "Merry Christmas! 🎄", "Buon Natale! 🎄"],
-    "countdown.short.today": ["🎁 Heute!", "🎁 Today!", "🎁 Oggi!"],
+    "countdown.short.today": ["Heute!", "Today!", "Oggi!"],
     "welcome.mac": ["Willkommen bei WinterWunder! ❄️  Einstellungen: oben rechts in der Menüleiste", "Welcome to WinterWunder! ❄️  Settings: top right in the menu bar", "Benvenuto in WinterWunder! ❄️  Impostazioni: in alto a destra nella barra dei menu"],
     "welcome.win": ["Willkommen bei WinterWunder! ❄️  Einstellungen: Tray-Symbol unten rechts", "Welcome to WinterWunder! ❄️  Settings: tray icon at the bottom right", "Benvenuto in WinterWunder! ❄️  Impostazioni: icona in basso a destra"],
     "speech.santa": ["Ho ho ho! Frohe Weihnachten!", "Ho ho ho! Merry Christmas!", "Oh oh oh! Buon Natale!"],

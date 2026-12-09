@@ -23,6 +23,12 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
             button.target = self
             button.action = #selector(toggle(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            // A monochrome template snowflake, like other menu bar icons: macOS tints it
+            // white or black to match the menu bar.
+            let flake = NSImage(systemSymbolName: "snowflake", accessibilityDescription: "WinterWunder")
+            flake?.isTemplate = true
+            button.image = flake
+            button.imagePosition = .imageLeading
         }
         updateTitle()
         AppSettings.shared.$countdown
@@ -50,11 +56,15 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         guard let button = item.button else { return }
         // $countdown publishes before the property is stored, so read it on the next run loop pass.
         DispatchQueue.main.async {
-            let base = AppSettings.shared.countdown ? Countdown.shortText : "❄️"
-            // A door icon while today's advent calendar door is still closed.
-            var title = AdventStore.shared.pending == nil ? base : base + " 🚪"
+            // Text next to the snowflake: the countdown, if on. Plain text, so it takes the
+            // menu bar's color too.
+            var title = AppSettings.shared.countdown ? Countdown.shortText : ""
+            // The advent door keeps its color while today's door is still closed.
+            if AdventStore.shared.pending != nil { title += " 🚪" }
             // An arrow while a downloaded update waits to be installed.
-            if case .ready = Updater.shared.state { title += " ⬆️" }
+            if case .ready = Updater.shared.state { title += " ↑" }
+            title = title.trimmingCharacters(in: .whitespaces)
+            button.imagePosition = title.isEmpty ? .imageOnly : .imageLeading
             button.title = title
         }
     }

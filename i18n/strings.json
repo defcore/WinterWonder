@@ -161,7 +161,7 @@
     "countdown.tomorrow": { "de": "Morgen ist Heiligabend! 🎁", "en": "Christmas Eve is tomorrow! 🎁", "it": "Domani è la Vigilia! 🎁" },
     "countdown.today": { "de": "Heute ist Heiligabend! 🎄✨", "en": "It's Christmas Eve! 🎄✨", "it": "Oggi è la Vigilia! 🎄✨" },
     "countdown.after": { "de": "Frohe Weihnachten! 🎄", "en": "Merry Christmas! 🎄", "it": "Buon Natale! 🎄" },
-    "countdown.short.today": { "de": "🎁 Heute!", "en": "🎁 Today!", "it": "🎁 Oggi!" },
+    "countdown.short.today": { "de": "Heute!", "en": "Today!", "it": "Oggi!" },
 
     "welcome.mac": { "de": "Willkommen bei WinterWunder! ❄️  Einstellungen: oben rechts in der Menüleiste", "en": "Welcome to WinterWunder! ❄️  Settings: top right in the menu bar", "it": "Benvenuto in WinterWunder! ❄️  Impostazioni: in alto a destra nella barra dei menu" },
     "welcome.win": { "de": "Willkommen bei WinterWunder! ❄️  Einstellungen: Tray-Symbol unten rechts", "en": "Welcome to WinterWunder! ❄️  Settings: tray icon at the bottom right", "it": "Benvenuto in WinterWunder! ❄️  Impostazioni: icona in basso a destra" },
