@@ -17,7 +17,7 @@ const FAKE_WINDOWS = !IS_WIN || ARGS.includes('--ww-fake-windows');
 const win32 = IS_WIN && !FAKE_WINDOWS ? require('./win32') : null;
 // Live wallpaper behind the desktop icons (Windows only).
 const desktop = IS_WIN && !FAKE_WINDOWS ? require('./desktop') : null;
-const WALLPAPER_SCENES = ['ski', 'lake', 'village'];
+const WALLPAPER_SCENES = ['ski', 'lake', 'village', 'beach', 'forest', 'meadow', 'farm', 'underwater'];
 
 // The wallpaper windows sit behind other windows all the time; Chromium must not stop painting them.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');

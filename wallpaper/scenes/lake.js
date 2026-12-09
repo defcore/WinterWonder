@@ -22,35 +22,9 @@
     /** Radius of the wobbly shore at angle a, as a factor of the ellipse. */
     const shore = (a, seed) => 1 + 0.06 * Math.sin(a * 3 + seed) + 0.04 * Math.sin(a * 5 + seed * 2) + 0.025 * Math.sin(a * 9 + seed * 3);
 
-    function fits(cx, cy, rx, ry) {
-      if (cx - rx < 30 || cx + rx > W - 30 || cy - ry < 30 || cy + ry > H - 30) return false;
-      for (const b of blockers) {
-        // Nearest point of the rectangle to the centre, in ellipse units.
-        const px = WW.clamp(cx, b.x, b.x + b.w), py = WW.clamp(cy, b.y, b.y + b.h);
-        const dx = (px - cx) / rx, dy = (py - cy) / ry;
-        if (dx * dx + dy * dy < 1.25) return false;
-      }
-      return true;
-    }
-
     /** Largest ellipse (wider than high) that stays clear of the forests. */
     function findLake() {
-      let best = null;
-      const maxS = Math.min(W / 3.4, H / 2.3);
-      for (let gy = 0; gy <= 10; gy++) {
-        for (let gx = 0; gx <= 14; gx++) {
-          const cx = W * (0.15 + 0.7 * gx / 14), cy = H * (0.2 + 0.6 * gy / 10);
-          let lo = 0, hi = maxS;
-          for (let i = 0; i < 12; i++) {
-            const mid = (lo + hi) / 2;
-            if (fits(cx, cy, mid * 1.6, mid)) lo = mid; else hi = mid;
-          }
-          const score = lo - Math.hypot(cx - W / 2, cy - H / 2) * 0.03;
-          if (!best || score > best.score) best = { cx, cy, s: lo, score };
-        }
-      }
-      const s = Math.max(best.s, 70);
-      return { cx: best.cx, cy: best.cy, rx: s * 1.6, ry: s, seed: 1.7 };
+      return { ...WW.largestEllipse(W, H, blockers, { aspect: 1.6, max: Math.min(W / 3.4, H / 2.3) }), seed: 1.7 };
     }
 
     function lakePath(ctx, k = 1) {

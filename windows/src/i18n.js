@@ -407,10 +407,35 @@
     "en": "Always night",
     "it": "Sempre notte"
   },
+  "wallpaper.beach": {
+    "de": "🏖️ Meer und Strand",
+    "en": "🏖️ Sea and beach",
+    "it": "🏖️ Mare e spiaggia"
+  },
+  "wallpaper.forest": {
+    "de": "🌲 Wald mit Lichtung",
+    "en": "🌲 Forest with a clearing",
+    "it": "🌲 Bosco con radura"
+  },
+  "wallpaper.meadow": {
+    "de": "🌼 Blumenwiese",
+    "en": "🌼 Flower meadow",
+    "it": "🌼 Prato fiorito"
+  },
+  "wallpaper.farm": {
+    "de": "🐄 Bauernhof",
+    "en": "🐄 Farm",
+    "it": "🐄 Fattoria"
+  },
+  "wallpaper.underwater": {
+    "de": "🐠 Unterwasserwelt",
+    "en": "🐠 Underwater world",
+    "it": "🐠 Mondo sottomarino"
+  },
   "wallpaper.note": {
-    "de": "Ersetzt den Desktop-Hintergrund. Wo Ordner und Verknüpfungen liegen, wächst Wald, und die Szene passt sich an, wenn du sie verschiebst.",
-    "en": "Replaces the desktop wallpaper. Forests grow where your folders and shortcuts are, and the scene adapts when you move them.",
-    "it": "Sostituisce lo sfondo del desktop. Dove ci sono cartelle e collegamenti cresce un bosco, e la scena si adatta quando li sposti."
+    "de": "Ersetzt den Desktop-Hintergrund. Wo Ordner und Verknüpfungen liegen, wachsen Bäume (oder Korallen), und die Szene passt sich an, wenn du sie verschiebst.",
+    "en": "Replaces the desktop wallpaper. Trees (or corals) grow where your folders and shortcuts are, and the scene adapts when you move them.",
+    "it": "Sostituisce lo sfondo del desktop. Dove ci sono cartelle e collegamenti crescono alberi (o coralli), e la scena si adatta quando li sposti."
   },
   "wallpaper.permission.mac": {
     "de": "Um die Symbole auf dem Schreibtisch zu finden, braucht WinterWunder die Freigabe unter Bedienungshilfen.",

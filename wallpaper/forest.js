@@ -24,6 +24,13 @@
       dark: 'rgba(30,20,50,0.3)', trunk: '#5e4136', snow: '#fff4f0', snowShade: '#e5cfdc',
       birch: '#f3ebe6', birchMark: '#3d3033', shadow: 'rgba(110,80,140,0.22)',
     },
+    // Summer: the painters' "snow" becomes the sunlit side of the leaves.
+    summer: {
+      greens: ['#3f7d3a', '#4b8c3f', '#2f6b35', '#5a9a46', '#386f3e', '#467f34'],
+      dark: 'rgba(10,40,10,0.30)', trunk: '#6b4a2f', snow: '#7fbf5a', snowShade: '#5f9e48',
+      birch: '#efeee6', birchMark: '#333', shadow: 'rgba(30,60,20,0.28)',
+      leaves: ['#4f9a3c', '#5aa844', '#3f8a37', '#6bb04a', '#478f3a'], blossom: ['#ffffff', '#ffd1dc', '#fff3a6'],
+    },
   };
   WW.PALETTES = PALETTES;
 
@@ -187,6 +194,115 @@
       }
     },
   };
+  // ---- summer painters
+
+  /** Round leafy crown made of overlapping blobs, lit from the top left. */
+  function crown(ctx, cx, cy, rad, r, pal, blobs = 7) {
+    const leaf = WW.pick(r, pal.leaves || pal.greens);
+    ctx.fillStyle = pal.dark;
+    ctx.beginPath();
+    ctx.arc(cx + rad * 0.15, cy + rad * 0.15, rad, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < blobs; i++) {
+      const a = r() * Math.PI * 2, d = r() * rad * 0.55;
+      ctx.fillStyle = leaf;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, rad * (0.45 + r() * 0.2), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = pal.snow;
+      ctx.globalAlpha = 0.6;
+      ctx.beginPath();
+      ctx.arc(cx - rad * (0.2 + r() * 0.3), cy - rad * (0.2 + r() * 0.3), rad * (0.18 + r() * 0.12), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  painters.oak = (ctx, s, r, pal) => {
+    ctx.fillStyle = pal.trunk;
+    ctx.fillRect(-s * 0.05, -s * 0.45, s * 0.1, s * 0.46);
+    crown(ctx, 0, -s * 0.6, s * 0.36, r, pal, 8);
+  };
+  painters.poplar = (ctx, s, r, pal) => {
+    ctx.fillStyle = pal.trunk;
+    ctx.fillRect(-s * 0.03, -s * 0.2, s * 0.06, s * 0.21);
+    const leaf = WW.pick(r, pal.leaves || pal.greens);
+    ctx.fillStyle = leaf;
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.58, s * 0.16, s * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pal.dark;
+    ctx.beginPath();
+    ctx.ellipse(s * 0.05, -s * 0.56, s * 0.1, s * 0.38, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pal.snow;
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.ellipse(-s * 0.06, -s * 0.66, s * 0.06, s * 0.25, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  };
+  painters.fruit = (ctx, s, r, pal) => {
+    painters.oak(ctx, s, r, pal);
+    // Apples or blossoms in the crown.
+    const c = r() < 0.5 ? '#d63a2f' : WW.pick(r, pal.blossom || ['#fff']);
+    ctx.fillStyle = c;
+    for (let i = 0; i < 9; i++) {
+      ctx.beginPath();
+      ctx.arc((r() - 0.5) * s * 0.5, -s * (0.45 + r() * 0.3), s * 0.025, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  painters.bush = (ctx, s, r, pal) => {
+    crown(ctx, 0, -s * 0.22, s * 0.24, r, pal, 6);
+    if (r() < 0.4) {
+      ctx.fillStyle = WW.pick(r, ['#e8475f', '#f2c94c', '#b57bff', '#ffffff']);
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.arc((r() - 0.5) * s * 0.4, -s * (0.1 + r() * 0.3), s * 0.025, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  };
+  painters.palm = (ctx, s, r, pal) => {
+    // Curved trunk and a star of fronds.
+    const lean = (r() - 0.5) * s * 0.4;
+    ctx.strokeStyle = '#8a6a44';
+    ctx.lineWidth = s * 0.06;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(lean * 0.2, -s * 0.5, lean, -s * 0.85);
+    ctx.stroke();
+    const tx = lean, ty = -s * 0.85;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + r() * 0.3;
+      const len = s * (0.3 + r() * 0.12);
+      ctx.strokeStyle = i % 2 ? '#3f8a37' : '#4f9a3c';
+      ctx.lineWidth = s * 0.05;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.quadraticCurveTo(tx + Math.cos(a) * len * 0.6, ty + Math.sin(a) * len * 0.3 - s * 0.06, tx + Math.cos(a) * len, ty + Math.sin(a) * len * 0.5 + s * 0.04);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#6b4a2f';
+    ctx.beginPath();
+    ctx.arc(tx, ty + s * 0.02, s * 0.04, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  painters.rock = (ctx, s, r, pal) => {
+    ctx.fillStyle = '#8b8f97';
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.15, s * 0.32, s * 0.17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#a9adb5';
+    ctx.beginPath();
+    ctx.ellipse(-s * 0.07, -s * 0.2, s * 0.2, s * 0.1, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  WW.painters = painters;
   WW.treeTypes = Object.keys(painters);
 
   // ---------------------------------------------------------------- sprites
@@ -485,5 +601,148 @@
       }
     }
     return WW.clamp(push, -1, 1);
+  };
+})(window.WW);
+
+// ------------------------------------------------------------------ shared scene helpers
+(function (WW) {
+  /** Largest ellipse (rx = aspect * ry) that stays clear of the blockers and the screen edges. */
+  WW.largestEllipse = function (W, H, blockers, { aspect = 1.6, max = Infinity, margin = 30 } = {}) {
+    const fits = (cx, cy, rx, ry) => {
+      if (cx - rx < margin || cx + rx > W - margin || cy - ry < margin || cy + ry > H - margin) return false;
+      for (const b of blockers) {
+        const px = WW.clamp(cx, b.x, b.x + b.w), py = WW.clamp(cy, b.y, b.y + b.h);
+        const dx = (px - cx) / rx, dy = (py - cy) / ry;
+        if (dx * dx + dy * dy < 1.25) return false;
+      }
+      return true;
+    };
+    let best = null;
+    const maxS = Math.min(W / (2 * aspect), H / 2, max);
+    for (let gy = 0; gy <= 10; gy++) {
+      for (let gx = 0; gx <= 14; gx++) {
+        const cx = W * (0.15 + 0.7 * gx / 14), cy = H * (0.2 + 0.6 * gy / 10);
+        let lo = 0, hi = maxS;
+        for (let i = 0; i < 12; i++) {
+          const mid = (lo + hi) / 2;
+          if (fits(cx, cy, mid * aspect, mid)) lo = mid; else hi = mid;
+        }
+        const score = lo - Math.hypot(cx - W / 2, cy - H / 2) * 0.03;
+        if (!best || score > best.score) best = { cx, cy, s: lo, score };
+      }
+    }
+    const s = Math.max(best.s, 70);
+    return { cx: best.cx, cy: best.cy, rx: s * aspect, ry: s };
+  };
+
+  /**
+   * Animals or people that wander about: walk to a random free target, pause, pick the next.
+   * area(x, y) says whether a point is allowed (inside a pasture, on the sand, ...).
+   */
+  WW.Wanderers = function (count, make, { area, speed = [8, 20], pause = [1, 5], W, H }) {
+    const rand = Math.random;
+    const randomPoint = () => {
+      for (let i = 0; i < 2000; i++) {
+        const x = 20 + rand() * (W - 40), y = 30 + rand() * (H - 50);
+        if (area(x, y)) return { x, y };
+      }
+      return null;
+    };
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      const p = randomPoint();
+      if (!p) break;
+      list.push({ ...make(i), x: p.x, y: p.y, tx: p.x, ty: p.y, wait: rand() * 3, v: speed[0] + rand() * (speed[1] - speed[0]), dir: 1, moving: false, t: rand() * 10 });
+    }
+    return {
+      list,
+      update(dt) {
+        for (const a of list) {
+          a.t += dt;
+          if (a.wait > 0) {
+            a.wait -= dt;
+            a.moving = false;
+            if (a.wait <= 0) {
+              // Next target close by, so they graze rather than run across the screen.
+              for (let i = 0; i < 12; i++) {
+                const x = a.x + (rand() - 0.5) * 260, y = a.y + (rand() - 0.5) * 160;
+                if (x > 10 && x < W - 10 && y > 20 && y < H - 10 && area(x, y)) {
+                  a.tx = x;
+                  a.ty = y;
+                  break;
+                }
+              }
+            }
+            continue;
+          }
+          const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
+          if (d < 2) {
+            a.wait = pause[0] + rand() * (pause[1] - pause[0]);
+            continue;
+          }
+          a.moving = true;
+          a.dir = dx < 0 ? -1 : 1;
+          a.x += (dx / d) * a.v * dt;
+          a.y += (dy / d) * a.v * dt;
+        }
+      },
+    };
+  };
+
+  /** Fireflies for summer nights: drifting points that blink. */
+  WW.Fireflies = function (count, W, H, area = () => true) {
+    const rand = Math.random;
+    const flies = [];
+    for (let i = 0; i < count * 3 && flies.length < count; i++) {
+      const x = rand() * W, y = rand() * H;
+      if (area(x, y)) flies.push({ x, y, ph: rand() * 10, sp: 0.5 + rand(), a: rand() * 6.28 });
+    }
+    return {
+      update(dt) {
+        for (const f of flies) {
+          f.a += (rand() - 0.5) * dt * 3;
+          f.x += Math.cos(f.a) * 10 * dt;
+          f.y += Math.sin(f.a) * 10 * dt;
+        }
+      },
+      draw(ctx, time, level) {
+        for (const f of flies) {
+          const on = Math.max(0, Math.sin(time * f.sp * 2 + f.ph));
+          WW.glow(ctx, f.x, f.y, 10, [210, 255, 120], 0.5 * on * level);
+          WW.glow(ctx, f.x, f.y, 2.5, [240, 255, 190], 0.9 * on * level);
+        }
+      },
+    };
+  };
+
+  /** Draws with a scale around (x, y), for small figures that should look bigger. */
+  WW.scaled = function (ctx, x, y, k, draw) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(k, k);
+    ctx.translate(-x, -y);
+    draw();
+    ctx.restore();
+  };
+
+  /** Birds seen from above: a flapping V with its shadow far below. */
+  WW.drawBird = function (ctx, x, y, heading, time, color = '#f4f4f4', size = 1) {
+    const flap = Math.sin(time * 9) * 0.5;
+    ctx.fillStyle = 'rgba(30,50,60,0.15)';
+    ctx.beginPath();
+    ctx.ellipse(x + 30, y + 22, 5 * size, 2 * size, heading, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(heading);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6 * size;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-6 * size, -7 * size * (0.6 + flap));
+    ctx.quadraticCurveTo(-1 * size, -2 * size, 2 * size, 0);
+    ctx.quadraticCurveTo(-1 * size, 2 * size, -6 * size, 7 * size * (0.6 + flap));
+    ctx.stroke();
+    ctx.restore();
   };
 })(window.WW);

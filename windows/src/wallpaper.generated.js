@@ -99,6 +99,8 @@
   let t0 = 0;
   let fps = 30;
   let paused = false;
+  // Embedded (landing page demo): the canvas element's size instead of the window's.
+  let embedded = false;
   // Time of day: 'auto' follows the clock; 'day', 'dawn', 'dusk' and 'night' are fixed.
   let timeMode = 'auto';
   let place = { lat: 47, lon: null };
@@ -112,8 +114,8 @@
 
   function resize() {
     dpr = window.devicePixelRatio || 1;
-    W = window.innerWidth;
-    H = window.innerHeight;
+    W = embedded ? canvas.clientWidth : window.innerWidth;
+    H = embedded ? canvas.clientHeight : window.innerHeight;
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     if (current) {
@@ -164,7 +166,9 @@
       ctx = canvas.getContext('2d');
       fps = opts.fps || 30;
       t0 = performance.now();
-      window.addEventListener('resize', resize);
+      embedded = !!opts.embedded;
+      if (embedded && typeof ResizeObserver !== 'undefined') new ResizeObserver(() => resize()).observe(canvas);
+      else window.addEventListener('resize', resize);
       resize();
       if (opts.time) timeMode = opts.time;
       updateLight(performance.now());
@@ -343,6 +347,13 @@
       dark: 'rgba(30,20,50,0.3)', trunk: '#5e4136', snow: '#fff4f0', snowShade: '#e5cfdc',
       birch: '#f3ebe6', birchMark: '#3d3033', shadow: 'rgba(110,80,140,0.22)',
     },
+    // Summer: the painters' "snow" becomes the sunlit side of the leaves.
+    summer: {
+      greens: ['#3f7d3a', '#4b8c3f', '#2f6b35', '#5a9a46', '#386f3e', '#467f34'],
+      dark: 'rgba(10,40,10,0.30)', trunk: '#6b4a2f', snow: '#7fbf5a', snowShade: '#5f9e48',
+      birch: '#efeee6', birchMark: '#333', shadow: 'rgba(30,60,20,0.28)',
+      leaves: ['#4f9a3c', '#5aa844', '#3f8a37', '#6bb04a', '#478f3a'], blossom: ['#ffffff', '#ffd1dc', '#fff3a6'],
+    },
   };
   WW.PALETTES = PALETTES;
 
@@ -506,6 +517,115 @@
       }
     },
   };
+  // ---- summer painters
+
+  /** Round leafy crown made of overlapping blobs, lit from the top left. */
+  function crown(ctx, cx, cy, rad, r, pal, blobs = 7) {
+    const leaf = WW.pick(r, pal.leaves || pal.greens);
+    ctx.fillStyle = pal.dark;
+    ctx.beginPath();
+    ctx.arc(cx + rad * 0.15, cy + rad * 0.15, rad, 0, Math.PI * 2);
+    ctx.fill();
+    for (let i = 0; i < blobs; i++) {
+      const a = r() * Math.PI * 2, d = r() * rad * 0.55;
+      ctx.fillStyle = leaf;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, rad * (0.45 + r() * 0.2), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (let i = 0; i < 4; i++) {
+      ctx.fillStyle = pal.snow;
+      ctx.globalAlpha = 0.6;
+      ctx.beginPath();
+      ctx.arc(cx - rad * (0.2 + r() * 0.3), cy - rad * (0.2 + r() * 0.3), rad * (0.18 + r() * 0.12), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  painters.oak = (ctx, s, r, pal) => {
+    ctx.fillStyle = pal.trunk;
+    ctx.fillRect(-s * 0.05, -s * 0.45, s * 0.1, s * 0.46);
+    crown(ctx, 0, -s * 0.6, s * 0.36, r, pal, 8);
+  };
+  painters.poplar = (ctx, s, r, pal) => {
+    ctx.fillStyle = pal.trunk;
+    ctx.fillRect(-s * 0.03, -s * 0.2, s * 0.06, s * 0.21);
+    const leaf = WW.pick(r, pal.leaves || pal.greens);
+    ctx.fillStyle = leaf;
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.58, s * 0.16, s * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pal.dark;
+    ctx.beginPath();
+    ctx.ellipse(s * 0.05, -s * 0.56, s * 0.1, s * 0.38, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = pal.snow;
+    ctx.globalAlpha = 0.55;
+    ctx.beginPath();
+    ctx.ellipse(-s * 0.06, -s * 0.66, s * 0.06, s * 0.25, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  };
+  painters.fruit = (ctx, s, r, pal) => {
+    painters.oak(ctx, s, r, pal);
+    // Apples or blossoms in the crown.
+    const c = r() < 0.5 ? '#d63a2f' : WW.pick(r, pal.blossom || ['#fff']);
+    ctx.fillStyle = c;
+    for (let i = 0; i < 9; i++) {
+      ctx.beginPath();
+      ctx.arc((r() - 0.5) * s * 0.5, -s * (0.45 + r() * 0.3), s * 0.025, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  painters.bush = (ctx, s, r, pal) => {
+    crown(ctx, 0, -s * 0.22, s * 0.24, r, pal, 6);
+    if (r() < 0.4) {
+      ctx.fillStyle = WW.pick(r, ['#e8475f', '#f2c94c', '#b57bff', '#ffffff']);
+      for (let i = 0; i < 6; i++) {
+        ctx.beginPath();
+        ctx.arc((r() - 0.5) * s * 0.4, -s * (0.1 + r() * 0.3), s * 0.025, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  };
+  painters.palm = (ctx, s, r, pal) => {
+    // Curved trunk and a star of fronds.
+    const lean = (r() - 0.5) * s * 0.4;
+    ctx.strokeStyle = '#8a6a44';
+    ctx.lineWidth = s * 0.06;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(lean * 0.2, -s * 0.5, lean, -s * 0.85);
+    ctx.stroke();
+    const tx = lean, ty = -s * 0.85;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + r() * 0.3;
+      const len = s * (0.3 + r() * 0.12);
+      ctx.strokeStyle = i % 2 ? '#3f8a37' : '#4f9a3c';
+      ctx.lineWidth = s * 0.05;
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.quadraticCurveTo(tx + Math.cos(a) * len * 0.6, ty + Math.sin(a) * len * 0.3 - s * 0.06, tx + Math.cos(a) * len, ty + Math.sin(a) * len * 0.5 + s * 0.04);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#6b4a2f';
+    ctx.beginPath();
+    ctx.arc(tx, ty + s * 0.02, s * 0.04, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  painters.rock = (ctx, s, r, pal) => {
+    ctx.fillStyle = '#8b8f97';
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.15, s * 0.32, s * 0.17, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#a9adb5';
+    ctx.beginPath();
+    ctx.ellipse(-s * 0.07, -s * 0.2, s * 0.2, s * 0.1, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  WW.painters = painters;
   WW.treeTypes = Object.keys(painters);
 
   // ---------------------------------------------------------------- sprites
@@ -807,6 +927,1077 @@
   };
 })(window.WW);
 
+// ------------------------------------------------------------------ shared scene helpers
+(function (WW) {
+  /** Largest ellipse (rx = aspect * ry) that stays clear of the blockers and the screen edges. */
+  WW.largestEllipse = function (W, H, blockers, { aspect = 1.6, max = Infinity, margin = 30 } = {}) {
+    const fits = (cx, cy, rx, ry) => {
+      if (cx - rx < margin || cx + rx > W - margin || cy - ry < margin || cy + ry > H - margin) return false;
+      for (const b of blockers) {
+        const px = WW.clamp(cx, b.x, b.x + b.w), py = WW.clamp(cy, b.y, b.y + b.h);
+        const dx = (px - cx) / rx, dy = (py - cy) / ry;
+        if (dx * dx + dy * dy < 1.25) return false;
+      }
+      return true;
+    };
+    let best = null;
+    const maxS = Math.min(W / (2 * aspect), H / 2, max);
+    for (let gy = 0; gy <= 10; gy++) {
+      for (let gx = 0; gx <= 14; gx++) {
+        const cx = W * (0.15 + 0.7 * gx / 14), cy = H * (0.2 + 0.6 * gy / 10);
+        let lo = 0, hi = maxS;
+        for (let i = 0; i < 12; i++) {
+          const mid = (lo + hi) / 2;
+          if (fits(cx, cy, mid * aspect, mid)) lo = mid; else hi = mid;
+        }
+        const score = lo - Math.hypot(cx - W / 2, cy - H / 2) * 0.03;
+        if (!best || score > best.score) best = { cx, cy, s: lo, score };
+      }
+    }
+    const s = Math.max(best.s, 70);
+    return { cx: best.cx, cy: best.cy, rx: s * aspect, ry: s };
+  };
+
+  /**
+   * Animals or people that wander about: walk to a random free target, pause, pick the next.
+   * area(x, y) says whether a point is allowed (inside a pasture, on the sand, ...).
+   */
+  WW.Wanderers = function (count, make, { area, speed = [8, 20], pause = [1, 5], W, H }) {
+    const rand = Math.random;
+    const randomPoint = () => {
+      for (let i = 0; i < 2000; i++) {
+        const x = 20 + rand() * (W - 40), y = 30 + rand() * (H - 50);
+        if (area(x, y)) return { x, y };
+      }
+      return null;
+    };
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      const p = randomPoint();
+      if (!p) break;
+      list.push({ ...make(i), x: p.x, y: p.y, tx: p.x, ty: p.y, wait: rand() * 3, v: speed[0] + rand() * (speed[1] - speed[0]), dir: 1, moving: false, t: rand() * 10 });
+    }
+    return {
+      list,
+      update(dt) {
+        for (const a of list) {
+          a.t += dt;
+          if (a.wait > 0) {
+            a.wait -= dt;
+            a.moving = false;
+            if (a.wait <= 0) {
+              // Next target close by, so they graze rather than run across the screen.
+              for (let i = 0; i < 12; i++) {
+                const x = a.x + (rand() - 0.5) * 260, y = a.y + (rand() - 0.5) * 160;
+                if (x > 10 && x < W - 10 && y > 20 && y < H - 10 && area(x, y)) {
+                  a.tx = x;
+                  a.ty = y;
+                  break;
+                }
+              }
+            }
+            continue;
+          }
+          const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy);
+          if (d < 2) {
+            a.wait = pause[0] + rand() * (pause[1] - pause[0]);
+            continue;
+          }
+          a.moving = true;
+          a.dir = dx < 0 ? -1 : 1;
+          a.x += (dx / d) * a.v * dt;
+          a.y += (dy / d) * a.v * dt;
+        }
+      },
+    };
+  };
+
+  /** Fireflies for summer nights: drifting points that blink. */
+  WW.Fireflies = function (count, W, H, area = () => true) {
+    const rand = Math.random;
+    const flies = [];
+    for (let i = 0; i < count * 3 && flies.length < count; i++) {
+      const x = rand() * W, y = rand() * H;
+      if (area(x, y)) flies.push({ x, y, ph: rand() * 10, sp: 0.5 + rand(), a: rand() * 6.28 });
+    }
+    return {
+      update(dt) {
+        for (const f of flies) {
+          f.a += (rand() - 0.5) * dt * 3;
+          f.x += Math.cos(f.a) * 10 * dt;
+          f.y += Math.sin(f.a) * 10 * dt;
+        }
+      },
+      draw(ctx, time, level) {
+        for (const f of flies) {
+          const on = Math.max(0, Math.sin(time * f.sp * 2 + f.ph));
+          WW.glow(ctx, f.x, f.y, 10, [210, 255, 120], 0.5 * on * level);
+          WW.glow(ctx, f.x, f.y, 2.5, [240, 255, 190], 0.9 * on * level);
+        }
+      },
+    };
+  };
+
+  /** Draws with a scale around (x, y), for small figures that should look bigger. */
+  WW.scaled = function (ctx, x, y, k, draw) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(k, k);
+    ctx.translate(-x, -y);
+    draw();
+    ctx.restore();
+  };
+
+  /** Birds seen from above: a flapping V with its shadow far below. */
+  WW.drawBird = function (ctx, x, y, heading, time, color = '#f4f4f4', size = 1) {
+    const flap = Math.sin(time * 9) * 0.5;
+    ctx.fillStyle = 'rgba(30,50,60,0.15)';
+    ctx.beginPath();
+    ctx.ellipse(x + 30, y + 22, 5 * size, 2 * size, heading, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(heading);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6 * size;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-6 * size, -7 * size * (0.6 + flap));
+    ctx.quadraticCurveTo(-1 * size, -2 * size, 2 * size, 0);
+    ctx.quadraticCurveTo(-1 * size, 2 * size, -6 * size, 7 * size * (0.6 + flap));
+    ctx.stroke();
+    ctx.restore();
+  };
+})(window.WW);
+
+// ---- wallpaper/scenes/beach.js
+'use strict';
+/*
+ * Summer beach seen from above. The sea lies on the side of the screen with fewer icons and its
+ * waves roll onto the sand. Palms and bushes grow where icons are on the sand, rocks where icons
+ * are in the water. Umbrellas and towels fill the free beach, people stroll along the water,
+ * swimmers bob in the shallows, sailboats drift by and seagulls fly over. At night torches glow
+ * and the moon shines on the water.
+ */
+(function (WW) {
+  const UMBRELLAS = [['#ff595e', '#ffffff'], ['#1982c4', '#ffffff'], ['#ffca3a', '#ff924c'], ['#8ac926', '#ffffff'], ['#6a4c93', '#ffd6e0']];
+  const TOWELS = ['#ff595e', '#1982c4', '#ffca3a', '#8ac926', '#ff70a6', '#f15bb5'];
+
+  WW.scene('beach', (env) => {
+    let W = 0, H = 0;
+    let bg = null;
+    let sea = null;
+    let side = 1; // +1: sea on the right, -1: sea on the left
+    let iconsNow = [];
+    let spots = [];
+    let walkers = [];
+    let swimmers = [];
+    let boats = [];
+    let gulls = [];
+    let blockers = [];
+    const land = WW.Forest({ palette: 'summer', types: { palm: 5, bush: 3 }, size: [30, 66] });
+    const rocks = WW.Forest({ palette: 'summer', types: { rock: 4, palm: 1 }, size: [26, 48], density: 0.6 });
+    const rand = Math.random;
+
+    const shoreX = (y) => (side > 0 ? W * 0.6 : W * 0.4) + Math.sin(y * 0.006) * 30 + Math.sin(y * 0.017 + 1) * 14;
+    const isSea = (x, y) => side * (x - shoreX(y)) > 0;
+
+    function chooseSide() {
+      let left = 0, right = 0;
+      for (const r of iconsNow) {
+        if (r.x + r.w / 2 < W / 2) left++; else right++;
+      }
+      return right <= left ? 1 : -1;
+    }
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      c.fillStyle = '#ecd9a8';
+      c.fillRect(0, 0, W, H);
+      WW.speckle(c, W, H, 12, { dark: [170, 140, 90, 0.14], light: [255, 245, 215, 0.4], count: 1.4 });
+      const r = WW.rng(6);
+      for (let i = 0; i < (W * H) / 400; i++) {
+        c.fillStyle = r() < 0.5 ? 'rgba(160,130,80,0.35)' : 'rgba(255,250,230,0.5)';
+        c.fillRect(r() * W, r() * H, 1, 1);
+      }
+      // Wet sand near the water.
+      c.save();
+      c.filter = 'blur(8px)';
+      c.fillStyle = 'rgba(170,140,95,0.45)';
+      c.beginPath();
+      for (let y = -20; y <= H + 20; y += 10) {
+        const x = shoreX(y) - side * 40;
+        if (y === -20) c.moveTo(x, y); else c.lineTo(x, y);
+      }
+      c.lineTo(side > 0 ? W + 20 : -20, H + 20);
+      c.lineTo(side > 0 ? W + 20 : -20, -20);
+      c.closePath();
+      c.fill();
+      c.restore();
+      // Shells
+      for (let i = 0; i < 40; i++) {
+        const y = r() * H, x = shoreX(y) - side * (20 + r() * 80);
+        c.fillStyle = WW.pick(r, ['#fff4e6', '#f7c6b4', '#e8d5c4']);
+        c.beginPath();
+        c.arc(x, y, 1.5 + r() * 1.5, 0, Math.PI * 2);
+        c.fill();
+      }
+      // The sea colours, clipped to the moving waterline each frame.
+      sea = WW.layer(W, H, env.dpr);
+      const s = sea.ctx;
+      const g = side > 0 ? s.createLinearGradient(W * 0.55, 0, W, 0) : s.createLinearGradient(W * 0.45, 0, 0, 0);
+      g.addColorStop(0, '#6fd6d2');
+      g.addColorStop(0.25, '#3fb8cc');
+      g.addColorStop(1, '#1667a6');
+      s.fillStyle = g;
+      s.fillRect(0, 0, W, H);
+      WW.speckle(s, W, H, 9, { dark: [10, 60, 110, 0.12], light: [150, 230, 240, 0.12] });
+    }
+
+    /** Free sand for umbrellas and towels. */
+    function placeSpots() {
+      spots = [];
+      const r = WW.rng(23);
+      for (let y = 60; y < H - 40; y += 95) {
+        for (let k = 0; k < 5; k++) {
+          const x = shoreX(y) - side * (90 + k * 105 + r() * 30);
+          const yy = y + (r() - 0.5) * 30;
+          if (x < 40 || x > W - 40) continue;
+          if (blockers.some((b) => WW.inside(WW.inflate(b, 18), x, yy))) continue;
+          if (r() < 0.45) continue;
+          spots.push({ x, y: yy, colors: WW.pick(r, UMBRELLAS), towel: WW.pick(r, TOWELS), person: r() < 0.7 ? WW.person(r) : null, rot: r() * 6.28 });
+        }
+      }
+    }
+
+    function makeMovers() {
+      walkers = [];
+      for (let i = 0; i < Math.round(WW.clamp(H / 150, 3, 8)); i++) {
+        walkers.push({ p: WW.person(), y: rand() * H, v: (12 + rand() * 10) * (rand() < 0.5 ? 1 : -1), off: 18 + rand() * 30, t: rand() * 10 });
+      }
+      swimmers = [];
+      for (let i = 0; i < Math.round(WW.clamp(H / 120, 4, 10)); i++) {
+        swimmers.push({ p: WW.person(), y: rand() * H, off: 40 + rand() * 110, ph: rand() * 6, ring: rand() < 0.4 ? WW.pick(rand, ['#ff595e', '#ffca3a', '#ff70a6']) : null });
+      }
+      boats = [];
+      for (let i = 0; i < 2; i++) boats.push({ y: rand() * H, v: (6 + rand() * 6) * (i ? -1 : 1), off: 220 + i * 120, sail: WW.pick(rand, ['#ffffff', '#ff595e', '#ffca3a']) });
+    }
+
+    function seaPath(ctx, wave) {
+      ctx.beginPath();
+      for (let y = -20; y <= H + 20; y += 8) {
+        const x = shoreX(y) - side * wave(y);
+        if (y === -20) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.lineTo(side > 0 ? W + 20 : -20, H + 20);
+      ctx.lineTo(side > 0 ? W + 20 : -20, -20);
+      ctx.closePath();
+    }
+
+    function drawSpot(ctx, s, time) {
+      // Towel and someone sunbathing next to the umbrella.
+      ctx.save();
+      ctx.translate(s.x - side * 22, s.y + 10);
+      ctx.rotate(0.15 * Math.sin(s.rot));
+      ctx.fillStyle = s.towel;
+      ctx.fillRect(-9, -18, 18, 34);
+      ctx.fillStyle = 'rgba(255,255,255,0.6)';
+      ctx.fillRect(-9, -12, 18, 3);
+      ctx.fillRect(-9, 8, 18, 3);
+      if (s.person) {
+        ctx.fillStyle = '#e8b48a';
+        ctx.beginPath();
+        ctx.arc(0, -11, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = s.person.jacket;
+        ctx.fillRect(-4, -7, 8, 9);
+        ctx.fillStyle = '#e8b48a';
+        ctx.fillRect(-3.5, 2, 3, 11);
+        ctx.fillRect(0.5, 2, 3, 11);
+      }
+      ctx.restore();
+      // Umbrella: striped disc with a shadow.
+      ctx.fillStyle = 'rgba(120,90,40,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(s.x + 14, s.y + 10, 20, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      for (let i = 0; i < 8; i++) {
+        ctx.fillStyle = s.colors[i % 2];
+        ctx.beginPath();
+        ctx.moveTo(s.x, s.y);
+        ctx.arc(s.x, s.y, 19, s.rot + (i * Math.PI) / 4, s.rot + ((i + 1) * Math.PI) / 4);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.beginPath();
+      ctx.arc(s.x + 3, s.y + 3, 19, 0, Math.PI * 2);
+      ctx.arc(s.x, s.y, 19, 0, Math.PI * 2, true);
+      ctx.fill();
+      ctx.fillStyle = '#5a4630';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawWalker(ctx, w, time) {
+      const x = shoreX(w.y) - side * w.off, y = w.y;
+      const step = Math.sin(time * 6 + w.t) * 1.4;
+      ctx.fillStyle = 'rgba(120,90,40,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(x + 3, y + 1, 5, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e8b48a';
+      ctx.fillRect(x - 2 + step * 0.4, y - 4, 1.7, 4);
+      ctx.fillRect(x + 0.4 - step * 0.4, y - 4, 1.7, 4);
+      ctx.fillStyle = w.p.jacket;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 6.5, 3.3, 3.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e8b48a';
+      ctx.beginPath();
+      ctx.arc(x, y - 11, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = w.p.hat;
+      ctx.beginPath();
+      ctx.arc(x, y - 11.8, 2.2, Math.PI, 0);
+      ctx.fill();
+    }
+
+    function drawSwimmer(ctx, s, time) {
+      const x = shoreX(s.y) + side * s.off + Math.sin(time * 0.5 + s.ph) * 6, y = s.y + Math.cos(time * 0.4 + s.ph) * 4;
+      const bob = Math.sin(time * 2 + s.ph) * 0.6;
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(x, y, 7 + bob, 0, Math.PI * 2);
+      ctx.stroke();
+      if (s.ring) {
+        ctx.strokeStyle = s.ring;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#e8b48a';
+      ctx.beginPath();
+      ctx.arc(x, y, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = s.p.hat;
+      ctx.beginPath();
+      ctx.arc(x, y - 0.5, 2.6, Math.PI, 0);
+      ctx.fill();
+    }
+
+    function drawBoat(ctx, b, time) {
+      const x = shoreX(b.y) + side * b.off, y = b.y;
+      if (x < -40 || x > W + 40) return;
+      const dir = b.v > 0 ? 1 : -1;
+      // Wake
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x - 6, y - dir * 14);
+      ctx.lineTo(x - 14, y - dir * 60);
+      ctx.moveTo(x + 6, y - dir * 14);
+      ctx.lineTo(x + 14, y - dir * 60);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(0,40,80,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(x + 10, y + 6, 8, 18, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f5f1e8';
+      ctx.beginPath();
+      ctx.moveTo(x, y + dir * 18);
+      ctx.quadraticCurveTo(x + 8, y, x + 6, y - dir * 14);
+      ctx.lineTo(x - 6, y - dir * 14);
+      ctx.quadraticCurveTo(x - 8, y, x, y + dir * 18);
+      ctx.fill();
+      // Sail, leaning with the wind.
+      ctx.fillStyle = b.sail;
+      ctx.beginPath();
+      ctx.moveTo(x, y + dir * 8);
+      ctx.lineTo(x + 14 + Math.sin(time) * 2, y - dir * 2);
+      ctx.lineTo(x, y - dir * 12);
+      ctx.fill();
+    }
+
+    function setup() {
+      side = chooseSide();
+      const onLand = iconsNow.filter((r) => !isSea(r.x + r.w / 2, r.y + r.h / 2));
+      const inSea = iconsNow.filter((r) => isSea(r.x + r.w / 2, r.y + r.h / 2));
+      land.setIcons(onLand);
+      rocks.setIcons(inSea);
+      blockers = [...land.blockers(10), ...rocks.blockers(10)];
+      paintBackground();
+      placeSpots();
+    }
+
+    let builtSide = 0;
+
+    return {
+      resize(w, h) {
+        W = w; H = h;
+        setup();
+        builtSide = side;
+        makeMovers();
+      },
+
+      icons(list) {
+        iconsNow = list;
+        setup();
+        if (side !== builtSide) {
+          builtSide = side;
+          makeMovers();
+        }
+      },
+
+      lights(time, level) {
+        const ctx = env.ctx;
+        // Moonlight on the water and tiki torches by the umbrellas.
+        ctx.save();
+        seaPath(ctx, () => 0);
+        ctx.clip();
+        const mx = side > 0 ? W * 0.85 : W * 0.15;
+        for (let i = 0; i < 26; i++) {
+          const y = H * 0.08 + i * 12 + Math.sin(time + i) * 3;
+          WW.glow(ctx, mx + Math.sin(time * 0.8 + i * 1.7) * 26, y, 14, [220, 230, 255], 0.22 * level);
+        }
+        ctx.restore();
+        for (const s of spots) {
+          const fl = 0.85 + 0.15 * Math.sin(time * 9 + s.rot * 10);
+          WW.glow(ctx, s.x - side * 30, s.y - 22, 44, [255, 170, 80], 0.35 * level * fl);
+          WW.glow(ctx, s.x - side * 30, s.y - 22, 5, [255, 220, 150], 0.95 * level * fl);
+        }
+      },
+
+      frame(dt, time) {
+        const ctx = env.ctx;
+        land.update(dt);
+        rocks.update(dt);
+        for (const w of walkers) {
+          w.y += w.v * dt;
+          if (w.y < -20) w.y = H + 20;
+          if (w.y > H + 20) w.y = -20;
+        }
+        for (const b of boats) {
+          b.y += b.v * dt;
+          if (b.y < -60) b.y = H + 60;
+          if (b.y > H + 60) b.y = -60;
+        }
+        if (gulls.length < 4 && rand() < dt * 0.08) gulls.push({ x: rand() * W, y: H + 30, a: -Math.PI / 2 + (rand() - 0.5) * 0.8, v: 55 + rand() * 30 });
+        for (const g of gulls) {
+          g.a += Math.sin(time + g.v) * 0.2 * dt;
+          g.x += Math.cos(g.a) * g.v * dt;
+          g.y += Math.sin(g.a) * g.v * dt;
+        }
+        gulls = gulls.filter((g) => g.y > -40 && g.x > -40 && g.x < W + 40);
+
+        ctx.drawImage(bg.canvas, 0, 0, W, H);
+        // Waves: the waterline moves in and out, a second line of foam rolls in behind it.
+        const wash = (y) => 8 + Math.sin(time * 0.9 + y * 0.004) * 10;
+        ctx.save();
+        seaPath(ctx, wash);
+        ctx.clip();
+        ctx.drawImage(sea.canvas, 0, 0, W, H);
+        // Sun glitter
+        for (let i = 0; i < 30; i++) {
+          const gy = (i * 97) % H, gx = shoreX(gy) + side * (60 + ((i * 53) % 300));
+          ctx.fillStyle = `rgba(255,255,255,${0.5 * Math.max(0, Math.sin(time * 3 + i))})`;
+          ctx.fillRect(gx, gy, 2, 1);
+        }
+        ctx.restore();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+        seaPath(ctx, wash);
+        ctx.stroke();
+        const roll = (time * 0.25) % 1;
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = `rgba(255,255,255,${0.5 * (1 - roll)})`;
+        ctx.beginPath();
+        for (let y = -20; y <= H + 20; y += 8) {
+          const x = shoreX(y) - side * wash(y) + side * (90 * (1 - roll) + 10);
+          if (y === -20) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        for (const s of swimmers) drawSwimmer(ctx, s, time);
+        for (const b of boats) drawBoat(ctx, b, time);
+        const trees = [...land.items(), ...rocks.items()];
+        for (const it of trees) land.drawShadow(ctx, it, 'summer', env.dpr);
+        const items = trees.map((it) => ({ y: it.y, draw: () => land.drawTree(ctx, it, 'summer', env.dpr) }));
+        for (const s of spots) items.push({ y: s.y, draw: () => drawSpot(ctx, s, time) });
+        for (const w of walkers) items.push({ y: w.y, draw: () => WW.scaled(ctx, shoreX(w.y) - side * w.off, w.y, 1.4, () => drawWalker(ctx, w, time)) });
+        items.sort((a, b) => a.y - b.y);
+        for (const it of items) it.draw();
+        for (const g of gulls) WW.drawBird(ctx, g.x, g.y, g.a, time + g.v, '#ffffff', 1.2);
+      },
+    };
+  });
+})(window.WW);
+
+// ---- wallpaper/scenes/farm.js
+'use strict';
+/*
+ * Farm in summer seen from above: a patchwork of fields, a fenced pasture in the largest free area
+ * with cows and sheep, chickens around the farmhouse and barn, and a tractor working a field.
+ * Trees and hedges grow where the desktop icons are. At night the farmhouse windows and the yard
+ * lamp glow and fireflies dance over the pasture.
+ */
+(function (WW) {
+  const CROPS = [
+    { base: '#d9b44a', row: 'rgba(160,120,30,0.35)' }, // wheat
+    { base: '#7cae4c', row: 'rgba(60,110,40,0.4)' }, // young crops
+    { base: '#8b6a45', row: 'rgba(90,60,35,0.45)' }, // ploughed
+    { base: '#a7c957', row: 'rgba(110,150,50,0.4)' }, // hay
+    { base: '#c9a3d8', row: 'rgba(120,80,150,0.35)' }, // lavender
+  ];
+
+  WW.scene('farm', (env) => {
+    let W = 0, H = 0;
+    let bg = null;
+    let pasture = null;
+    let yard = null;
+    let blockers = [];
+    let animals = null;
+    let chickens = null;
+    let fireflies = null;
+    let tractor = null;
+    let fields = [];
+    const forest = WW.Forest({ palette: 'summer', types: { oak: 3, fruit: 3, poplar: 2, bush: 3 }, size: [28, 60] });
+    const rand = Math.random;
+
+    const inPasture = (x, y, k = 1) => {
+      const dx = (x - pasture.cx) / (pasture.rx * k), dy = (y - pasture.cy) / (pasture.ry * k);
+      return dx * dx + dy * dy < 1;
+    };
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      c.fillStyle = '#7fb24f';
+      c.fillRect(0, 0, W, H);
+      // Fields on a grid; hedgerows and dirt tracks between them.
+      const r = WW.rng(15);
+      fields = [];
+      c.save();
+      c.translate(W / 2, H / 2);
+      const fw = 240, fh = 170;
+      for (let gy = -H / 2 - fh; gy < H / 2 + fh; gy += fh) {
+        for (let gx = -W / 2 - fw; gx < W / 2 + fw; gx += fw) {
+          const crop = WW.pick(r, CROPS);
+          const x = gx + 6, y = gy + 6, w = fw - 12, h = fh - 12;
+          c.fillStyle = crop.base;
+          c.fillRect(x, y, w, h);
+          c.strokeStyle = crop.row;
+          c.lineWidth = 1.5;
+          const vertical = r() < 0.5;
+          c.beginPath();
+          if (vertical) for (let i = 4; i < w; i += 7) { c.moveTo(x + i, y); c.lineTo(x + i, y + h); }
+          else for (let i = 4; i < h; i += 7) { c.moveTo(x, y + i); c.lineTo(x + w, y + i); }
+          c.stroke();
+          fields.push({ x: x + W / 2, y: y + H / 2, w, h, vertical });
+        }
+      }
+      // Dirt tracks
+      c.strokeStyle = '#c8a97a';
+      c.lineWidth = 7;
+      for (let gx = -W / 2 - fw; gx < W / 2 + fw; gx += fw * 2) {
+        c.beginPath();
+        c.moveTo(gx, -H);
+        c.lineTo(gx, H);
+        c.stroke();
+      }
+      c.restore();
+      WW.speckle(c, W, H, 5, { dark: [40, 60, 20, 0.1], light: [255, 250, 210, 0.12] });
+      // Pasture: grass with a wooden fence.
+      c.fillStyle = '#8cc35c';
+      c.beginPath();
+      c.ellipse(pasture.cx, pasture.cy, pasture.rx, pasture.ry, 0, 0, Math.PI * 2);
+      c.fill();
+      for (let i = 0; i < pasture.rx * pasture.ry / 30; i++) {
+        const a = r() * Math.PI * 2, d = Math.sqrt(r());
+        c.fillStyle = r() < 0.92 ? 'rgba(70,130,40,0.4)' : WW.pick(r, ['#fff', '#ffe066']);
+        c.fillRect(pasture.cx + Math.cos(a) * pasture.rx * d, pasture.cy + Math.sin(a) * pasture.ry * d, 1.5, 1.5);
+      }
+      c.strokeStyle = '#7a5532';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.ellipse(pasture.cx, pasture.cy, pasture.rx, pasture.ry, 0, 0, Math.PI * 2);
+      c.stroke();
+      c.fillStyle = '#5e3f22';
+      for (let i = 0; i < 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        c.fillRect(pasture.cx + Math.cos(a) * pasture.rx - 1.5, pasture.cy + Math.sin(a) * pasture.ry - 1.5, 3, 3);
+      }
+      // Water trough
+      c.fillStyle = '#6b4a2f';
+      c.fillRect(pasture.cx - 22, pasture.cy + pasture.ry * 0.5, 44, 10);
+      c.fillStyle = '#5aa7c4';
+      c.fillRect(pasture.cx - 20, pasture.cy + pasture.ry * 0.5 + 2, 40, 6);
+      // Yard: gravel square next to the pasture.
+      c.fillStyle = '#d7c6a3';
+      c.beginPath();
+      c.roundRect(yard.x - 70, yard.y - 50, 140, 110, 14);
+      c.fill();
+    }
+
+    function chooseYard() {
+      // Next to the pasture, on the side with more room and no icons.
+      const cands = [
+        { x: pasture.cx - pasture.rx - 90, y: pasture.cy }, { x: pasture.cx + pasture.rx + 90, y: pasture.cy },
+        { x: pasture.cx, y: pasture.cy - pasture.ry - 70 }, { x: pasture.cx, y: pasture.cy + pasture.ry + 70 },
+      ].filter((p) => p.x > 80 && p.x < W - 80 && p.y > 70 && p.y < H - 70);
+      let best = cands[0] || { x: pasture.cx, y: pasture.cy - pasture.ry - 70 };
+      let bestHit = Infinity;
+      for (const p of cands) {
+        const box = { x: p.x - 80, y: p.y - 60, w: 160, h: 130 };
+        const hit = blockers.filter((b) => WW.overlap(b, box)).length;
+        if (hit < bestHit) { bestHit = hit; best = p; }
+      }
+      return best;
+    }
+
+    function drawBuildings(ctx) {
+      const { x, y } = yard;
+      // Barn: red with a grey roof ridge.
+      ctx.fillStyle = 'rgba(40,60,20,0.3)';
+      ctx.fillRect(x - 62 + 6, y - 44 + 6, 56, 44);
+      ctx.fillStyle = '#b23a2e';
+      ctx.fillRect(x - 62, y - 44, 56, 44);
+      ctx.fillStyle = '#8e2b22';
+      ctx.fillRect(x - 62, y - 22, 56, 22);
+      ctx.fillStyle = '#d9d9d9';
+      ctx.fillRect(x - 62, y - 23, 56, 2);
+      ctx.fillStyle = '#f2efe6';
+      ctx.fillRect(x - 44, y - 2, 20, 6);
+      // Farmhouse: white walls, orange tiles.
+      ctx.fillStyle = 'rgba(40,60,20,0.3)';
+      ctx.fillRect(x + 8 + 6, y - 30 + 6, 52, 36);
+      ctx.fillStyle = '#e07a3f';
+      ctx.fillRect(x + 8, y - 30, 52, 18);
+      ctx.fillStyle = '#c4612c';
+      ctx.fillRect(x + 8, y - 12, 52, 18);
+      ctx.fillStyle = '#f4f1ea';
+      ctx.fillRect(x + 8, y + 6, 52, 8);
+      ctx.fillStyle = '#5d6b80';
+      for (let i = 0; i < 3; i++) ctx.fillRect(x + 14 + i * 16, y + 7.5, 6, 5);
+      // Hay bales
+      ctx.fillStyle = '#e3c35a';
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(x - 50 + i * 13, y + 40, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    function drawCow(ctx, a) {
+      const step = a.moving ? Math.sin(a.t * 6) * 1.2 : 0;
+      const head = a.moving ? 0 : 3 + Math.sin(a.t * 0.7) * 1.5;
+      ctx.fillStyle = 'rgba(30,50,20,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(a.x + 4, a.y + 1, 14, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (a.kind === 'sheep') {
+        ctx.fillStyle = '#2b2b2b';
+        ctx.fillRect(a.x - 5 + step, a.y - 5, 1.6, 5);
+        ctx.fillRect(a.x + 4 - step, a.y - 5, 1.6, 5);
+        ctx.fillStyle = '#f4f1ea';
+        for (const [dx, dy] of [[-4, -8], [0, -10], [4, -8], [0, -7], [-2, -11], [3, -11]]) {
+          ctx.beginPath();
+          ctx.arc(a.x + dx, a.y + dy, 4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#2b2b2b';
+        ctx.beginPath();
+        ctx.ellipse(a.x + a.dir * 8, a.y - 9 + head * 0.6, 3, 2.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        return;
+      }
+      ctx.fillStyle = '#3a3a3a';
+      for (const lx of [-8, -4, 5, 9]) ctx.fillRect(a.x + lx * a.dir + (lx < 0 ? step : -step), a.y - 7, 2, 7);
+      ctx.fillStyle = a.kind === 'brown' ? '#8d5a3b' : '#f6f4ef';
+      ctx.beginPath();
+      ctx.roundRect(a.x - 12, a.y - 15, 24, 10, 5);
+      ctx.fill();
+      if (a.kind !== 'brown') {
+        ctx.fillStyle = '#2b2b2b';
+        ctx.beginPath();
+        ctx.ellipse(a.x - 4, a.y - 11, 4, 2.5, 0.3, 0, Math.PI * 2);
+        ctx.ellipse(a.x + 5, a.y - 9, 3, 2, -0.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = a.kind === 'brown' ? '#7a4b30' : '#f6f4ef';
+      ctx.beginPath();
+      ctx.ellipse(a.x + a.dir * 14, a.y - 12 + head, 4.5, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f2b8b0';
+      ctx.beginPath();
+      ctx.ellipse(a.x + a.dir * 17, a.y - 11.5 + head, 2, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function drawChicken(ctx, a) {
+      const peck = a.moving ? 0 : Math.max(0, Math.sin(a.t * 5)) * 2;
+      ctx.fillStyle = 'rgba(30,50,20,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(a.x + 1, a.y + 1, 3.5, 1.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = a.color;
+      ctx.beginPath();
+      ctx.ellipse(a.x, a.y - 3, 3.5, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(a.x + a.dir * 3, a.y - 5 + peck, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e63946';
+      ctx.fillRect(a.x + a.dir * 3 - 0.5, a.y - 7.5 + peck, 1, 1.5);
+      ctx.fillStyle = '#f4a261';
+      ctx.fillRect(a.x + a.dir * 4.6, a.y - 5 + peck, 1.4, 1);
+    }
+
+    function drawTractor(ctx, t) {
+      ctx.save();
+      ctx.translate(t.x, t.y);
+      ctx.rotate(t.angle);
+      ctx.fillStyle = 'rgba(30,50,20,0.3)';
+      ctx.fillRect(-12, -6, 30, 16);
+      ctx.fillStyle = '#222';
+      ctx.fillRect(-12, -10, 9, 4);
+      ctx.fillRect(-12, 6, 9, 4);
+      ctx.fillRect(5, -8, 6, 3);
+      ctx.fillRect(5, 5, 6, 3);
+      ctx.fillStyle = '#2d8a3e';
+      ctx.fillRect(-10, -6, 24, 12);
+      ctx.fillStyle = '#e9c46a';
+      ctx.fillRect(-9, -5, 8, 10);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(-8, -4, 6, 8);
+      ctx.restore();
+    }
+
+    function setup() {
+      pasture = WW.largestEllipse(W, H, blockers, { aspect: 1.5, max: Math.min(W, H) * 0.26 });
+      yard = chooseYard();
+      paintBackground();
+      const inside = (x, y) => inPasture(x, y, 0.9);
+      animals = WW.Wanderers(Math.round(WW.clamp(pasture.rx * pasture.ry / 3500, 5, 14)), (i) => ({ kind: i % 3 === 0 ? 'sheep' : i % 3 === 1 ? 'cow' : (rand() < 0.5 ? 'brown' : 'cow') }), { area: inside, speed: [6, 12], pause: [4, 12], W, H });
+      chickens = WW.Wanderers(7, () => ({ color: WW.pick(rand, ['#ffffff', '#c47a3d', '#e0c28c']) }), { area: (x, y) => Math.abs(x - yard.x) < 75 && Math.abs(y - yard.y - 20) < 45 && !(y < yard.y + 16 && Math.abs(x - yard.x) < 64), speed: [15, 28], pause: [0.5, 3], W, H });
+      fireflies = WW.Fireflies(30, W, H, (x, y) => inPasture(x, y, 1.1));
+      // A tractor ploughing the free field closest to the middle, row by row.
+      const field = fields.filter((f) => f.x > 20 && f.y > 20 && f.x + f.w < W - 20 && f.y + f.h < H - 20 && !blockers.some((b) => WW.overlap(b, f)) && !inPasture(f.x + f.w / 2, f.y + f.h / 2, 1.3))
+        .sort((a, b) => Math.hypot(a.x - W / 2, a.y - H / 2) - Math.hypot(b.x - W / 2, b.y - H / 2))[0];
+      tractor = field ? { field, row: 0, k: 0, x: field.x, y: field.y, angle: 0 } : null;
+    }
+
+    function updateTractor(dt) {
+      if (!tractor) return;
+      const f = tractor.field;
+      const rows = Math.floor(f.h / 18);
+      tractor.k += (dt * 22) / f.w;
+      if (tractor.k >= 1) {
+        tractor.k = 0;
+        tractor.row = (tractor.row + 1) % rows;
+      }
+      const forward = tractor.row % 2 === 0;
+      const k = forward ? tractor.k : 1 - tractor.k;
+      tractor.x = f.x + 10 + k * (f.w - 20);
+      tractor.y = f.y + 12 + tractor.row * 18;
+      tractor.angle = forward ? 0 : Math.PI;
+    }
+
+    return {
+      resize(w, h) {
+        W = w; H = h;
+        blockers = forest.blockers(10);
+        setup();
+      },
+
+      icons(list) {
+        forest.setIcons(list);
+        blockers = forest.blockers(10);
+        const next = WW.largestEllipse(W, H, blockers, { aspect: 1.5, max: Math.min(W, H) * 0.26 });
+        if (!pasture || Math.abs(next.cx - pasture.cx) > 30 || Math.abs(next.cy - pasture.cy) > 30 || Math.abs(next.rx - pasture.rx) > 30) setup();
+      },
+
+      lights(time, level) {
+        const ctx = env.ctx;
+        WW.glow(ctx, yard.x + 34, yard.y + 22, 70, [255, 200, 120], 0.35 * level);
+        ctx.fillStyle = `rgba(255,214,130,${level})`;
+        for (let i = 0; i < 3; i++) ctx.fillRect(yard.x + 14 + i * 16, yard.y + 7.5, 6, 5);
+        WW.glow(ctx, yard.x - 34, yard.y + 8, 55, [255, 220, 160], 0.3 * level);
+        WW.glow(ctx, yard.x - 34, yard.y + 4, 6, [255, 240, 200], 0.9 * level);
+        if (tractor) WW.glow(ctx, tractor.x + Math.cos(tractor.angle) * 20, tractor.y, 30, [255, 245, 210], 0.4 * level);
+        fireflies.draw(ctx, time, level);
+      },
+
+      frame(dt, time) {
+        const ctx = env.ctx;
+        forest.update(dt);
+        animals.update(dt);
+        chickens.update(dt);
+        fireflies.update(dt);
+        updateTractor(dt);
+
+        ctx.drawImage(bg.canvas, 0, 0, W, H);
+        if (tractor) {
+          // Freshly ploughed strip behind the tractor.
+          const f = tractor.field;
+          ctx.fillStyle = 'rgba(110,80,50,0.55)';
+          for (let r = 0; r < tractor.row; r++) ctx.fillRect(f.x + 4, f.y + 5 + r * 18, f.w - 8, 14);
+          const forward = tractor.row % 2 === 0;
+          const x0 = forward ? f.x + 4 : tractor.x, x1 = forward ? tractor.x : f.x + f.w - 4;
+          ctx.fillRect(x0, f.y + 5 + tractor.row * 18, Math.max(0, x1 - x0), 14);
+        }
+
+        const trees = forest.items();
+        for (const it of trees) forest.drawShadow(ctx, it, 'summer', env.dpr);
+        const items = trees.map((it) => ({ y: it.y, draw: () => forest.drawTree(ctx, it, 'summer', env.dpr) }));
+        for (const a of animals.list) items.push({ y: a.y, draw: () => WW.scaled(ctx, a.x, a.y, 1.5, () => drawCow(ctx, a)) });
+        for (const a of chickens.list) items.push({ y: a.y, draw: () => WW.scaled(ctx, a.x, a.y, 1.4, () => drawChicken(ctx, a)) });
+        items.push({ y: yard.y + 10, draw: () => drawBuildings(ctx) });
+        if (tractor) items.push({ y: tractor.y, draw: () => WW.scaled(ctx, tractor.x, tractor.y, 1.3, () => drawTractor(ctx, tractor)) });
+        items.sort((a, b) => a.y - b.y);
+        for (const it of items) it.draw();
+      },
+    };
+  });
+})(window.WW);
+
+// ---- wallpaper/scenes/forest.js
+'use strict';
+/*
+ * Summer forest with a clearing, seen from above. Trees cover the screen; where the desktop icons
+ * are the forest is densest, and the largest free area is a sunny clearing with a small pond
+ * where deer graze and rabbits hop. Birds fly over the treetops; at night fireflies glow in the
+ * clearing.
+ */
+(function (WW) {
+  WW.scene('forest', (env) => {
+    let W = 0, H = 0;
+    let bg = null;
+    let woods = null; // the static background forest
+    let clearing = null;
+    let blockers = [];
+    let deer = null;
+    let rabbits = null;
+    let fireflies = null;
+    let birds = [];
+    const forest = WW.Forest({ palette: 'summer', types: { oak: 4, spruce: 3, fir: 2, poplar: 2, bush: 2 }, size: [34, 70], density: 1.2 });
+    const rand = Math.random;
+
+    const inClearing = (x, y, k = 1) => {
+      const dx = (x - clearing.cx) / (clearing.rx * k), dy = (y - clearing.cy) / (clearing.ry * k);
+      return dx * dx + dy * dy < 1;
+    };
+    const pond = () => ({ x: clearing.cx + clearing.rx * 0.35, y: clearing.cy + clearing.ry * 0.15, rx: clearing.rx * 0.22, ry: clearing.ry * 0.2 });
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      c.fillStyle = '#35602f';
+      c.fillRect(0, 0, W, H);
+      WW.speckle(c, W, H, 41, { dark: [15, 40, 15, 0.25], light: [90, 140, 60, 0.18], count: 1.4 });
+      // Clearing: sunny grass with a soft edge.
+      c.save();
+      c.filter = 'blur(18px)';
+      c.fillStyle = '#88bf63';
+      c.beginPath();
+      c.ellipse(clearing.cx, clearing.cy, clearing.rx * 1.08, clearing.ry * 1.08, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+      const r = WW.rng(4);
+      for (let i = 0; i < clearing.rx * clearing.ry / 25; i++) {
+        const a = r() * Math.PI * 2, d = Math.sqrt(r());
+        const x = clearing.cx + Math.cos(a) * clearing.rx * d, y = clearing.cy + Math.sin(a) * clearing.ry * d;
+        c.fillStyle = r() < 0.9 ? 'rgba(60,120,40,0.35)' : WW.pick(r, ['#fff', '#ffe066', '#ff8fab', '#c77dff']);
+        c.fillRect(x, y, 1.5, 1.5);
+      }
+      // Pond
+      const p = pond();
+      c.fillStyle = '#3d6b3a';
+      c.beginPath();
+      c.ellipse(p.x, p.y, p.rx + 5, p.ry + 4, 0, 0, Math.PI * 2);
+      c.fill();
+      const g = c.createRadialGradient(p.x - p.rx * 0.3, p.y - p.ry * 0.3, 2, p.x, p.y, p.rx);
+      g.addColorStop(0, '#6fb6c9');
+      g.addColorStop(1, '#2f7186');
+      c.fillStyle = g;
+      c.beginPath();
+      c.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, Math.PI * 2);
+      c.fill();
+      // Water lilies
+      for (let i = 0; i < 6; i++) {
+        const x = p.x + (r() - 0.5) * p.rx * 1.2, y = p.y + (r() - 0.5) * p.ry * 1.1;
+        c.fillStyle = '#4d9a46';
+        c.beginPath();
+        c.arc(x, y, 4 + r() * 3, 0.3, Math.PI * 2);
+        c.lineTo(x, y);
+        c.fill();
+        if (r() < 0.5) {
+          c.fillStyle = '#ffd6e5';
+          c.beginPath();
+          c.arc(x + 1, y - 1, 2, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+    }
+
+    /** Trees everywhere outside the clearing and the icon forests, painted once into a layer. */
+    function paintWoods() {
+      woods = WW.layer(W, H, env.dpr);
+      const c = woods.ctx;
+      const r = WW.rng(77);
+      const trees = [];
+      const step = 30;
+      for (let y = -10; y < H + 50; y += step * 0.8) {
+        for (let x = -10; x < W + 20; x += step) {
+          const px = x + (r() - 0.5) * step, py = y + (r() - 0.5) * step;
+          if (inClearing(px, py, 1.05)) continue;
+          if (blockers.some((b) => WW.inside(b, px, py))) continue;
+          trees.push({ x: px, y: py, size: 40 + r() * 34, type: WW.pick(r, ['oak', 'oak', 'spruce', 'fir', 'poplar']), variant: Math.floor(r() * 6) });
+        }
+      }
+      trees.sort((a, b) => a.y - b.y);
+      for (const t of trees) forest.drawShadow(c, { tree: t, scale: 1 }, 'summer', env.dpr);
+      for (const t of trees) forest.drawTree(c, { tree: t, scale: 1 }, 'summer', env.dpr);
+    }
+
+    function drawDeer(ctx, a) {
+      const step = a.moving ? Math.sin(a.t * 8) * 1.5 : 0;
+      const head = a.moving ? 0 : Math.sin(a.t * 0.8) * 2 + 3; // grazing: head down
+      ctx.fillStyle = 'rgba(20,40,15,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(a.x + 4, a.y + 1, 12, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#6b4226';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (const lx of [-6, -3, 4, 7]) {
+        ctx.moveTo(a.x + lx * a.dir, a.y - 8);
+        ctx.lineTo(a.x + lx * a.dir + (lx < 0 ? step : -step), a.y);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#a5683a';
+      ctx.beginPath();
+      ctx.ellipse(a.x, a.y - 10, 10, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f3e3cf';
+      ctx.beginPath();
+      ctx.arc(a.x - a.dir * 9.5, a.y - 11, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#a5683a';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(a.x + a.dir * 7, a.y - 12);
+      ctx.lineTo(a.x + a.dir * 11, a.y - 18 + head);
+      ctx.stroke();
+      ctx.fillStyle = '#9a5f34';
+      ctx.beginPath();
+      ctx.ellipse(a.x + a.dir * 13, a.y - 18 + head, 3.6, 2.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (a.stag) {
+        ctx.strokeStyle = '#d9c3a0';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(a.x + a.dir * 12, a.y - 20 + head);
+        ctx.lineTo(a.x + a.dir * 10, a.y - 27 + head);
+        ctx.lineTo(a.x + a.dir * 7, a.y - 29 + head);
+        ctx.moveTo(a.x + a.dir * 10, a.y - 25 + head);
+        ctx.lineTo(a.x + a.dir * 14, a.y - 28 + head);
+        ctx.stroke();
+      }
+    }
+
+    function drawRabbit(ctx, a) {
+      const hop = a.moving ? Math.abs(Math.sin(a.t * 10)) * 4 : 0;
+      ctx.fillStyle = 'rgba(20,40,15,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(a.x + 2, a.y + 1, 6, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const y = a.y - hop;
+      ctx.fillStyle = '#9c8466';
+      ctx.beginPath();
+      ctx.ellipse(a.x, y - 4, 5.5, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(a.x + a.dir * 5, y - 7, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(a.x + a.dir * 4.5 - 0.8, y - 14, 1.6, 6);
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(a.x - a.dir * 5.5, y - 4, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function setup() {
+      clearing = WW.largestEllipse(W, H, blockers, { aspect: 1.4, max: Math.min(W, H) * 0.32 });
+      paintBackground();
+      paintWoods();
+      const p = pond();
+      const meadow = (x, y) => inClearing(x, y, 0.85) && ((x - p.x) / (p.rx + 14)) ** 2 + ((y - p.y) / (p.ry + 14)) ** 2 > 1;
+      deer = WW.Wanderers(4, (i) => ({ stag: i === 0 }), { area: meadow, speed: [10, 18], pause: [3, 9], W, H });
+      rabbits = WW.Wanderers(3, () => ({}), { area: meadow, speed: [20, 35], pause: [1, 5], W, H });
+      fireflies = WW.Fireflies(35, W, H, (x, y) => inClearing(x, y, 1.1));
+    }
+
+    return {
+      resize(w, h) {
+        W = w; H = h;
+        blockers = forest.blockers(10);
+        setup();
+      },
+
+      icons(list) {
+        forest.setIcons(list);
+        blockers = forest.blockers(10);
+        const next = WW.largestEllipse(W, H, blockers, { aspect: 1.4, max: Math.min(W, H) * 0.32 });
+        if (!clearing || Math.abs(next.cx - clearing.cx) > 30 || Math.abs(next.cy - clearing.cy) > 30 || Math.abs(next.rx - clearing.rx) > 30) setup();
+        else paintWoods();
+      },
+
+      lights(time, level) {
+        fireflies.draw(env.ctx, time, level);
+      },
+
+      frame(dt, time) {
+        const ctx = env.ctx;
+        forest.update(dt);
+        deer.update(dt);
+        rabbits.update(dt);
+        fireflies.update(dt);
+        if (birds.length < 3 && rand() < dt * 0.05) {
+          const dir = rand() < 0.5 ? 1 : -1;
+          const y = rand() * H;
+          for (let i = 0; i < 1 + Math.floor(rand() * 4); i++) birds.push({ x: dir > 0 ? -30 - i * 18 : W + 30 + i * 18, y: y + (i % 2 ? 1 : -1) * i * 10, dir });
+        }
+        for (const b of birds) b.x += b.dir * 60 * dt;
+        birds = birds.filter((b) => b.x > -120 && b.x < W + 120);
+
+        ctx.drawImage(bg.canvas, 0, 0, W, H);
+        // Sunlight flecks drifting over the clearing.
+        const p = pond();
+        ctx.fillStyle = WW.radial(ctx, p.x - p.rx * 0.2 + Math.sin(time * 0.6) * 4, p.y - p.ry * 0.3, p.rx * 0.5, [255, 255, 255, 0.18]);
+        ctx.fillRect(p.x - p.rx, p.y - p.ry, p.rx * 2, p.ry * 2);
+
+        const items = [];
+        for (const a of deer.list) items.push({ y: a.y, draw: () => WW.scaled(ctx, a.x, a.y, 1.6, () => drawDeer(ctx, a)) });
+        for (const a of rabbits.list) items.push({ y: a.y, draw: () => WW.scaled(ctx, a.x, a.y, 1.4, () => drawRabbit(ctx, a)) });
+        items.sort((a, b) => a.y - b.y);
+        for (const it of items) it.draw();
+
+        ctx.drawImage(woods.canvas, 0, 0, W, H);
+        const trees = forest.items();
+        for (const it of trees) forest.drawShadow(ctx, it, 'summer', env.dpr);
+        trees.sort((a, b) => a.y - b.y);
+        for (const it of trees) forest.drawTree(ctx, it, 'summer', env.dpr);
+        for (const b of birds) WW.drawBird(ctx, b.x, b.y, b.dir > 0 ? 0 : Math.PI, time + b.y, '#3a3a3a', 1.1);
+      },
+    };
+  });
+})(window.WW);
+
 // ---- wallpaper/scenes/lake.js
 'use strict';
 /*
@@ -832,35 +2023,9 @@
     /** Radius of the wobbly shore at angle a, as a factor of the ellipse. */
     const shore = (a, seed) => 1 + 0.06 * Math.sin(a * 3 + seed) + 0.04 * Math.sin(a * 5 + seed * 2) + 0.025 * Math.sin(a * 9 + seed * 3);
 
-    function fits(cx, cy, rx, ry) {
-      if (cx - rx < 30 || cx + rx > W - 30 || cy - ry < 30 || cy + ry > H - 30) return false;
-      for (const b of blockers) {
-        // Nearest point of the rectangle to the centre, in ellipse units.
-        const px = WW.clamp(cx, b.x, b.x + b.w), py = WW.clamp(cy, b.y, b.y + b.h);
-        const dx = (px - cx) / rx, dy = (py - cy) / ry;
-        if (dx * dx + dy * dy < 1.25) return false;
-      }
-      return true;
-    }
-
     /** Largest ellipse (wider than high) that stays clear of the forests. */
     function findLake() {
-      let best = null;
-      const maxS = Math.min(W / 3.4, H / 2.3);
-      for (let gy = 0; gy <= 10; gy++) {
-        for (let gx = 0; gx <= 14; gx++) {
-          const cx = W * (0.15 + 0.7 * gx / 14), cy = H * (0.2 + 0.6 * gy / 10);
-          let lo = 0, hi = maxS;
-          for (let i = 0; i < 12; i++) {
-            const mid = (lo + hi) / 2;
-            if (fits(cx, cy, mid * 1.6, mid)) lo = mid; else hi = mid;
-          }
-          const score = lo - Math.hypot(cx - W / 2, cy - H / 2) * 0.03;
-          if (!best || score > best.score) best = { cx, cy, s: lo, score };
-        }
-      }
-      const s = Math.max(best.s, 70);
-      return { cx: best.cx, cy: best.cy, rx: s * 1.6, ry: s, seed: 1.7 };
+      return { ...WW.largestEllipse(W, H, blockers, { aspect: 1.6, max: Math.min(W / 3.4, H / 2.3) }), seed: 1.7 };
     }
 
     function lakePath(ctx, k = 1) {
@@ -1220,6 +2385,178 @@
         if (snowman && snowman.x < W - 20 && snowman.y > 40) items.push({ y: snowman.y, draw: () => drawSnowman(ctx, snowman.x, snowman.y) });
         items.sort((a, b) => a.y - b.y);
         for (const it of items) it.draw();
+      },
+    };
+  });
+})(window.WW);
+
+// ---- wallpaper/scenes/meadow.js
+'use strict';
+/*
+ * Summer meadow full of flowers, seen from above. Trees and flowering bushes grow where the desktop
+ * icons are; butterflies flutter over the meadow, rabbits hop about, the wind brushes over the
+ * grass. On summer nights fireflies glow.
+ */
+(function (WW) {
+  const FLOWERS = ['#ffffff', '#ffe066', '#ff8fab', '#c77dff', '#4cc9f0', '#ff595e', '#ffca3a'];
+  const WINGS = [['#ff9f1c', '#2b2d42'], ['#ffffff', '#c9d6df'], ['#ffd60a', '#3a3a3a'], ['#4cc9f0', '#1d3557'], ['#ff70a6', '#6a0572']];
+
+  WW.scene('meadow', (env) => {
+    let W = 0, H = 0;
+    let bg = null;
+    let blockers = [];
+    let butterflies = [];
+    let rabbits = null;
+    let fireflies = null;
+    const forest = WW.Forest({ palette: 'summer', types: { oak: 4, fruit: 3, poplar: 2, bush: 4 }, size: [28, 62] });
+    const rand = Math.random;
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      const g = c.createLinearGradient(0, 0, W * 0.3, H);
+      g.addColorStop(0, '#8cc66b');
+      g.addColorStop(1, '#6eaa52');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      WW.speckle(c, W, H, 31, { dark: [40, 90, 30, 0.12], light: [190, 230, 140, 0.18], count: 1.5 });
+      const r = WW.rng(8);
+      // Blades of grass.
+      for (let i = 0; i < (W * H) / 90; i++) {
+        const x = r() * W, y = r() * H;
+        c.strokeStyle = r() < 0.5 ? 'rgba(60,120,40,0.35)' : 'rgba(170,215,120,0.35)';
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + (r() - 0.5) * 3, y - 3 - r() * 4);
+        c.stroke();
+      }
+      // Flower patches: many small dots of one or two colours.
+      for (let p = 0; p < (W * H) / 26000; p++) {
+        const px = r() * W, py = r() * H, rad = 20 + r() * 70;
+        const col = WW.pick(r, FLOWERS), col2 = WW.pick(r, FLOWERS);
+        for (let i = 0; i < rad * 1.6; i++) {
+          const a = r() * Math.PI * 2, d = Math.sqrt(r()) * rad;
+          const x = px + Math.cos(a) * d, y = py + Math.sin(a) * d * 0.7;
+          c.fillStyle = r() < 0.75 ? col : col2;
+          c.beginPath();
+          c.arc(x, y, 1.3 + r() * 1.4, 0, Math.PI * 2);
+          c.fill();
+          if (r() < 0.3) {
+            c.fillStyle = '#ffd23f';
+            c.fillRect(x - 0.5, y - 0.5, 1, 1);
+          }
+        }
+      }
+    }
+
+    function makeButterflies() {
+      butterflies = [];
+      const n = Math.round(WW.clamp((W * H) / 90000, 8, 22));
+      for (let i = 0; i < n; i++) {
+        butterflies.push({ x: rand() * W, y: rand() * H, a: rand() * 6.28, v: 25 + rand() * 25, wing: WW.pick(rand, WINGS), ph: rand() * 6, size: 1.3 + rand() * 0.7 });
+      }
+    }
+
+    function drawButterfly(ctx, b, time) {
+      const flap = Math.abs(Math.sin(time * 14 + b.ph));
+      const s = b.size;
+      ctx.fillStyle = 'rgba(30,60,20,0.18)';
+      ctx.beginPath();
+      ctx.ellipse(b.x + 12, b.y + 10, 4 * s, 2 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.a + Math.PI / 2);
+      ctx.fillStyle = b.wing[0];
+      for (const side of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(side * 3.5 * s * flap, -1.5 * s, 3.6 * s * flap + 0.4, 3 * s, side * 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(side * 2.6 * s * flap, 2.5 * s, 2.4 * s * flap + 0.3, 2.2 * s, side * -0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = b.wing[1];
+      ctx.fillRect(-0.6 * s, -3 * s, 1.2 * s, 6 * s);
+      ctx.restore();
+    }
+
+    function drawRabbit(ctx, a, time) {
+      const hop = a.moving ? Math.abs(Math.sin(a.t * 10)) * 4 : 0;
+      ctx.fillStyle = 'rgba(30,60,20,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(a.x + 2, a.y + 1, 6, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const y = a.y - hop;
+      ctx.fillStyle = a.color;
+      ctx.beginPath();
+      ctx.ellipse(a.x, y - 4, 5.5, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(a.x + a.dir * 5, y - 7, 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(a.x + a.dir * 4.5 - 0.8, y - 14, 1.6, 6);
+      ctx.fillRect(a.x + a.dir * 6 - 0.8, y - 13, 1.6, 5);
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(a.x - a.dir * 5.5, y - 4, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const free = (x, y) => !blockers.some((b) => WW.inside(b, x, y));
+
+    return {
+      resize(w, h) {
+        W = w; H = h;
+        paintBackground();
+        blockers = forest.blockers(10);
+        makeButterflies();
+        rabbits = WW.Wanderers(Math.round(WW.clamp(W / 400, 3, 7)), () => ({ color: WW.pick(rand, ['#a38b6d', '#8c7457', '#d9cbb5']) }), { area: free, speed: [20, 35], pause: [1, 6], W, H });
+        fireflies = WW.Fireflies(40, W, H, free);
+      },
+
+      icons(list) {
+        forest.setIcons(list);
+        blockers = forest.blockers(10);
+      },
+
+      lights(time, level) {
+        fireflies.draw(env.ctx, time, level);
+      },
+
+      frame(dt, time) {
+        const ctx = env.ctx;
+        forest.update(dt);
+        rabbits.update(dt);
+        fireflies.update(dt);
+        for (const b of butterflies) {
+          b.a += (Math.sin(time * 0.7 + b.ph) * 1.6 + (rand() - 0.5) * 2) * dt;
+          b.x += Math.cos(b.a) * b.v * dt;
+          b.y += Math.sin(b.a) * b.v * dt;
+          if (b.x < -20) b.x = W + 20;
+          if (b.x > W + 20) b.x = -20;
+          if (b.y < -20) b.y = H + 20;
+          if (b.y > H + 20) b.y = -20;
+        }
+
+        ctx.drawImage(bg.canvas, 0, 0, W, H);
+        // Wind running over the grass: a light band drifting across.
+        const wx = ((time * 40) % (W + 600)) - 300;
+        const g = ctx.createLinearGradient(wx - 200, 0, wx + 200, H * 0.3);
+        g.addColorStop(0, 'rgba(220,255,180,0)');
+        g.addColorStop(0.5, 'rgba(220,255,180,0.10)');
+        g.addColorStop(1, 'rgba(220,255,180,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+
+        const trees = forest.items();
+        for (const it of trees) forest.drawShadow(ctx, it, 'summer', env.dpr);
+        const items = trees.map((it) => ({ y: it.y, draw: () => forest.drawTree(ctx, it, 'summer', env.dpr) }));
+        for (const a of rabbits.list) items.push({ y: a.y, draw: () => WW.scaled(ctx, a.x, a.y, 1.5, () => drawRabbit(ctx, a, time)) });
+        items.sort((a, b) => a.y - b.y);
+        for (const it of items) it.draw();
+        for (const b of butterflies) drawButterfly(ctx, b, time);
       },
     };
   });
@@ -1650,6 +2987,380 @@
         for (const it of items) it.draw();
 
         drawLift(ctx, time);
+      },
+    };
+  });
+})(window.WW);
+
+// ---- wallpaper/scenes/underwater.js
+'use strict';
+/*
+ * Underwater world, seen from the side. Coral reefs with swaying seaweed grow where the desktop
+ * icons are; fish swim in schools and alone and steer around the reefs, jellyfish pulse up and
+ * down, a turtle passes now and then, bubbles rise and sunbeams flicker from the surface. At night
+ * the water gets dark and jellyfish and plankton glow.
+ */
+(function (WW) {
+  const FISH = [['#ff9f1c', '#ffffff'], ['#ffd60a', '#3a86ff'], ['#4cc9f0', '#f72585'], ['#ff595e', '#ffca3a'], ['#8338ec', '#ffbe0b'], ['#06d6a0', '#073b4c']];
+  const CORALS = ['#ff6b6b', '#ff9f80', '#f9c74f', '#c77dff', '#ff70a6', '#f3722c'];
+
+  // Reef painters for the forest: branching coral, brain coral, sea fan, sponge.
+  WW.painters.coral = (ctx, s, r) => {
+    const col = WW.pick(r, CORALS);
+    ctx.strokeStyle = col;
+    ctx.lineCap = 'round';
+    const branch = (x, y, a, len, w, d) => {
+      const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+      if (d > 0) {
+        branch(x2, y2, a - 0.4 - r() * 0.3, len * 0.72, w * 0.75, d - 1);
+        branch(x2, y2, a + 0.4 + r() * 0.3, len * 0.72, w * 0.75, d - 1);
+      }
+    };
+    branch(0, 0, -Math.PI / 2, s * 0.3, s * 0.08, 3);
+  };
+  WW.painters.brain = (ctx, s, r) => {
+    const col = WW.pick(r, ['#e9c46a', '#f4a261', '#90be6d', '#f28482']);
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.ellipse(0, -s * 0.18, s * 0.32, s * 0.2, 0, Math.PI, 0);
+    ctx.lineTo(s * 0.32, 0);
+    ctx.lineTo(-s * 0.32, 0);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 5; i++) {
+      ctx.beginPath();
+      ctx.arc((r() - 0.5) * s * 0.3, -s * 0.15, s * (0.05 + r() * 0.1), Math.PI, 0);
+      ctx.stroke();
+    }
+  };
+  WW.painters.fan = (ctx, s, r) => {
+    const col = WW.pick(r, ['#c77dff', '#ff70a6', '#ff9f80']);
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 1.2;
+    for (let i = 0; i < 14; i++) {
+      const a = -Math.PI / 2 + (i / 13 - 0.5) * 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(Math.cos(a) * s * 0.3, Math.sin(a) * s * 0.5, Math.cos(a) * s * 0.42, Math.sin(a) * s * 0.85);
+      ctx.stroke();
+    }
+  };
+  WW.painters.sponge = (ctx, s, r) => {
+    const col = WW.pick(r, ['#f9844a', '#f9c74f', '#577590']);
+    for (let i = 0; i < 3; i++) {
+      const x = (i - 1) * s * 0.14, h = s * (0.35 + r() * 0.35);
+      ctx.fillStyle = col;
+      ctx.fillRect(x - s * 0.06, -h, s * 0.12, h);
+      ctx.fillStyle = 'rgba(0,0,0,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(x, -h, s * 0.05, s * 0.02, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  WW.PALETTES.reef = { ...WW.PALETTES.summer, shadow: 'rgba(0,30,60,0.25)' };
+
+  WW.scene('underwater', (env) => {
+    let W = 0, H = 0;
+    let bg = null;
+    let blockers = [];
+    let fish = [];
+    let jellies = [];
+    let bubbles = [];
+    let plankton = [];
+    let turtle = null;
+    let nextTurtle = 15;
+    let kelp = [];
+    let iconsNow = [];
+    const reef = WW.Forest({ palette: 'reef', types: { coral: 4, brain: 2, fan: 3, sponge: 2, rock: 2 }, size: [26, 58], density: 0.9 });
+    const rand = Math.random;
+    const floorY = (x) => H - 40 + Math.sin(x * 0.01) * 10 + Math.sin(x * 0.033) * 5;
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      const g = c.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#3cc0d8');
+      g.addColorStop(0.45, '#1a86b0');
+      g.addColorStop(1, '#0b3f6b');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      WW.speckle(c, W, H, 17, { dark: [0, 30, 70, 0.12], light: [120, 220, 240, 0.08] });
+      // Sandy floor with shells and stones.
+      c.fillStyle = '#d8c08e';
+      c.beginPath();
+      c.moveTo(0, H);
+      for (let x = 0; x <= W; x += 10) c.lineTo(x, floorY(x));
+      c.lineTo(W, H);
+      c.fill();
+      const r = WW.rng(3);
+      for (let i = 0; i < W / 12; i++) {
+        const x = r() * W, y = floorY(x) + 4 + r() * 30;
+        c.fillStyle = WW.pick(r, ['#bfa877', '#efe0c0', '#a38f66', '#f7c6b4']);
+        c.beginPath();
+        c.ellipse(x, y, 2 + r() * 3, 1.2 + r() * 1.5, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
+    function makeLife() {
+      fish = [];
+      // Schools: a leader and followers with fixed offsets.
+      for (let sIdx = 0; sIdx < 3; sIdx++) {
+        const col = WW.pick(rand, FISH), y = H * (0.2 + rand() * 0.5), dir = rand() < 0.5 ? 1 : -1, x = rand() * W;
+        for (let i = 0; i < 9; i++) {
+          fish.push({ x: x - dir * (i % 3) * 14 - dir * Math.floor(i / 3) * 18, y: y + ((i % 3) - 1) * 10 + Math.floor(i / 3) * 4, dir, v: 40, col, size: 0.8, school: sIdx, ph: rand() * 6, drift: 0 });
+        }
+      }
+      for (let i = 0; i < Math.round(WW.clamp(W / 120, 6, 16)); i++) {
+        fish.push({ x: rand() * W, y: H * (0.1 + rand() * 0.75), dir: rand() < 0.5 ? 1 : -1, v: 18 + rand() * 30, col: WW.pick(rand, FISH), size: 1 + rand() * 1.1, school: -1, ph: rand() * 6, drift: 0 });
+      }
+      jellies = [];
+      for (let i = 0; i < 4; i++) jellies.push({ x: rand() * W, y: H * (0.2 + rand() * 0.5), ph: rand() * 6, col: WW.pick(rand, [[255, 170, 220], [190, 160, 255], [160, 230, 255]]) });
+      plankton = [];
+      for (let i = 0; i < 80; i++) plankton.push({ x: rand() * W, y: rand() * H, ph: rand() * 6 });
+    }
+
+    function placeKelp() {
+      kelp = [];
+      for (const r of iconsNow) {
+        const n = 2 + Math.floor(rand() * 3);
+        for (let i = 0; i < n; i++) kelp.push({ x: r.x + rand() * r.w, y: r.y + r.h + 10, len: 40 + rand() * 50, ph: rand() * 6 });
+      }
+      // And some along the sea floor.
+      for (let x = 30; x < W; x += 70 + rand() * 90) kelp.push({ x, y: floorY(x) + 6, len: 60 + rand() * 90, ph: rand() * 6 });
+    }
+
+    function drawFish(ctx, f, time) {
+      const s = f.size * 1.3;
+      const tail = Math.sin(time * 10 + f.ph) * 2.5 * s;
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.scale(f.dir, 1);
+      ctx.fillStyle = f.col[0];
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 8 * s, 4.2 * s, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(-6 * s, 0);
+      ctx.lineTo(-12 * s, -4 * s + tail);
+      ctx.lineTo(-12 * s, 4 * s + tail);
+      ctx.fill();
+      ctx.fillStyle = f.col[1];
+      ctx.fillRect(-1.5 * s, -4 * s, 2 * s, 8 * s);
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(4.5 * s, -1 * s, 1.6 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#111';
+      ctx.beginPath();
+      ctx.arc(5 * s, -1 * s, 0.8 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawJelly(ctx, j, time) {
+      const pulse = 0.85 + 0.15 * Math.sin(time * 2 + j.ph);
+      ctx.fillStyle = `rgba(${j.col},0.55)`;
+      ctx.beginPath();
+      ctx.ellipse(j.x, j.y, 12 * pulse, 9 / pulse, 0, Math.PI, 0);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${j.col},0.5)`;
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 5; i++) {
+        const x = j.x - 8 + i * 4;
+        ctx.beginPath();
+        ctx.moveTo(x, j.y);
+        ctx.quadraticCurveTo(x + Math.sin(time * 2 + i + j.ph) * 4, j.y + 12, x + Math.sin(time * 1.5 + i) * 3, j.y + 24);
+        ctx.stroke();
+      }
+    }
+
+    function drawTurtle(ctx, t, time) {
+      const flap = Math.sin(time * 2.5) * 0.5;
+      ctx.save();
+      ctx.translate(t.x, t.y);
+      ctx.scale(t.dir, 1);
+      ctx.fillStyle = '#5f8f4e';
+      ctx.save();
+      ctx.rotate(-0.6 + flap);
+      ctx.beginPath();
+      ctx.ellipse(10, -12, 12, 4, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.save();
+      ctx.rotate(0.4 - flap * 0.6);
+      ctx.beginPath();
+      ctx.ellipse(-14, 8, 8, 3, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.beginPath();
+      ctx.ellipse(26, -2, 7, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#7a5a3a';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 22, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(40,25,10,0.5)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(-14, -6); ctx.lineTo(0, -10); ctx.lineTo(14, -6); ctx.lineTo(14, 6); ctx.lineTo(0, 10); ctx.lineTo(-14, 6); ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = '#111';
+      ctx.beginPath();
+      ctx.arc(29, -3, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function updateFish(dt, time) {
+      const leaders = new Map();
+      for (const f of fish) {
+        // Turn back at the edges, keep away from reefs and the floor.
+        if (f.school < 0 || !leaders.has(f.school)) {
+          if (f.x < -40) f.dir = 1;
+          if (f.x > W + 40) f.dir = -1;
+          const push = WW.avoid(f.x, f.y, f.dir, 0, blockers, 90);
+          f.drift = WW.lerp(f.drift, push * 40, Math.min(1, dt * 2));
+          if (f.y > floorY(f.x) - 40) f.drift = -25;
+          if (f.y < 30) f.drift = 20;
+          f.x += f.dir * f.v * dt;
+          f.y += (f.drift + Math.sin(time * 0.8 + f.ph) * 8) * dt;
+          if (f.school >= 0) leaders.set(f.school, f);
+        } else {
+          // Followers keep their place behind the leader.
+          const l = leaders.get(f.school);
+          f.dir = l.dir;
+          f.x += f.dir * l.v * dt;
+          f.y += (l.drift + Math.sin(time * 0.8 + l.ph) * 8) * dt;
+        }
+      }
+    }
+
+    function setup() {
+      paintBackground();
+      placeKelp();
+    }
+
+    return {
+      resize(w, h) {
+        W = w; H = h;
+        setup();
+        makeLife();
+      },
+
+      icons(list) {
+        iconsNow = list;
+        reef.setIcons(list);
+        blockers = reef.blockers(18);
+        placeKelp();
+      },
+
+      lights(time, level) {
+        const ctx = env.ctx;
+        for (const j of jellies) WW.glow(ctx, j.x, j.y, 30, j.col, 0.45 * level * (0.7 + 0.3 * Math.sin(time * 2 + j.ph)));
+        for (const p of plankton) {
+          const on = Math.max(0, Math.sin(time * 1.3 + p.ph));
+          WW.glow(ctx, p.x, p.y, 4, [140, 255, 230], 0.6 * on * level);
+        }
+      },
+
+      frame(dt, time) {
+        const ctx = env.ctx;
+        reef.update(dt);
+        updateFish(dt, time);
+        for (const j of jellies) {
+          j.y += Math.sin(time * 0.4 + j.ph) * 6 * dt - 2 * dt;
+          j.x += Math.sin(time * 0.2 + j.ph) * 4 * dt;
+          if (j.y < -30) j.y = H * 0.8;
+        }
+        for (const p of plankton) {
+          p.y -= 3 * dt;
+          if (p.y < 0) p.y = H;
+        }
+        if (rand() < dt * 3 && iconsNow.length + kelp.length) {
+          const k = WW.pick(rand, kelp);
+          bubbles.push({ x: k.x, y: k.y - k.len * 0.5, r: 1 + rand() * 2.5, ph: rand() * 6 });
+        }
+        for (const b of bubbles) {
+          b.y -= (25 + b.r * 10) * dt;
+          b.x += Math.sin(time * 3 + b.ph) * 10 * dt;
+        }
+        bubbles = bubbles.filter((b) => b.y > -10);
+        nextTurtle -= dt;
+        if (!turtle && nextTurtle <= 0) {
+          const dir = rand() < 0.5 ? 1 : -1;
+          turtle = { dir, x: dir > 0 ? -60 : W + 60, y: H * (0.25 + rand() * 0.4) };
+        }
+        if (turtle) {
+          turtle.x += turtle.dir * 22 * dt;
+          turtle.y += Math.sin(time * 0.5) * 5 * dt;
+          if (turtle.x < -80 || turtle.x > W + 80) {
+            turtle = null;
+            nextTurtle = 30 + rand() * 40;
+          }
+        }
+
+        ctx.drawImage(bg.canvas, 0, 0, W, H);
+        // Sunbeams from the surface.
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        for (let i = 0; i < 6; i++) {
+          const x = ((i + 0.5) / 6) * W + Math.sin(time * 0.2 + i * 2) * 60;
+          const a = 0.06 + 0.04 * Math.sin(time * 0.7 + i * 1.3);
+          const g = ctx.createLinearGradient(0, 0, 0, H * 0.8);
+          g.addColorStop(0, `rgba(220,250,255,${a})`);
+          g.addColorStop(1, 'rgba(220,250,255,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.moveTo(x - 30, 0);
+          ctx.lineTo(x + 30, 0);
+          ctx.lineTo(x + 140, H * 0.8);
+          ctx.lineTo(x + 20, H * 0.8);
+          ctx.fill();
+        }
+        // Caustics shimmering just below the surface.
+        for (let i = 0; i < 40; i++) {
+          const x = (i * 73.3) % W + Math.sin(time + i) * 10, y = 10 + ((i * 37) % 60);
+          ctx.fillStyle = `rgba(255,255,255,${0.08 + 0.06 * Math.sin(time * 2 + i)})`;
+          ctx.beginPath();
+          ctx.ellipse(x, y, 18, 4, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Seaweed swaying behind the corals.
+        ctx.lineCap = 'round';
+        for (const k of kelp) {
+          ctx.strokeStyle = '#2f8f5b';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(k.x, k.y);
+          const sway = Math.sin(time * 0.9 + k.ph) * 14;
+          ctx.bezierCurveTo(k.x + sway * 0.3, k.y - k.len * 0.35, k.x - sway * 0.5, k.y - k.len * 0.7, k.x + sway, k.y - k.len);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(120,200,120,0.5)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+        for (const j of jellies) drawJelly(ctx, j, time);
+        const items = reef.items();
+        items.sort((a, b) => a.y - b.y);
+        for (const it of items) reef.drawTree(ctx, it, 'reef', env.dpr);
+        for (const f of fish) drawFish(ctx, f, time);
+        if (turtle) drawTurtle(ctx, turtle, time);
+        ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+        ctx.lineWidth = 1;
+        for (const b of bubbles) {
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+          ctx.stroke();
+        }
       },
     };
   });

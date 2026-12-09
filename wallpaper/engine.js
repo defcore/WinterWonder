@@ -97,6 +97,8 @@
   let t0 = 0;
   let fps = 30;
   let paused = false;
+  // Embedded (landing page demo): the canvas element's size instead of the window's.
+  let embedded = false;
   // Time of day: 'auto' follows the clock; 'day', 'dawn', 'dusk' and 'night' are fixed.
   let timeMode = 'auto';
   let place = { lat: 47, lon: null };
@@ -110,8 +112,8 @@
 
   function resize() {
     dpr = window.devicePixelRatio || 1;
-    W = window.innerWidth;
-    H = window.innerHeight;
+    W = embedded ? canvas.clientWidth : window.innerWidth;
+    H = embedded ? canvas.clientHeight : window.innerHeight;
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     if (current) {
@@ -162,7 +164,9 @@
       ctx = canvas.getContext('2d');
       fps = opts.fps || 30;
       t0 = performance.now();
-      window.addEventListener('resize', resize);
+      embedded = !!opts.embedded;
+      if (embedded && typeof ResizeObserver !== 'undefined') new ResizeObserver(() => resize()).observe(canvas);
+      else window.addEventListener('resize', resize);
       resize();
       if (opts.time) timeMode = opts.time;
       updateLight(performance.now());
