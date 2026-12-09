@@ -12,9 +12,10 @@
     "demo": "electron . --ww-demo",
     "dist": "rm -rf dist && electron-builder --win --x64 && electron-builder --win --arm64",
     "i18n": "node ../scripts/gen-i18n.js",
-    "prestart": "npm run i18n",
-    "predist": "npm run i18n",
-    "test": "node --test test/*.test.js"
+    "prestart": "npm run i18n && npm run wallpaper",
+    "predist": "npm run i18n && npm run wallpaper",
+    "test": "node --test test/*.test.js",
+    "wallpaper": "node ../scripts/gen-wallpaper.js"
   },
   "dependencies": {
     "koffi": "^2.9.0"

@@ -347,6 +347,51 @@
     "en": "🎅 Fun",
     "it": "🎅 Divertimento"
   },
+  "section.wallpaper": {
+    "de": "🏔️ Lebendiger Hintergrund",
+    "en": "🏔️ Live wallpaper",
+    "it": "🏔️ Sfondo animato"
+  },
+  "set.wallpaper": {
+    "de": "Szene",
+    "en": "Scene",
+    "it": "Scena"
+  },
+  "wallpaper.off": {
+    "de": "Aus (normaler Hintergrund)",
+    "en": "Off (normal wallpaper)",
+    "it": "Spento (sfondo normale)"
+  },
+  "wallpaper.ski": {
+    "de": "⛷️ Skipiste mit Sessellift",
+    "en": "⛷️ Ski slope with chairlift",
+    "it": "⛷️ Pista da sci con seggiovia"
+  },
+  "wallpaper.lake": {
+    "de": "⛸️ Eislaufen am See",
+    "en": "⛸️ Skating on the lake",
+    "it": "⛸️ Pattinaggio sul lago"
+  },
+  "wallpaper.village": {
+    "de": "🏘️ Weihnachtsdorf bei Nacht",
+    "en": "🏘️ Christmas village at night",
+    "it": "🏘️ Villaggio di Natale di notte"
+  },
+  "wallpaper.note": {
+    "de": "Ersetzt den Desktop-Hintergrund. Wo Ordner und Verknüpfungen liegen, wächst Wald, und die Szene passt sich an, wenn du sie verschiebst.",
+    "en": "Replaces the desktop wallpaper. Forests grow where your folders and shortcuts are, and the scene adapts when you move them.",
+    "it": "Sostituisce lo sfondo del desktop. Dove ci sono cartelle e collegamenti cresce un bosco, e la scena si adatta quando li sposti."
+  },
+  "wallpaper.permission.mac": {
+    "de": "Um die Symbole auf dem Schreibtisch zu finden, braucht WinterWunder die Freigabe unter Bedienungshilfen.",
+    "en": "To find the icons on the desktop, WinterWunder needs Accessibility access.",
+    "it": "Per trovare le icone sulla scrivania, WinterWunder ha bisogno dell'accesso in Accessibilità."
+  },
+  "action.grantAccess": {
+    "de": "Freigeben …",
+    "en": "Allow…",
+    "it": "Consenti…"
+  },
   "section.system": {
     "de": "⚙️ System",
     "en": "⚙️ System",

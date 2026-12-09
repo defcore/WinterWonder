@@ -22,6 +22,8 @@ on:
       - "release.sh"
       - "i18n/**"
       - "scripts/gen-i18n.js"
+      - "scripts/gen-wallpaper.js"
+      - "wallpaper/**"
       - "windows/**"
       - ".github/workflows/mac-test-build.yml"
 

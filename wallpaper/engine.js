@@ -1,0 +1,162 @@
+'use strict';
+/*
+ * WinterWunder live wallpaper: shared engine for macOS (WKWebView) and Windows (Electron).
+ *
+ * The page fills one display. Coordinates are local to that display, in points/DIP, y down.
+ * The host app reports the desktop icons of the display as rectangles through
+ * WWWallpaper.setIcons([{ x, y, w, h }]) and picks the scene with WWWallpaper.setScene(id).
+ *
+ * A scene is registered with WW.scene(id, factory). factory(env) returns an object with
+ *   resize(w, h)   the display size changed (also called once at start)
+ *   icons(list)    the icon rectangles changed
+ *   frame(dt, t)   draw one frame on env.ctx (dt and t in seconds)
+ */
+(function (root) {
+  const WW = {};
+  root.WW = WW;
+
+  // ------------------------------------------------------------------ math helpers
+
+  WW.clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  WW.lerp = (a, b, t) => a + (b - a) * t;
+  WW.smooth = (t) => t * t * (3 - 2 * t);
+
+  /** Small deterministic random generator (mulberry32), so a seed always gives the same forest. */
+  WW.rng = function (seed) {
+    let s = seed >>> 0;
+    return function () {
+      s = (s + 0x6d2b79f5) >>> 0;
+      let t = s;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  /** Hash of a string to a 32 bit seed. */
+  WW.hash = function (str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+    return h >>> 0;
+  };
+
+  WW.pick = (r, list) => list[Math.floor(r() * list.length) % list.length];
+
+  /** Rectangle grown by m on every side (or mx/my). */
+  WW.inflate = (r, mx, my = mx) => ({ x: r.x - mx, y: r.y - my, w: r.w + 2 * mx, h: r.h + 2 * my });
+  WW.inside = (r, x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+  WW.overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+  /** Offscreen canvas of w x h points drawn at the device pixel ratio. */
+  WW.layer = function (w, h, dpr) {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.ceil(w * dpr));
+    c.height = Math.max(1, Math.ceil(h * dpr));
+    const ctx = c.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { canvas: c, ctx, w, h };
+  };
+
+  /** Soft noise texture over a surface: tiny specks and broad shading, drawn once. */
+  WW.speckle = function (ctx, w, h, seed, { light = [255, 255, 255, 0.35], dark = [120, 140, 170, 0.05], count = 1 } = {}) {
+    const r = WW.rng(seed);
+    const n = Math.round((w * h) / 30000 * count);
+    for (let i = 0; i < n; i++) {
+      const x = r() * w, y = r() * h, rad = 30 + r() * 140;
+      const c = r() < 0.5 ? dark : light;
+      ctx.fillStyle = WW.radial(ctx, x, y, rad, c);
+      ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+  };
+
+  /** Radial gradient from [r, g, b, a] in the middle to the same colour fully transparent. */
+  WW.radial = function (ctx, x, y, rad, [cr, cg, cb, ca], inner = 0) {
+    const g = ctx.createRadialGradient(x, y, inner, x, y, rad);
+    g.addColorStop(0, `rgba(${cr},${cg},${cb},${ca})`);
+    g.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+    return g;
+  };
+
+  // ------------------------------------------------------------------ scenes
+
+  const factories = new Map();
+  WW.scene = (id, factory) => factories.set(id, factory);
+  WW.sceneIds = () => [...factories.keys()];
+
+  // ------------------------------------------------------------------ runtime
+
+  let canvas = null;
+  let ctx = null;
+  let dpr = 1;
+  let W = 0;
+  let H = 0;
+  let current = null;
+  let currentId = null;
+  let icons = [];
+  let last = 0;
+  let t0 = 0;
+  let fps = 30;
+  let paused = false;
+
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    W = window.innerWidth;
+    H = window.innerHeight;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    if (current) {
+      current.env.dpr = dpr;
+      current.scene.resize(W, H);
+      current.scene.icons(icons);
+    }
+  }
+
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (paused || !current) return;
+    const minStep = 1000 / fps - 2;
+    if (last && now - last < minStep) return;
+    const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / fps;
+    last = now;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    current.scene.frame(dt, (now - t0) / 1000);
+  }
+
+  function setScene(id) {
+    if (!factories.has(id)) id = factories.keys().next().value;
+    if (id === currentId) return;
+    currentId = id;
+    const env = { ctx, dpr, get w() { return W; }, get h() { return H; } };
+    const scene = factories.get(id)(env);
+    current = { env, scene };
+    scene.resize(W, H);
+    scene.icons(icons);
+  }
+
+  /** Icons as reported by the host; tiny or off-screen rectangles are dropped. */
+  function setIcons(list) {
+    icons = (Array.isArray(list) ? list : [])
+      .map((r) => ({ x: +r.x, y: +r.y, w: +r.w || +r.width, h: +r.h || +r.height }))
+      .filter((r) => r.w > 4 && r.h > 4 && r.x + r.w > 0 && r.y + r.h > 0 && r.x < W + 1 && r.y < H + 1);
+    if (current) current.scene.icons(icons);
+  }
+
+  root.WWWallpaper = {
+    start(el, opts = {}) {
+      canvas = el;
+      ctx = canvas.getContext('2d');
+      fps = opts.fps || 30;
+      t0 = performance.now();
+      window.addEventListener('resize', resize);
+      resize();
+      setScene(opts.scene || 'ski');
+      if (opts.icons) setIcons(opts.icons);
+      requestAnimationFrame(loop);
+    },
+    setScene,
+    setIcons,
+    setFps(v) { fps = WW.clamp(+v || 30, 5, 60); },
+    setPaused(v) { paused = !!v; last = 0; },
+    scenes: () => WW.sceneIds(),
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

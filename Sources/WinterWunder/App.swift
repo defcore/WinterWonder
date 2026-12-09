@@ -120,6 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = AppSettings.shared
         statusBar = StatusBarController()
         OverlayManager.shared.start()
+        WallpaperManager.shared.apply()
 
         let mods = controlKey | optionKey
         HotKeyCenter.shared.register(keyCode: kVK_ANSI_D, modifiers: mods) { AppState.shared.decoMode.toggle() }
