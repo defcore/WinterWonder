@@ -191,7 +191,8 @@ final class SnowWorld {
         let tol: CGFloat = 24
         return screens.contains { sc in
             let v = sc.visibleFrame
-            return f.maxX > v.minX && f.minX < v.maxX && f.maxY >= v.maxY - tol
+            return f.maxX > v.minX && f.minX < v.maxX
+                && f.maxY >= v.maxY - tol && f.maxY <= sc.frame.maxY + tol
         }
     }
 

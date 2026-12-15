@@ -404,7 +404,7 @@ const TOP_EDGE_PILE = 3;
 function touchesTop(w) {
   const wa = DISPLAY.workArea, tol = 24;
   const ax = wa.x - B.x, ay = wa.y - B.y;
-  return w.x + w.w > ax && w.x < ax + wa.width && w.y <= ay + tol;
+  return w.x + w.w > ax && w.x < ax + wa.width && w.y <= ay + tol && w.y >= -tol;
 }
 
 /** Highest snow allowed on a surface: deeper on the ground, thin on windows touching the top edge. */
