@@ -99,12 +99,12 @@ final class Surface {
     var lastRelaxBump: TimeInterval = 0
     /// Radius of the window's rounded top corners (0 for the ground).
     var corner: CGFloat = 0
-    /// The window covers a whole screen (full screen or maximized). Its top edge then sits right
-    /// under the menu bar, so only a thin layer may lie on it to keep the menu bar readable.
-    var fillsScreen = false
+    /// The window's top edge reaches the top of a screen (full screen, maximized, or just moved up
+    /// to the menu bar). Snow on it would cover the menu bar, so only a thin layer may lie there.
+    var touchesTop = false
 
-    /// Snow depth on a window that fills the whole screen; thin enough to leave menu bar text readable.
-    static let fullScreenPile: CGFloat = 3
+    /// Snow depth on a window touching the top of a screen; thin enough to leave menu bar text readable.
+    static let topEdgePile: CGFloat = 3
 
     var baseY: CGFloat { frame.maxY }
 
@@ -178,20 +178,20 @@ final class SnowWorld {
 
     var maxPile: CGFloat { CGFloat(settings.maxPile) }
 
-    /// Highest snow allowed on a surface: deeper on the ground, thin on windows that fill a screen.
+    /// Highest snow allowed on a surface: deeper on the ground, thin on windows touching the menu bar.
     func pileCap(_ s: Surface) -> CGFloat {
         if s.isGround { return maxPile * 1.4 }
-        return s.fillsScreen ? min(maxPile, Surface.fullScreenPile) : maxPile
+        return s.touchesTop ? min(maxPile, Surface.topEdgePile) : maxPile
     }
 
-    /// Whether a window covers a whole screen: native full screen, or zoomed / maximized to the
-    /// area between menu bar and Dock (small margins allowed for tiling gaps).
-    static func fillsScreen(_ f: CGRect, screens: [NSScreen]) -> Bool {
+    /// Whether a window's top edge reaches the top of the usable area of a screen it overlaps,
+    /// i.e. sits right under the menu bar. Covers native full screen and maximized windows as well
+    /// as any window moved up to the menu bar (small margin allowed for tiling gaps).
+    static func touchesTop(_ f: CGRect, screens: [NSScreen]) -> Bool {
         let tol: CGFloat = 24
         return screens.contains { sc in
             let v = sc.visibleFrame
-            return f.minX <= v.minX + tol && f.maxX >= v.maxX - tol
-                && f.minY <= v.minY + tol && f.maxY >= v.maxY - tol
+            return f.maxX > v.minX && f.minX < v.maxX && f.maxY >= v.maxY - tol
         }
     }
 
@@ -283,12 +283,12 @@ final class SnowWorld {
                 update(s, to: w.frame, dt: dt, now: now)
                 s.visible = true
                 s.lastSeen = now
-                s.fillsScreen = Self.fillsScreen(w.frame, screens: screens)
+                s.touchesTop = Self.touchesTop(w.frame, screens: screens)
             } else {
                 let s = Surface(key: key, isGround: false, frame: w.frame)
                 s.corner = WindowTracker.cornerRadius
                 s.lastSeen = now
-                s.fillsScreen = Self.fillsScreen(w.frame, screens: screens)
+                s.touchesTop = Self.touchesTop(w.frame, screens: screens)
                 surfaces[key] = s
             }
         }
