@@ -1,43 +1,43 @@
 {
-  "version": "1.8.0",
-  "published": "2026-12-09",
-  "notes": "https://github.com/defcore/WinterWonder/releases/tag/v1.8.0",
+  "version": "1.8.1",
+  "published": "2026-12-16",
+  "notes": "https://github.com/defcore/WinterWonder/releases/tag/v1.8.1",
   "files": {
     "macDmg": {
-      "name": "WinterWunder-1.8.0.dmg",
-      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.8.0/WinterWunder-1.8.0.dmg",
-      "size": 2307028,
-      "sha256": "1c05467025249de269b22970cca492b3a98a48ad4eeaa2abca1ce8fea53140c0"
+      "name": "WinterWunder-1.8.1.dmg",
+      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.8.1/WinterWunder-1.8.1.dmg",
+      "size": 2307979,
+      "sha256": "3b23d8bc811f2a20156e392bab136a3529053e48855e7a95779292c1f6e13076"
     },
     "macZip": {
-      "name": "WinterWunder-1.8.0-mac.zip",
-      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.8.0/WinterWunder-1.8.0-mac.zip",
-      "size": 1823380,
-      "sha256": "8dab046cbdf7c5549f0db30d6040ca86531a9263a0460117c8a435952f68e2da"
+      "name": "WinterWunder-1.8.1-mac.zip",
+      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.8.1/WinterWunder-1.8.1-mac.zip",
+      "size": 1824109,
+      "sha256": "fe223fa1784b94b9be9e6bc1d51f1638f4b311585fe8941e2e7552f78b5850bb"
     },
     "winSetupX64": {
-      "name": "WinterWunder-Setup-1.8.0-x64.exe",
-      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.8.0/WinterWunder-Setup-1.8.0-x64.exe",
-      "size": 113890455,
-      "sha256": "43b0baebd554aa6d79bbd9e8ef0dd8d3e2834d03ef5951e582cb603e77ba6281"
+      "name": "WinterWunder-Setup-1.8.1-x64.exe",
+      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.8.1/WinterWunder-Setup-1.8.1-x64.exe",
+      "size": 113890511,
+      "sha256": "fcb76c9266541a697c1a1d0ee35a63d5e3fe965aba699fa27d6a4a87dbadb41f"
     },
     "winSetupArm64": {
-      "name": "WinterWunder-Setup-1.8.0-arm64.exe",
-      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.8.0/WinterWunder-Setup-1.8.0-arm64.exe",
-      "size": 108069928,
-      "sha256": "33b3cf23b7f80ecfa3fad833010060c6833539bbd8198301a9a80014a2870a75"
+      "name": "WinterWunder-Setup-1.8.1-arm64.exe",
+      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.8.1/WinterWunder-Setup-1.8.1-arm64.exe",
+      "size": 108069982,
+      "sha256": "4d0dd0aee0b73bce590b59e58ffe3416dd73e65af37d8eb1f3265536c045c248"
     },
     "winPortableX64": {
-      "name": "WinterWunder-1.8.0-x64-portable.zip",
-      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.8.0/WinterWunder-1.8.0-x64-portable.zip",
-      "size": 142963062,
-      "sha256": "de26fe48d772e05965a7b6d5f2ce7a57ab5dcbc0e2e83f7b9f070ceae8749f1b"
+      "name": "WinterWunder-1.8.1-x64-portable.zip",
+      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.8.1/WinterWunder-1.8.1-x64-portable.zip",
+      "size": 142963285,
+      "sha256": "ed9c8d5b10fe8a788652fec04518cf02dc61b6c157b6f6502d68006e477ec281"
     },
     "winPortableArm64": {
-      "name": "WinterWunder-1.8.0-arm64-portable.zip",
-      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.8.0/WinterWunder-1.8.0-arm64-portable.zip",
-      "size": 140703978,
-      "sha256": "808d95e885c48106cd6f35efa4d69bce7b5a6badce58a17c8a337b517566e74f"
+      "name": "WinterWunder-1.8.1-arm64-portable.zip",
+      "url": "https://github.com/defcore/WinterWonder/releases/download/v1.8.1/WinterWunder-1.8.1-arm64-portable.zip",
+      "size": 140704010,
+      "sha256": "846d1403d561eac88b51ad44f0ebe82aeb2207d225f41c446c82aadb56182e0b"
     }
   }
 }
