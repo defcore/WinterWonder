@@ -375,7 +375,7 @@ function makeSurface(key, isGround, x, y, w) {
     key, isGround, x, y, w, h: new Float32Array(Math.max(1, Math.ceil(w / COL))),
     spans: [[0, w]], visible: true, active: false, version: 0, spanVersion: 0,
     svx: 0, svy: 0, lastSign: 0, reversals: [], spillL: 0, spillR: 0, lastBump: 0,
-    path: null, pathVersion: -1, pathSpanVersion: -1, pathTime: 0, corner: 0, fillsScreen: false,
+    path: null, pathVersion: -1, pathSpanVersion: -1, pathTime: 0, corner: 0, touchesTop: false,
   };
 }
 
@@ -395,23 +395,22 @@ function edgeDrop(s, rel) {
 /** Window top edge at column i, as a downward offset from s.y. */
 const edgeY = (s, i) => edgeDrop(s, (i + 0.5) * COL);
 
-// Snow depth on a window that fills the whole display (maximized or full screen). Its top edge
-// then touches the top of the work area, so only a thin layer may lie there to keep a taskbar
-// docked at the top readable.
-const FULL_SCREEN_PILE = 3;
+// Snow depth on a window whose top edge touches the top of the work area (maximized, full screen,
+// or just moved up there). Only a thin layer may lie there to keep a taskbar docked at the top
+// readable.
+const TOP_EDGE_PILE = 3;
 
-/** Whether a window (display-local DIP) covers this display's whole work area. */
-function fillsScreen(w) {
+/** Whether a window (display-local DIP) reaches the top of this display's work area. */
+function touchesTop(w) {
   const wa = DISPLAY.workArea, tol = 24;
   const ax = wa.x - B.x, ay = wa.y - B.y;
-  return w.x <= ax + tol && w.x + w.w >= ax + wa.width - tol
-    && w.y <= ay + tol && w.y + w.h >= ay + wa.height - tol;
+  return w.x + w.w > ax && w.x < ax + wa.width && w.y <= ay + tol && w.y >= -tol;
 }
 
-/** Highest snow allowed on a surface: deeper on the ground, thin on windows that fill the display. */
+/** Highest snow allowed on a surface: deeper on the ground, thin on windows touching the top edge. */
 function pileCap(s) {
   if (s.isGround) return maxPile() * 1.4;
-  return s.fillsScreen ? Math.min(maxPile(), FULL_SCREEN_PILE) : maxPile();
+  return s.touchesTop ? Math.min(maxPile(), TOP_EDGE_PILE) : maxPile();
 }
 
 function enabled(s) {
@@ -514,11 +513,11 @@ function updateWindows(list, gone) {
     if (s) {
       updateSurfaceFrame(s, w, dt);
       s.visible = true;
-      s.fillsScreen = fillsScreen(w);
+      s.touchesTop = touchesTop(w);
     } else {
       const s = makeSurface(w.id, false, w.x, w.y, w.w);
       s.corner = w.corner;
-      s.fillsScreen = fillsScreen(w);
+      s.touchesTop = touchesTop(w);
       surfaces.set(w.id, s);
     }
   }
