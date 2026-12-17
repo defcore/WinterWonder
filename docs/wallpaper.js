@@ -106,10 +106,35 @@
   let place = { lat: 47, lon: null };
   let light = null;
   let lightAt = 0;
+  // Scene asked for by the host; 'daily' picks a scene at random each day.
+  let requested = null;
+  let dailyKey = null;
 
   function updateLight(now) {
     light = WW.lightingFor(timeMode, new Date(), place.lat, place.lon);
     lightAt = now;
+    // A new day: the daily scene changes at local midnight.
+    if (requested === 'daily' && localDay(new Date()) !== dailyKey) showScene(dailyScene());
+  }
+
+  /** Days since 1970 in local time, so a day starts at local midnight. */
+  const localDay = (d) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+
+  /**
+   * The scene of today: random, but the same all day and on every screen, and never the same
+   * as yesterday's.
+   */
+  WW.dailyScene = function (date = new Date(), ids = WW.sceneIds()) {
+    const pick = (day) => WW.rng(WW.hash(`daily-${day}`))();
+    const day = localDay(date);
+    let i = Math.floor(pick(day) * ids.length);
+    if (ids.length > 1 && i === Math.floor(pick(day - 1) * ids.length)) i = (i + 1) % ids.length;
+    return ids[i];
+  };
+
+  function dailyScene() {
+    dailyKey = localDay(new Date());
+    return WW.dailyScene();
   }
 
   function resize() {
@@ -142,6 +167,11 @@
   }
 
   function setScene(id) {
+    requested = id;
+    showScene(id === 'daily' ? dailyScene() : id);
+  }
+
+  function showScene(id) {
     if (!factories.has(id)) id = factories.keys().next().value;
     if (id === currentId) return;
     currentId = id;
@@ -176,6 +206,7 @@
       if (opts.icons) setIcons(opts.icons);
       requestAnimationFrame(loop);
     },
+    /** A scene id, or 'daily' for a random scene that changes every day. */
     setScene,
     setIcons,
     setFps(v) { fps = WW.clamp(+v || 30, 5, 60); },
@@ -1068,6 +1099,1032 @@
     ctx.stroke();
     ctx.restore();
   };
+
+  /**
+   * A free spot at least `clear` away from every blocker and `edge` from the screen edges, or the
+   * most open spot found when none is that free. ok(x, y) can rule out more points.
+   */
+  WW.freeSpot = function (W, H, blockers, { clear = 60, edge = 40, r = Math.random, tries = 400, ok = () => true } = {}) {
+    let best = null;
+    for (let i = 0; i < tries; i++) {
+      const x = edge + r() * Math.max(1, W - 2 * edge), y = edge + r() * Math.max(1, H - 2 * edge);
+      if (!ok(x, y)) continue;
+      let d = Infinity;
+      for (const b of blockers) {
+        const dx = Math.max(b.x - x, 0, x - b.x - b.w), dy = Math.max(b.y - y, 0, y - b.y - b.h);
+        d = Math.min(d, Math.hypot(dx, dy));
+      }
+      if (d >= clear) return { x, y, d };
+      if (!best || d > best.d) best = { x, y, d };
+    }
+    return best || { x: W / 2, y: H / 2, d: 0 };
+  };
+
+  /** A small person seen from above at a slight angle, walking (moving) or standing, feet at (x, y). */
+  WW.drawWalker = function (ctx, x, y, p, time, { moving = true, phase = 0, size = 1, dir = 1 } = {}) {
+    const s = size;
+    const step = moving ? Math.sin(time * 6 + phase) * 1.2 : 0;
+    ctx.fillStyle = 'rgba(70,95,140,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(x + 2 * s, y + s, 4.5 * s, 2 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = p.pants || '#1d2233';
+    ctx.fillRect(x - 2 * s + step * 0.4, y - 4 * s, 1.6 * s, 4 * s);
+    ctx.fillRect(x + 0.4 * s - step * 0.4, y - 4 * s, 1.6 * s, 4 * s);
+    ctx.fillStyle = p.jacket;
+    ctx.beginPath();
+    ctx.ellipse(x, y - 6.5 * s, 3.3 * s, 3.4 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = p.skin || '#e8c4a2';
+    ctx.beginPath();
+    ctx.arc(x, y - 11 * s, 2 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = p.hat;
+    ctx.beginPath();
+    ctx.arc(x, y - 11.6 * s, 2.2 * s, Math.PI, 0);
+    ctx.fill();
+    if (p.carry) {
+      // Something held in front: a present, a mug, a lantern.
+      ctx.fillStyle = p.carry;
+      ctx.fillRect(x + 2.6 * s * dir - 1.4 * s, y - 7.5 * s, 2.8 * s, 2.8 * s);
+    }
+  };
+
+  /** Gently falling snow over the whole screen; flakes drift with a slow wind. */
+  WW.Snowfall = function (count, W, H) {
+    const rand = Math.random;
+    const flakes = [];
+    for (let i = 0; i < count; i++) flakes.push({ x: rand() * W, y: rand() * H, r: 0.8 + rand() * 1.8, v: 12 + rand() * 22, ph: rand() * 6.28 });
+    return {
+      update(dt, time) {
+        const wind = 6 + Math.sin(time * 0.1) * 8;
+        for (const f of flakes) {
+          f.y += f.v * dt;
+          f.x += (wind + Math.sin(time * 0.8 + f.ph) * 8) * dt * (f.r / 1.4);
+          if (f.y > H + 4) { f.y = -4; f.x = rand() * W; }
+          if (f.x > W + 4) f.x = -4;
+          if (f.x < -4) f.x = W + 4;
+        }
+      },
+      draw(ctx, alpha = 0.85) {
+        ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+        for (const f of flakes) {
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      },
+    };
+  };
+})(window.WW);
+
+// ---- wallpaper/scenes/antarctic.js
+'use strict';
+/*
+ * Antarctic coast seen from above. A large ice floe lies in the largest free area of a dark sea;
+ * icebergs rise where the desktop icons are and small floes drift by. Penguins waddle about,
+ * slide on their bellies, dive in and swim, seals doze at the edge, and now and then an orca
+ * surfaces and blows. At night a green and violet polar light shimmers on the water.
+ */
+(function (WW) {
+  // Iceberg seen from above: a faceted block with a light top, shaded sides and pale water around it.
+  WW.painters.berg = (ctx, s, r) => {
+    const cy = -s * 0.42, n = 7 + Math.floor(r() * 4);
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + r() * 0.4, d = s * (0.34 + r() * 0.14);
+      pts.push([Math.cos(a) * d, cy + Math.sin(a) * d * 0.8]);
+    }
+    const poly = (k, dx, dy) => {
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i ? ctx.lineTo(x * k + dx, (y - cy) * k + cy + dy) : ctx.moveTo(x * k + dx, (y - cy) * k + cy + dy)));
+      ctx.closePath();
+    };
+    ctx.fillStyle = 'rgba(140,220,235,0.35)';
+    poly(1.25, 0, 2);
+    ctx.fill();
+    ctx.fillStyle = '#7fb3d1';
+    poly(1, 2, 4);
+    ctx.fill();
+    ctx.fillStyle = '#d7ecf7';
+    poly(1, 0, 0);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    poly(0.72, -s * 0.04, -s * 0.05);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(120,170,205,0.5)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0] * 0.72, pts[0][1]);
+    ctx.lineTo(0, cy);
+    ctx.lineTo(pts[Math.floor(n / 2)][0] * 0.72, pts[Math.floor(n / 2)][1]);
+    ctx.stroke();
+  };
+  WW.PALETTES.polar = { ...WW.PALETTES.day, shadow: 'rgba(0,20,40,0.22)' };
+
+  WW.scene('antarctic', (env) => {
+    let W = 0, H = 0;
+    let bg = null;
+    let shelfLayer = null;
+    let tracks = null;
+    let shelf = null;
+    let blockers = [];
+    let waddlers = null;
+    let divers = [];
+    let seals = [];
+    let floes = [];
+    let splashes = [];
+    let orca = null;
+    let nextOrca = 12;
+    const bergs = WW.Forest({ palette: 'polar', types: { berg: 1 }, size: [34, 70], density: 0.45, pad: 14 });
+    const rand = Math.random;
+
+    // ------------------------------------------------------------ the floe
+
+    const edge = (a) => 1 + 0.07 * Math.sin(a * 3 + 1.1) + 0.05 * Math.sin(a * 5 + 2) + 0.03 * Math.sin(a * 11);
+    const shelfPoint = (a, k = 1) => ({ x: shelf.cx + Math.cos(a) * shelf.rx * edge(a) * k, y: shelf.cy + Math.sin(a) * shelf.ry * edge(a) * k });
+    const onShelf = (x, y, k = 0.9) => {
+      const dx = (x - shelf.cx) / shelf.rx, dy = (y - shelf.cy) / shelf.ry, a = Math.atan2(dy, dx);
+      return Math.hypot(dx, dy) < edge(a) * k;
+    };
+
+    function shelfPath(c, k = 1, dy = 0) {
+      c.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const p = shelfPoint((i / 120) * Math.PI * 2, k);
+        if (i) c.lineTo(p.x, p.y + dy); else c.moveTo(p.x, p.y + dy);
+      }
+      c.closePath();
+    }
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      const g = c.createLinearGradient(0, 0, W * 0.3, H);
+      g.addColorStop(0, '#2a6688');
+      g.addColorStop(1, '#123b5a');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      WW.speckle(c, W, H, 5, { dark: [5, 25, 50, 0.18], light: [80, 160, 200, 0.12] });
+    }
+
+    function paintShelf() {
+      shelfLayer = WW.layer(W, H, env.dpr);
+      const c = shelfLayer.ctx;
+      // Pale water over the submerged ice around the edge.
+      c.save();
+      c.filter = 'blur(10px)';
+      c.fillStyle = 'rgba(120,210,230,0.35)';
+      shelfPath(c, 1.08, 4);
+      c.fill();
+      c.restore();
+      // Ice cliff (the side seen below the top).
+      c.fillStyle = '#6fa6c8';
+      shelfPath(c, 1, 9);
+      c.fill();
+      c.fillStyle = '#9fcbe3';
+      shelfPath(c, 1, 5);
+      c.fill();
+      const g = c.createRadialGradient(shelf.cx - shelf.rx * 0.3, shelf.cy - shelf.ry * 0.4, 10, shelf.cx, shelf.cy, shelf.rx * 1.1);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(1, '#e3eff8');
+      c.fillStyle = g;
+      shelfPath(c);
+      c.fill();
+      c.save();
+      shelfPath(c);
+      c.clip();
+      WW.speckle(c, W, H, 12, { dark: [120, 160, 200, 0.08], light: [255, 255, 255, 0.5] });
+      // Pressure ridges and cracks.
+      const r = WW.rng(6);
+      c.strokeStyle = 'rgba(130,175,210,0.45)';
+      c.lineWidth = 1;
+      for (let i = 0; i < 10; i++) {
+        let x = shelf.cx + (r() * 2 - 1) * shelf.rx * 0.8, y = shelf.cy + (r() * 2 - 1) * shelf.ry * 0.7;
+        c.beginPath();
+        c.moveTo(x, y);
+        for (let k = 0; k < 6; k++) {
+          x += (r() - 0.5) * 50;
+          y += (r() - 0.5) * 30;
+          c.lineTo(x, y);
+        }
+        c.stroke();
+      }
+      c.restore();
+    }
+
+    // ------------------------------------------------------------ animals
+
+    function makeAnimals() {
+      const n = Math.round(WW.clamp((shelf.rx * shelf.ry) / 3500, 8, 22));
+      waddlers = WW.Wanderers(n, () => ({ ph: rand() * 6 }), { area: (x, y) => onShelf(x, y, 0.85), speed: [5, 10], pause: [2, 9], W, H });
+      divers = [];
+      for (let i = 0; i < 4; i++) {
+        divers.push({ state: 'swim', a: rand() * Math.PI * 2, k: 1.25 + rand() * 0.25, v: (0.05 + rand() * 0.05) * (rand() < 0.5 ? 1 : -1), time: 4 + rand() * 10, x: 0, y: 0, ph: rand() * 6 });
+      }
+      seals = [];
+      for (let i = 0; i < 3; i++) {
+        const a = rand() * Math.PI * 2;
+        const p = shelfPoint(a, 0.86);
+        seals.push({ x: p.x, y: p.y, rot: a + Math.PI / 2 + (rand() - 0.5) * 0.6, ph: rand() * 20 });
+      }
+      floes = [];
+      for (let i = 0; i < Math.round(W / 160); i++) floes.push({ x: rand() * W, y: rand() * H, r: 8 + rand() * 18, rot: rand() * 6, seed: Math.floor(rand() * 1000) });
+    }
+
+    function updateDivers(dt) {
+      const tc = tracks.ctx;
+      for (const d of divers) {
+        d.time -= dt;
+        if (d.state === 'swim') {
+          d.a += d.v * dt;
+          const p = shelfPoint(d.a, d.k + Math.sin(d.time * 0.7) * 0.04);
+          d.heading = Math.atan2(p.y - d.y, p.x - d.x);
+          d.x = p.x;
+          d.y = p.y;
+          if (d.time <= 0) {
+            // Jump out onto the ice and walk a few steps inland.
+            const q = shelfPoint(d.a, 0.92);
+            splash(d.x, d.y);
+            d.state = 'out';
+            d.x = q.x;
+            d.y = q.y;
+            d.time = 6 + rand() * 10;
+          }
+        } else if (d.state === 'out') {
+          const q = shelfPoint(d.a, 0.92 - (1 - d.time / 16) * 0.2);
+          d.x = q.x;
+          d.y = q.y;
+          if (d.time <= 0) {
+            d.state = 'slide';
+            d.a += (rand() - 0.5) * 1.2;
+          }
+        } else {
+          // Belly slide straight out to the edge, leaving a groove.
+          const target = shelfPoint(d.a, 1.02);
+          const dx = target.x - d.x, dy = target.y - d.y, dist = Math.hypot(dx, dy);
+          d.heading = Math.atan2(dy, dx);
+          const step = 55 * dt;
+          tc.strokeStyle = 'rgba(130,170,210,0.45)';
+          tc.lineWidth = 3;
+          tc.beginPath();
+          tc.moveTo(d.x, d.y);
+          if (dist < step) {
+            d.x = target.x;
+            d.y = target.y;
+          } else {
+            d.x += (dx / dist) * step;
+            d.y += (dy / dist) * step;
+          }
+          tc.lineTo(d.x, d.y);
+          tc.stroke();
+          if (dist < step) {
+            splash(d.x, d.y);
+            d.state = 'swim';
+            d.k = 1.15 + rand() * 0.3;
+            d.time = 10 + rand() * 15;
+          }
+        }
+      }
+    }
+
+    function splash(x, y) {
+      for (let i = 0; i < 10; i++) splashes.push({ x, y, vx: (rand() - 0.5) * 60, vy: -20 - rand() * 40, age: 0, y0: y });
+    }
+
+    function drawPenguin(ctx, x, y, time, ph, moving, heading = null) {
+      if (heading !== null) {
+        // Lying on the belly: seen from above, black back, flippers out.
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(heading);
+        ctx.fillStyle = 'rgba(40,70,110,0.25)';
+        ctx.beginPath();
+        ctx.ellipse(2, 2, 8, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#1d2230';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 7.5, 3.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(-1, -3.5, 3, 1, -0.4, 0, Math.PI * 2);
+        ctx.ellipse(-1, 3.5, 3, 1, 0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f2a541';
+        ctx.fillRect(7, -0.6, 2.4, 1.2);
+        ctx.restore();
+        return;
+      }
+      const tilt = moving ? Math.sin(time * 8 + ph) * 0.18 : 0;
+      ctx.fillStyle = 'rgba(40,70,110,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(x + 2.5, y + 1, 4.5, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tilt);
+      ctx.fillStyle = '#f2a541';
+      ctx.fillRect(-3, -1, 2.4, 1.4);
+      ctx.fillRect(0.6, -1, 2.4, 1.4);
+      ctx.fillStyle = '#1d2230';
+      ctx.beginPath();
+      ctx.ellipse(0, -6, 3.8, 5.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(0, -5, 2.6, 4.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1d2230';
+      ctx.beginPath();
+      ctx.arc(0, -11, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f7c948';
+      ctx.fillRect(-2.6, -10.5, 1.4, 1.4);
+      ctx.fillRect(1.2, -10.5, 1.4, 1.4);
+      ctx.fillStyle = '#f2a541';
+      ctx.beginPath();
+      ctx.moveTo(-0.9, -10);
+      ctx.lineTo(0, -7.8);
+      ctx.lineTo(0.9, -10);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawSwimmer(ctx, d, time) {
+      ctx.save();
+      ctx.translate(d.x, d.y);
+      ctx.rotate(d.heading || 0);
+      // V-shaped wake behind.
+      ctx.strokeStyle = 'rgba(200,235,250,0.5)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-18, -7);
+      ctx.lineTo(-2, 0);
+      ctx.lineTo(-18, 7);
+      ctx.stroke();
+      ctx.fillStyle = '#1d2230';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 6, 2.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f2a541';
+      ctx.fillRect(5.5, -0.5, 2, 1);
+      ctx.restore();
+    }
+
+    function drawSeal(ctx, s, time) {
+      const lift = Math.max(0, Math.sin(time * 0.3 + s.ph)) ** 6;
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.rot);
+      ctx.fillStyle = 'rgba(40,70,110,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(3, 3, 17, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#7d8590';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 16, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#9aa1ab';
+      ctx.beginPath();
+      ctx.ellipse(-2, -1.5, 10, 2.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Tail flippers and the head, lifted now and then.
+      ctx.fillStyle = '#6b737e';
+      ctx.beginPath();
+      ctx.moveTo(-15, 0);
+      ctx.lineTo(-21, -4);
+      ctx.lineTo(-20, 4);
+      ctx.fill();
+      ctx.fillStyle = '#868e99';
+      ctx.beginPath();
+      ctx.arc(15 + lift * 3, -lift * 3, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#1d2230';
+      ctx.fillRect(17 + lift * 3, -2 - lift * 3, 1.2, 1.2);
+      ctx.fillRect(17 + lift * 3, 1 - lift * 3, 1.2, 1.2);
+      ctx.restore();
+    }
+
+    // ------------------------------------------------------------ orca and floes
+
+    function updateOrca(dt) {
+      nextOrca -= dt;
+      if (!orca && nextOrca <= 0) {
+        for (let i = 0; i < 40; i++) {
+          const x = 80 + rand() * (W - 160), y = 80 + rand() * (H - 160), a = rand() * Math.PI * 2;
+          const x2 = x + Math.cos(a) * 320, y2 = y + Math.sin(a) * 320;
+          const clear = (px, py) => !onShelf(px, py, 1.25) && !blockers.some((b) => WW.inside(b, px, py));
+          if (clear(x, y) && clear(x2, y2) && clear((x + x2) / 2, (y + y2) / 2)) {
+            orca = { x, y, a, u: 0 };
+            break;
+          }
+        }
+        if (!orca) nextOrca = 10;
+      }
+      if (orca) {
+        orca.u += dt / 9;
+        orca.x += Math.cos(orca.a) * 36 * dt;
+        orca.y += Math.sin(orca.a) * 36 * dt;
+        if (orca.u > 0.1 && orca.u < 0.1 + dt / 9) {
+          for (let i = 0; i < 14; i++) splashes.push({ x: orca.x, y: orca.y, vx: (rand() - 0.5) * 20, vy: -50 - rand() * 40, age: 0, y0: orca.y });
+        }
+        if (orca.u >= 1) {
+          orca = null;
+          nextOrca = 30 + rand() * 30;
+        }
+      }
+    }
+
+    function drawOrca(ctx, time) {
+      // Rises at the start and dives at the end.
+      const vis = Math.sin(orca.u * Math.PI);
+      ctx.save();
+      ctx.translate(orca.x, orca.y);
+      ctx.rotate(orca.a);
+      ctx.globalAlpha = WW.clamp(vis * 1.5, 0, 1);
+      ctx.strokeStyle = 'rgba(210,240,255,0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-60, -16);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(-60, 16);
+      ctx.stroke();
+      ctx.fillStyle = '#10131a';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 26 * vis + 6, 8 * vis + 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f4f6f8';
+      ctx.beginPath();
+      ctx.ellipse(14, -5, 4, 1.8, 0.3, 0, Math.PI * 2);
+      ctx.ellipse(14, 5, 4, 1.8, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#272c36';
+      ctx.beginPath();
+      ctx.moveTo(-6, 0);
+      ctx.lineTo(4, -1.5);
+      ctx.lineTo(4, 1.5);
+      ctx.fill();
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+
+    function drawFloe(ctx, f) {
+      const r = WW.rng(f.seed);
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.rotate(f.rot);
+      const pts = [];
+      for (let i = 0; i < 7; i++) {
+        const a = (i / 7) * Math.PI * 2, d = f.r * (0.7 + r() * 0.4);
+        pts.push([Math.cos(a) * d, Math.sin(a) * d * 0.7]);
+      }
+      for (const [dy, col] of [[3, '#7fb3d1'], [0, '#eef6fb']]) {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        pts.forEach(([x, y], i) => (i ? ctx.lineTo(x, y + dy) : ctx.moveTo(x, y + dy)));
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // ------------------------------------------------------------ scene
+
+    function layout() {
+      blockers = bergs.blockers(10);
+      shelf = WW.largestEllipse(W, H, blockers, { aspect: 1.5, max: Math.min(W / 3.6, H / 2.6) });
+      paintShelf();
+      tracks = WW.Tracks(W, H, env.dpr, 90);
+      makeAnimals();
+    }
+
+    return {
+      resize(w, h) {
+        W = w; H = h;
+        paintBackground();
+        layout();
+      },
+
+      icons(list) {
+        bergs.setIcons(list);
+        layout();
+      },
+
+      lights(time, level) {
+        const ctx = env.ctx;
+        // Polar light reflected on the water: slow bands of green and violet.
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        for (let i = 0; i < 4; i++) {
+          const y = H * (0.15 + i * 0.23) + Math.sin(time * 0.15 + i) * 40;
+          for (let k = 0; k < 6; k++) {
+            const x = ((k + 0.5) / 6) * W + Math.sin(time * 0.2 + k * 1.7 + i) * 60;
+            const col = (i + k) % 3 === 0 ? [170, 90, 255] : [70, 255, 170];
+            WW.glow(ctx, x, y + Math.sin(k + time * 0.3) * 30, 170, col, 0.18 * level * (0.6 + 0.4 * Math.sin(time * 0.5 + k + i)));
+          }
+        }
+        ctx.restore();
+      },
+
+      frame(dt, time) {
+        const ctx = env.ctx;
+        bergs.update(dt);
+        tracks.update(dt);
+        waddlers.update(dt);
+        updateDivers(dt);
+        updateOrca(dt);
+        for (const f of floes) {
+          f.x += 4 * dt;
+          f.y += 1.5 * dt;
+          f.rot += 0.01 * dt;
+          if (f.x > W + 40) f.x = -40;
+          if (f.y > H + 40) f.y = -40;
+        }
+        for (const s of splashes) {
+          s.age += dt;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.vy += 120 * dt;
+        }
+        splashes = splashes.filter((s) => s.age < 0.8);
+
+        ctx.drawImage(bg.canvas, 0, 0, W, H);
+        // Light ripples on the water.
+        ctx.strokeStyle = 'rgba(150,210,235,0.14)';
+        ctx.lineWidth = 1.2;
+        for (let i = 0; i < 46; i++) {
+          const x = (i * 157.3 + time * 6) % (W + 80) - 40, y = (i * 97.1) % H + Math.sin(time * 0.6 + i) * 4;
+          ctx.beginPath();
+          ctx.moveTo(x - 16, y);
+          ctx.quadraticCurveTo(x, y - 3, x + 16, y);
+          ctx.stroke();
+        }
+        for (const f of floes) if (!onShelf(f.x, f.y, 1.1)) drawFloe(ctx, f);
+        for (const d of divers) if (d.state === 'swim') drawSwimmer(ctx, d, time);
+        if (orca) drawOrca(ctx, time);
+        ctx.drawImage(shelfLayer.canvas, 0, 0, W, H);
+        tracks.draw(ctx);
+
+        const items = [];
+        const bitems = bergs.items();
+        for (const it of bitems) items.push({ y: it.y, draw: () => bergs.drawTree(ctx, it, 'polar', env.dpr) });
+        for (const s of seals) items.push({ y: s.y, draw: () => WW.scaled(ctx, s.x, s.y, 1.2, () => drawSeal(ctx, s, time)) });
+        for (const p of waddlers.list) items.push({ y: p.y, draw: () => WW.scaled(ctx, p.x, p.y, 1.4, () => drawPenguin(ctx, p.x, p.y, time, p.ph, p.moving)) });
+        for (const d of divers) {
+          if (d.state === 'swim') continue;
+          items.push({ y: d.y, draw: () => WW.scaled(ctx, d.x, d.y, 1.4, () => drawPenguin(ctx, d.x, d.y, time, d.ph, true, d.state === 'slide' ? d.heading : null)) });
+        }
+        items.sort((a, b) => a.y - b.y);
+        for (const it of items) it.draw();
+        ctx.fillStyle = 'rgba(235,248,255,0.85)';
+        for (const s of splashes) {
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      },
+    };
+  });
+})(window.WW);
+
+// ---- wallpaper/scenes/aurora.js
+'use strict';
+/*
+ * Arctic night seen from the side. Snowy hills with forests rise where the desktop icons are, an
+ * igloo stands in the open snow and a husky team pulls a sledge across the foreground now and
+ * then. By day diamond dust glitters in the cold air; at dusk and at night stars come out and
+ * green and violet curtains of polar light move across the sky.
+ */
+(function (WW) {
+  const STEP = 4;
+
+  WW.scene('aurora', (env) => {
+    let W = 0, H = 0;
+    let bg = null;
+    let tops = []; // terrain height per STEP
+    let sky = null; // Path2D of the sky above the terrain
+    let blockers = [];
+    let igloo = null;
+    let stars = [];
+    let dust = [];
+    let sledge = null;
+    let nextSledge = 4;
+    let spray = [];
+    const forest = WW.Forest({ palette: 'day', density: 1.1, types: { spruce: 4, fir: 3, snowy: 3, pine: 1 }, size: [32, 66] });
+    const rand = Math.random;
+
+    // ------------------------------------------------------------ terrain
+
+    const baseY = (x) => H * 0.82 + Math.sin(x * 0.004 + 1) * 14 + Math.sin(x * 0.011) * 6;
+    const groundAt = (x) => tops[WW.clamp(Math.round((x + 40) / STEP), 0, tops.length - 1)];
+    const sledY = () => H - 34;
+
+    /** Ground everywhere, raised into hills under the icons so their trees stand on the slopes. */
+    function buildTerrain() {
+      tops = [];
+      for (let x = -40; x <= W + 40; x += STEP) {
+        let y = baseY(x);
+        for (const b of blockers) {
+          const cx = b.x + b.w / 2, half = b.w / 2;
+          const d = Math.max(0, Math.abs(x - cx) - half * 0.6);
+          y = Math.min(y, b.y + 6 + d * 1.6 + (d * d) / 90);
+        }
+        tops.push(y);
+      }
+      // Smooth the ridgeline a little.
+      for (let k = 0; k < 3; k++) for (let i = 1; i < tops.length - 1; i++) tops[i] = (tops[i - 1] + tops[i] * 2 + tops[i + 1]) / 4;
+      sky = new Path2D();
+      sky.moveTo(-40, -10);
+      tops.forEach((y, i) => sky.lineTo(-40 + i * STEP, y));
+      sky.lineTo(W + 40, -10);
+      sky.closePath();
+    }
+
+    function placeIgloo() {
+      let best = null;
+      for (let i = 2; i <= 18; i++) {
+        const x = W * (i / 20);
+        if (Math.abs(groundAt(x) - baseY(x)) > 4) continue;
+        let d = Infinity;
+        for (const b of blockers) d = Math.min(d, Math.max(b.x - x, x - b.x - b.w, 0));
+        const score = Math.min(d, 220) - Math.abs(x - W * 0.6) * 0.1;
+        if (!best || score > best.score) best = { x, score };
+      }
+      igloo = best ? { x: best.x, y: groundAt(best.x) + 4 } : null;
+    }
+
+    // ------------------------------------------------------------ painting
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      const g = c.createLinearGradient(0, 0, 0, H * 0.85);
+      g.addColorStop(0, '#5d8fc4');
+      g.addColorStop(0.6, '#a9c9e6');
+      g.addColorStop(1, '#e3eef8');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      // Far mountains, pale and blue.
+      const r = WW.rng(15);
+      for (const [shade, base, amp] of [['#c6d7ea', H * 0.62, 120], ['#d7e4f2', H * 0.7, 80]]) {
+        c.fillStyle = shade;
+        c.beginPath();
+        c.moveTo(0, H);
+        let y = base;
+        for (let x = 0; x <= W + 60; x += 60) {
+          y = base - r() * amp;
+          c.lineTo(x, y);
+          c.lineTo(x + 30, base - amp * 0.3 - r() * amp * 0.3);
+        }
+        c.lineTo(W, H);
+        c.fill();
+      }
+      // Near terrain: snow, darker on the slopes that face away from the light.
+      c.beginPath();
+      c.moveTo(-40, H + 10);
+      tops.forEach((y, i) => c.lineTo(-40 + i * STEP, y));
+      c.lineTo(W + 40, H + 10);
+      c.closePath();
+      const tg = c.createLinearGradient(0, H * 0.3, 0, H);
+      tg.addColorStop(0, '#f4f8fc');
+      tg.addColorStop(1, '#dfe8f3');
+      c.fillStyle = tg;
+      c.fill();
+      c.save();
+      c.clip();
+      WW.speckle(c, W, H, 19, { dark: [110, 135, 180, 0.06], light: [255, 255, 255, 0.6] });
+      // Rocks poking out of the steep slopes, with snow on top.
+      const rr = WW.rng(23);
+      for (let i = 2; i < tops.length - 2; i += 3) {
+        const slope = (tops[i + 2] - tops[i - 2]) / (4 * STEP);
+        if (Math.abs(slope) < 0.8 || rr() > 0.35) continue;
+        const x = -40 + i * STEP, y = tops[i] + 14 + rr() * 90, w = 8 + rr() * 16;
+        c.fillStyle = WW.pick(rr, ['#8d95a3', '#9aa3b2', '#7b8391']);
+        c.beginPath();
+        c.moveTo(x - w, y + 6);
+        c.lineTo(x - w * 0.3, y - w * 0.7);
+        c.lineTo(x + w * 0.6, y - w * 0.4);
+        c.lineTo(x + w, y + 6);
+        c.fill();
+        c.fillStyle = '#f4f8fc';
+        c.beginPath();
+        c.moveTo(x - w * 0.7, y - w * 0.2);
+        c.lineTo(x - w * 0.3, y - w * 0.7);
+        c.lineTo(x + w * 0.6, y - w * 0.4);
+        c.lineTo(x + w * 0.2, y - w * 0.15);
+        c.fill();
+      }
+      c.restore();
+      // Rim of light along the ridge.
+      c.strokeStyle = 'rgba(255,255,255,0.9)';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      tops.forEach((y, i) => (i ? c.lineTo(-40 + i * STEP, y) : c.moveTo(-40, y)));
+      c.stroke();
+    }
+
+    function makeSkyThings() {
+      const r = WW.rng(77);
+      stars = [];
+      for (let i = 0; i < (W * H) / 6000; i++) {
+        const x = r() * W, y = r() * H * 0.75;
+        if (y < groundAt(x) - 6) stars.push({ x, y, s: 0.5 + r() * 1.3, ph: r() * 6 });
+      }
+      dust = [];
+      for (let i = 0; i < 90; i++) dust.push({ x: rand() * W, y: rand() * H, ph: rand() * 6, v: 3 + rand() * 6 });
+    }
+
+    // ------------------------------------------------------------ polar light
+
+    const CURTAINS = [
+      { y: 0.16, amp: 60, f: 0.0042, sp: 0.16, len: 170, c0: [60, 255, 160], c1: [140, 90, 255] },
+      { y: 0.3, amp: 45, f: 0.006, sp: -0.12, len: 130, c0: [80, 255, 140], c1: [60, 200, 255] },
+      { y: 0.1, amp: 50, f: 0.0035, sp: 0.09, len: 110, c0: [190, 100, 255], c1: [255, 90, 180] },
+    ];
+    let strips = null;
+
+    /** One vertical ray of each curtain, drawn once: bright green foot, coloured top, soft ends. */
+    function makeStrips() {
+      strips = CURTAINS.map((cu) => {
+        const l = WW.layer(8, cu.len + 30, 1);
+        const g = l.ctx.createLinearGradient(0, 0, 0, cu.len + 30);
+        g.addColorStop(0, `rgba(${cu.c1},0)`);
+        g.addColorStop(0.45, `rgba(${cu.c1},0.5)`);
+        g.addColorStop(0.85, `rgba(${cu.c0},0.95)`);
+        g.addColorStop(1, `rgba(${cu.c0},0)`);
+        l.ctx.fillStyle = g;
+        l.ctx.fillRect(0, 0, 8, cu.len + 30);
+        return l.canvas;
+      });
+    }
+
+    let auroraLayer = null;
+
+    /** Drawn at half resolution into its own layer (it is soft anyway), then added onto the sky. */
+    function drawAurora(ctx, time, level) {
+      if (!strips) makeStrips();
+      const AH = H * 0.6;
+      if (!auroraLayer || auroraLayer.w !== W || auroraLayer.h !== AH) auroraLayer = WW.layer(W, AH, 0.5);
+      const a = auroraLayer.ctx;
+      a.clearRect(0, 0, W, AH);
+      a.globalCompositeOperation = 'lighter';
+      CURTAINS.forEach((cu, k) => {
+        const y0 = H * cu.y;
+        for (let x = -8; x < W + 8; x += 7) {
+          const yb = y0 + Math.sin(x * cu.f + time * cu.sp) * cu.amp + Math.sin(x * cu.f * 2.7 - time * cu.sp * 1.7) * cu.amp * 0.35;
+          const fade = 0.5 + 0.5 * Math.sin(x * 0.013 + time * 0.5) * Math.sin(x * 0.005 - time * 0.2 + k);
+          const len = cu.len * (0.7 + 0.3 * Math.sin(x * 0.01 + time * 0.3));
+          a.globalAlpha = 0.24 * fade * level;
+          a.drawImage(strips[k], x - 3, yb - len, 14, len + 30);
+        }
+      });
+      a.globalAlpha = 1;
+      ctx.save();
+      ctx.clip(sky);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(auroraLayer.canvas, 0, 0, W, AH);
+      ctx.restore();
+    }
+
+    // ------------------------------------------------------------ igloo
+
+    function drawIgloo(ctx) {
+      const { x, y } = igloo;
+      ctx.fillStyle = 'rgba(110,135,180,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(x + 8, y + 2, 52, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const dome = (cx, r, ry) => {
+        ctx.beginPath();
+        ctx.ellipse(cx, y, r, ry, 0, Math.PI, 0);
+        ctx.closePath();
+      };
+      // Entrance tunnel on the right.
+      ctx.fillStyle = '#e8eff7';
+      dome(x + 38, 16, 16);
+      ctx.fill();
+      const g = ctx.createLinearGradient(x - 40, 0, x + 40, 0);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(1, '#d3deec');
+      ctx.fillStyle = g;
+      dome(x, 40, 34);
+      ctx.fill();
+      // Rows of snow blocks.
+      ctx.strokeStyle = 'rgba(140,165,205,0.6)';
+      ctx.lineWidth = 1;
+      ctx.save();
+      dome(x, 40, 34);
+      ctx.clip();
+      for (let row = 0; row < 5; row++) {
+        const yy = y - row * 7;
+        ctx.beginPath();
+        ctx.moveTo(x - 42, yy);
+        ctx.lineTo(x + 42, yy);
+        ctx.stroke();
+        for (let k = -6; k <= 6; k++) {
+          const xx = x + k * 9 + (row % 2) * 4.5;
+          ctx.beginPath();
+          ctx.moveTo(xx, yy);
+          ctx.lineTo(xx, yy - 7);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      ctx.fillStyle = '#2b3344';
+      dome(x + 46, 7, 10);
+      ctx.fill();
+    }
+
+    // ------------------------------------------------------------ husky sledge
+
+    function updateSledge(dt) {
+      nextSledge -= dt;
+      if (!sledge && nextSledge <= 0) {
+        const dir = rand() < 0.5 ? 1 : -1;
+        sledge = { dir, x: dir > 0 ? -180 : W + 180 };
+      }
+      if (sledge) {
+        sledge.x += sledge.dir * 105 * dt;
+        if (rand() < dt * 25) spray.push({ x: sledge.x - sledge.dir * 4, y: sledY(), vx: -sledge.dir * (20 + rand() * 30), vy: -10 - rand() * 25, age: 0 });
+        if (sledge.x < -200 || sledge.x > W + 200) {
+          sledge = null;
+          nextSledge = 18 + rand() * 20;
+        }
+      }
+      for (const p of spray) {
+        p.age += dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 60 * dt;
+      }
+      spray = spray.filter((p) => p.age < 0.9);
+    }
+
+    function drawDog(ctx, x, y, time, ph, coat) {
+      const run = Math.sin(time * 16 + ph);
+      ctx.strokeStyle = '#3a3a44';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y - 4);
+      ctx.lineTo(x - 4 - run * 3, y);
+      ctx.moveTo(x + 5, y - 4);
+      ctx.lineTo(x + 5 + run * 3, y);
+      ctx.stroke();
+      ctx.fillStyle = coat;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 6, 7, 3.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(x + 8, y - 9, 3.4, 2.8, -0.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(x + 7, y - 11);
+      ctx.lineTo(x + 8, y - 14.5);
+      ctx.lineTo(x + 9.5, y - 11);
+      ctx.fill();
+      ctx.fillStyle = '#f4f4f4';
+      ctx.beginPath();
+      ctx.ellipse(x + 2, y - 4.5, 4, 1.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(x + 10, y - 8.5, 1.8, 1.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Curled tail.
+      ctx.strokeStyle = coat;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x - 8, y - 9, 2.4, 0.5, Math.PI * 1.6);
+      ctx.stroke();
+    }
+
+    function drawSledge(ctx, time) {
+      const y = sledY();
+      ctx.save();
+      ctx.translate(sledge.x, y);
+      ctx.scale(sledge.dir * 1.8, 1.8);
+      ctx.fillStyle = 'rgba(110,135,180,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(40, 1, 70, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Sledge: runners, basket with a load, the musher standing on the back.
+      ctx.strokeStyle = '#5b3a24';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(-14, 0);
+      ctx.lineTo(14, 0);
+      ctx.quadraticCurveTo(19, 0, 19, -4);
+      ctx.moveTo(-10, 0);
+      ctx.lineTo(-10, -8);
+      ctx.moveTo(10, 0);
+      ctx.lineTo(10, -8);
+      ctx.moveTo(-14, 0);
+      ctx.lineTo(-14, -16);
+      ctx.stroke();
+      ctx.fillStyle = '#b5523b';
+      ctx.fillRect(-10, -14, 20, 6);
+      ctx.fillStyle = '#7a8a5a';
+      ctx.fillRect(-6, -18, 12, 4);
+      ctx.fillStyle = '#1d3557';
+      ctx.fillRect(-19, -16, 6, 10);
+      ctx.fillStyle = '#e63946';
+      ctx.beginPath();
+      ctx.ellipse(-16, -20, 4.2, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e8c4a2';
+      ctx.beginPath();
+      ctx.arc(-15, -28, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#6b4a34';
+      ctx.beginPath();
+      ctx.arc(-15.5, -28.5, 3.4, Math.PI * 0.9, Math.PI * 2.1);
+      ctx.fill();
+      // Gangline and three pairs of dogs.
+      ctx.strokeStyle = 'rgba(60,40,30,0.8)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(19, -5);
+      ctx.lineTo(100, -6);
+      ctx.stroke();
+      const coats = ['#6b6f7a', '#3a3a44', '#8c7b6b', '#6b6f7a', '#4a4a55', '#9a8f86'];
+      for (let i = 0; i < 3; i++) {
+        drawDog(ctx, 36 + i * 24, 1, time, i * 1.3 + 1, coats[i * 2 + 1]);
+        drawDog(ctx, 32 + i * 24, 0, time, i * 1.3, coats[i * 2]);
+      }
+      ctx.restore();
+    }
+
+    // ------------------------------------------------------------ scene
+
+    function layout() {
+      blockers = forest.blockers(6);
+      buildTerrain();
+      placeIgloo();
+      paintBackground();
+      makeSkyThings();
+    }
+
+    return {
+      resize(w, h) {
+        W = w; H = h;
+        layout();
+      },
+
+      icons(list) {
+        forest.setIcons(list);
+        layout();
+      },
+
+      lights(time, level) {
+        const ctx = env.ctx;
+        for (const s of stars) {
+          const tw = 0.6 + 0.4 * Math.sin(time * 2 + s.ph);
+          ctx.globalAlpha = Math.min(1, level * 1.2) * tw;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(s.x, s.y, s.s, s.s);
+        }
+        ctx.globalAlpha = 1;
+        drawAurora(ctx, time, level);
+        if (igloo) {
+          const fl = 0.9 + 0.1 * Math.sin(time * 7) * Math.sin(time * 3.1);
+          WW.glow(ctx, igloo.x + 60, igloo.y - 5, 40, [255, 170, 80], 0.6 * fl * level);
+          WW.glow(ctx, igloo.x, igloo.y - 18, 76, [255, 190, 120], 0.12 * fl * level);
+        }
+        if (sledge) WW.glow(ctx, sledge.x - sledge.dir * 22, sledY() - 34, 30, [255, 210, 140], 0.5 * level);
+      },
+
+      frame(dt, time) {
+        const ctx = env.ctx;
+        forest.update(dt);
+        updateSledge(dt);
+        for (const d of dust) {
+          d.y += d.v * dt;
+          d.x += Math.sin(time * 0.5 + d.ph) * 4 * dt;
+          if (d.y > H) d.y = 0;
+        }
+
+        ctx.drawImage(bg.canvas, 0, 0, W, H);
+        const trees = forest.items();
+        const items = trees.map((it) => ({ y: it.y, draw: () => forest.drawTree(ctx, it, 'day', env.dpr) }));
+        if (igloo) items.push({ y: igloo.y, draw: () => WW.scaled(ctx, igloo.x, igloo.y, 1.3, () => drawIgloo(ctx)) });
+        items.sort((a, b) => a.y - b.y);
+        for (const it of items) it.draw();
+        if (sledge) drawSledge(ctx, time);
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        for (const p of spray) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Diamond dust: ice crystals that sparkle in the light.
+        for (const d of dust) {
+          const tw = Math.max(0, Math.sin(time * 3 + d.ph));
+          ctx.globalAlpha = 0.8 * tw * tw;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(d.x - 1.5, d.y - 0.3, 3, 0.6);
+          ctx.fillRect(d.x - 0.3, d.y - 1.5, 0.6, 3);
+        }
+        ctx.globalAlpha = 1;
+      },
+    };
+  });
 })(window.WW);
 
 // ---- wallpaper/scenes/beach.js
@@ -1998,6 +3055,487 @@
   });
 })(window.WW);
 
+// ---- wallpaper/scenes/icestock.js
+'use strict';
+/*
+ * Ice stock sport and ice fishing on a frozen lake, seen from above. On swept lanes two teams
+ * slide their ice stocks towards the small wooden target, knock each other's stocks away and turn
+ * round after every end. Further out anglers sit at holes in the ice and now and then pull out a
+ * fish, and a hut on the shore smokes. Forests grow where the desktop icons are. At night lamps
+ * light the lanes and the hut's window glows.
+ */
+(function (WW) {
+  const TEAMS = [{ jacket: '#c1121f', stock: '#e63946' }, { jacket: '#1d4e89', stock: '#3a86ff' }];
+  const STOCK_R = 5.5;
+  const FRICTION = 40; // px/s² of slowing down on the ice
+
+  WW.scene('icestock', (env) => {
+    let W = 0, H = 0;
+    let bg = null;
+    let ice = null;
+    let lake = null;
+    let lanes = [];
+    let anglers = [];
+    let hut = null;
+    let smoke = [];
+    let blockers = [];
+    const forest = WW.Forest({ palette: 'day', types: { spruce: 4, fir: 4, pine: 1, snowy: 2, birch: 2 } });
+    const rand = Math.random;
+
+    // ------------------------------------------------------------ lake
+
+    const shore = (a) => 1 + 0.05 * Math.sin(a * 3 + 0.4) + 0.035 * Math.sin(a * 5 + 1.3) + 0.02 * Math.sin(a * 9);
+    const inLake = (x, y, k = 1) => {
+      const dx = (x - lake.cx) / lake.rx, dy = (y - lake.cy) / lake.ry;
+      return Math.hypot(dx, dy) < shore(Math.atan2(dy, dx)) * k;
+    };
+
+    function lakePath(c, k = 1) {
+      c.beginPath();
+      for (let i = 0; i <= 96; i++) {
+        const a = (i / 96) * Math.PI * 2, f = shore(a) * k;
+        const x = lake.cx + Math.cos(a) * lake.rx * f, y = lake.cy + Math.sin(a) * lake.ry * f;
+        if (i) c.lineTo(x, y); else c.moveTo(x, y);
+      }
+      c.closePath();
+    }
+
+    // ------------------------------------------------------------ layout
+
+    function layout() {
+      blockers = forest.blockers(12);
+      lake = WW.largestEllipse(W, H, blockers, { aspect: 1.8, max: Math.min(W / 3.6, H / 2.4) });
+      const n = lake.ry > 110 ? 2 : 1;
+      const len = Math.min(lake.rx * 1.15, 440);
+      lanes = [];
+      for (let i = 0; i < n; i++) {
+        const y = lake.cy + (n === 2 ? (i ? 30 : -30) : 0);
+        const x0 = lake.cx - lake.rx * 0.78, x1 = x0 + len;
+        lanes.push(makeLane(x0, x1, y));
+      }
+      // Lamps stand on the outer side of each lane.
+      if (n === 2) lanes[1].side = 1;
+      // Anglers on the free part of the lake to the right of the lanes.
+      anglers = [];
+      const r = WW.rng(17);
+      const ax0 = lanes[0].x1 + 40;
+      for (let i = 0; i < 6 && anglers.length < 3; i++) {
+        const x = ax0 + r() * Math.max(10, lake.cx + lake.rx * 0.75 - ax0), y = lake.cy + (r() - 0.5) * lake.ry * 1.2;
+        if (!inLake(x, y, 0.8) || anglers.some((a) => Math.hypot(a.x - x, a.y - y) < 60)) continue;
+        anglers.push({ x, y, p: WW.person(r), tent: r() < 0.5, next: 15 + r() * 25, catch: 0, bob: r() * 6 });
+      }
+      // Hut on the shore, where it is free.
+      const s = WW.freeSpot(W, H, blockers, { clear: 40, edge: 60, r: WW.rng(4), ok: (x, y) => !inLake(x, y, 1.15) && inLake(x, y, 1.6) });
+      hut = s.d > 20 ? { x: s.x, y: s.y } : null;
+      paintBackground();
+      paintIce();
+    }
+
+    function makeLane(x0, x1, y) {
+      const lane = { x0, x1, y, side: -1, stocks: [], dir: 1, turn: 0, thrown: 0, wait: 2 + rand() * 2, swing: 0, players: [] };
+      for (let t = 0; t < 2; t++) for (let k = 0; k < 2; k++) lane.players.push({ team: t, p: { ...WW.person(), jacket: TEAMS[t].jacket } });
+      placeTarget(lane);
+      return lane;
+    }
+
+    const startX = (l) => (l.dir > 0 ? l.x0 + 18 : l.x1 - 18);
+    const endX = (l) => (l.dir > 0 ? l.x1 : l.x0);
+
+    function placeTarget(l) {
+      l.target = { x: endX(l) - l.dir * (40 + rand() * 20), y: l.y + (rand() - 0.5) * 10, vx: 0, vy: 0, r: 3, daube: true };
+    }
+
+    // ------------------------------------------------------------ painting
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      const g = c.createLinearGradient(0, 0, 0, H);
+      g.addColorStop(0, '#f6f9fd');
+      g.addColorStop(1, '#e8eff8');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      WW.speckle(c, W, H, 33, { dark: [120, 150, 200, 0.06], light: [255, 255, 255, 0.6] });
+    }
+
+    function paintIce() {
+      ice = WW.layer(W, H, env.dpr);
+      const c = ice.ctx;
+      c.save();
+      lakePath(c, 1.06);
+      c.fillStyle = 'rgba(150,175,210,0.25)';
+      c.filter = 'blur(6px)';
+      c.fill();
+      c.restore();
+      lakePath(c);
+      c.save();
+      c.clip();
+      const g = c.createRadialGradient(lake.cx - lake.rx * 0.3, lake.cy - lake.ry * 0.4, 10, lake.cx, lake.cy, lake.rx * 1.1);
+      g.addColorStop(0, '#e2f1f9');
+      g.addColorStop(0.6, '#c0dff0');
+      g.addColorStop(1, '#9ccbe4');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      // Thin snow drifted over most of the ice.
+      WW.speckle(c, W, H, 44, { dark: [90, 140, 180, 0.05], light: [255, 255, 255, 0.5], count: 1.5 });
+      // Swept lanes: clear dark ice with snow banks along the sides and lines at both ends.
+      for (const l of lanes) {
+        c.fillStyle = 'rgba(255,255,255,0.75)';
+        c.fillRect(l.x0 - 6, l.y - 22, l.x1 - l.x0 + 12, 44);
+        const lg = c.createLinearGradient(0, l.y - 16, 0, l.y + 16);
+        lg.addColorStop(0, '#8fc3e0');
+        lg.addColorStop(0.5, '#a7d2ea');
+        lg.addColorStop(1, '#8fc3e0');
+        c.fillStyle = lg;
+        c.fillRect(l.x0, l.y - 16, l.x1 - l.x0, 32);
+        c.strokeStyle = 'rgba(255,255,255,0.6)';
+        c.lineWidth = 0.8;
+        for (let i = 0; i < 12; i++) {
+          const x = l.x0 + ((i * 97) % (l.x1 - l.x0));
+          c.beginPath();
+          c.moveTo(x, l.y - 14 + ((i * 7) % 20));
+          c.lineTo(x + 30, l.y - 12 + ((i * 11) % 22));
+          c.stroke();
+        }
+        c.strokeStyle = 'rgba(193,18,31,0.7)';
+        c.lineWidth = 1.5;
+        for (const x of [l.x0 + 30, l.x1 - 30]) {
+          c.beginPath();
+          c.moveTo(x, l.y - 16);
+          c.lineTo(x, l.y + 16);
+          c.stroke();
+        }
+      }
+      // Fishing holes with a rim of slush.
+      for (const a of anglers) {
+        c.fillStyle = 'rgba(255,255,255,0.8)';
+        c.beginPath();
+        c.ellipse(a.x + 16, a.y, 9, 6, 0, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#1c4a6b';
+        c.beginPath();
+        c.ellipse(a.x + 16, a.y, 5.5, 3.6, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.restore();
+      c.lineWidth = 2;
+      c.strokeStyle = 'rgba(255,255,255,0.9)';
+      lakePath(c);
+      c.stroke();
+    }
+
+    // ------------------------------------------------------------ ice stock play
+
+    function updateLane(l, dt) {
+      // Stocks slide, slow down and knock into each other (equal masses: swap the push along the hit).
+      const all = l.stocks.concat([l.target]);
+      for (const s of all) {
+        const v = Math.hypot(s.vx, s.vy);
+        if (v > 0) {
+          const nv = Math.max(0, v - FRICTION * dt);
+          s.vx *= nv / v;
+          s.vy *= nv / v;
+          s.x += s.vx * dt;
+          s.y += s.vy * dt;
+          s.spin = (s.spin || 0) + v * dt * 0.05;
+          // Snow banks stop stocks that leave the lane sideways.
+          if (Math.abs(s.y - l.y) > 14) {
+            s.y = l.y + Math.sign(s.y - l.y) * 14;
+            s.vy = -s.vy * 0.3;
+          }
+          // The snow at the ends of the lane stops them.
+          if (s.x < l.x0 + 4 || s.x > l.x1 - 4) {
+            s.x = WW.clamp(s.x, l.x0 + 4, l.x1 - 4);
+            s.vx = 0;
+            s.vy = 0;
+          }
+        }
+      }
+      for (let i = 0; i < all.length; i++) {
+        for (let j = i + 1; j < all.length; j++) {
+          const a = all[i], b = all[j];
+          const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy), min = (a.r || STOCK_R) + (b.r || STOCK_R);
+          if (d >= min || d === 0) continue;
+          const nx = dx / d, ny = dy / d;
+          const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+          if (rel > 0) {
+            // The light wooden target flies further than a stock.
+            const kb = b.daube ? 1.4 : 1, ka = a.daube ? 1.4 : 1;
+            a.vx -= rel * nx / ka;
+            a.vy -= rel * ny / ka;
+            b.vx += rel * nx * kb;
+            b.vy += rel * ny * kb;
+          }
+          const push = (min - d) / 2;
+          a.x -= nx * push;
+          a.y -= ny * push;
+          b.x += nx * push;
+          b.y += ny * push;
+        }
+      }
+      const moving = all.some((s) => Math.hypot(s.vx, s.vy) > 1);
+      if (l.turn > 0) {
+        // Turning round: the players walk to the other end, the stocks are gathered there.
+        l.turn -= dt;
+        for (const s of l.stocks) s.fade = Math.max(0, (s.fade ?? 1) - dt / 1.5);
+        if (l.turn <= 0) {
+          l.stocks = [];
+          l.dir = -l.dir;
+          l.thrown = 0;
+          placeTarget(l);
+          l.wait = 2;
+        }
+        return;
+      }
+      if (moving) return;
+      l.wait -= dt;
+      if (l.wait > 0) return;
+      if (l.thrown >= 8) {
+        l.turn = 6;
+        return;
+      }
+      if (l.swing <= 0) {
+        l.swing = 0.8;
+        return;
+      }
+      l.swing -= dt;
+      if (l.swing > 0) return;
+      // Throw: aim for the target, a little short or long, a little to the side.
+      const team = l.thrown % 2;
+      const x = startX(l), y = l.y + (rand() - 0.5) * 8;
+      const dist = Math.abs(l.target.x - x) + (rand() - 0.45) * 50;
+      const v = Math.sqrt(2 * FRICTION * dist);
+      const side = (l.target.y - y) / dist + (rand() - 0.5) * 0.04;
+      l.stocks.push({ x, y, vx: l.dir * v, vy: side * v, team, spin: rand() * 6 });
+      l.thrown++;
+      l.wait = 1;
+    }
+
+    function drawStock(ctx, s) {
+      ctx.globalAlpha = s.fade ?? 1;
+      ctx.fillStyle = 'rgba(40,70,110,0.25)';
+      ctx.beginPath();
+      ctx.arc(s.x + 1.5, s.y + 1.5, STOCK_R, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2b2d42';
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, STOCK_R, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = TEAMS[s.team].stock;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, STOCK_R - 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      // Handle across the top.
+      ctx.strokeStyle = '#5b3a24';
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(s.x - Math.cos(s.spin) * 3.5, s.y - Math.sin(s.spin) * 3.5 - 1);
+      ctx.lineTo(s.x + Math.cos(s.spin) * 3.5, s.y + Math.sin(s.spin) * 3.5 - 1);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+
+    function drawTarget(ctx, t) {
+      ctx.fillStyle = 'rgba(40,70,110,0.25)';
+      ctx.fillRect(t.x - 2, t.y - 1, 6, 4);
+      ctx.fillStyle = '#c68b59';
+      ctx.fillRect(t.x - 3, t.y - 3, 6, 5);
+      ctx.fillStyle = '#e0b383';
+      ctx.fillRect(t.x - 3, t.y - 3, 6, 2);
+    }
+
+    /** Players stand beside the start, the next thrower steps onto the lane and swings. */
+    function playerItems(c, l, time) {
+      const out = [];
+      // Players are listed team by team; within a team the two take turns.
+      const iThrower = (l.thrown % 2) * 2 + (Math.floor(l.thrown / 2) % 2);
+      l.players.forEach((pl, i) => {
+        let x, y, moving = false;
+        if (l.turn > 0) {
+          const u = 1 - l.turn / 6;
+          x = WW.lerp(startX(l) - l.dir * 14, endX(l) + l.dir * 4, u) + (i % 2) * 8;
+          y = l.y + 22 + i * 4;
+          moving = true;
+        } else if (i === iThrower && l.thrown < 8) {
+          const back = l.swing > 0 ? Math.sin((1 - l.swing / 0.8) * Math.PI) * 6 : 0;
+          x = startX(l) - l.dir * (14 + back);
+          y = l.y + 4;
+        } else {
+          x = startX(l) - l.dir * (24 + (i % 2) * 10);
+          y = l.y + 22 + Math.floor(i / 2) * 8;
+        }
+        out.push({ y, draw: () => WW.scaled(c, x, y, 1.3, () => WW.drawWalker(c, x, y, pl.p, time, { moving, phase: i * 2, dir: l.dir })) });
+      });
+      return out;
+    }
+
+    // ------------------------------------------------------------ anglers
+
+    function updateAnglers(dt) {
+      for (const a of anglers) {
+        a.next -= dt;
+        if (a.catch > 0) a.catch -= dt;
+        else if (a.next <= 0) {
+          a.catch = 1.2;
+          a.next = 20 + rand() * 40;
+          a.fish = WW.pick(rand, ['#9aa9b8', '#c9a227', '#8aa36b']);
+        }
+      }
+    }
+
+    function drawAngler(c, a, time) {
+      const { x, y } = a;
+      if (a.tent) {
+        // Windbreak tent behind the angler.
+        c.fillStyle = 'rgba(40,70,110,0.25)';
+        c.beginPath();
+        c.ellipse(x + 2, y - 4, 20, 8, 0, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#e76f51';
+        c.beginPath();
+        c.moveTo(x - 16, y - 2);
+        c.quadraticCurveTo(x, y - 30, x + 16, y - 2);
+        c.lineTo(x + 12, y - 6);
+        c.quadraticCurveTo(x, y - 24, x - 12, y - 6);
+        c.fill();
+      }
+      // Bucket and stool.
+      c.fillStyle = '#577590';
+      c.fillRect(x - 13, y - 5, 6, 6);
+      c.fillStyle = '#8b5a3c';
+      c.fillRect(x - 4, y - 2, 8, 3);
+      WW.drawWalker(c, x, y, a.p, time, { moving: false });
+      // Rod and line to the hole; the rod bends while a fish comes out.
+      const pull = a.catch > 0 ? Math.sin((1 - a.catch / 1.2) * Math.PI) : 0;
+      const bob = Math.sin(time * 2 + a.bob) * 0.8;
+      c.strokeStyle = '#3d2b1f';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(x + 2, y - 6);
+      c.quadraticCurveTo(x + 9, y - 12 - pull * 6, x + 14, y - 10 - pull * 10);
+      c.stroke();
+      c.strokeStyle = 'rgba(30,30,30,0.6)';
+      c.lineWidth = 0.6;
+      c.beginPath();
+      c.moveTo(x + 14, y - 10 - pull * 10);
+      c.lineTo(x + 16, y + bob * (1 - pull));
+      c.stroke();
+      if (a.catch > 0) {
+        // The fish jumps from the hole into the bucket.
+        const u = 1 - a.catch / 1.2;
+        const fx = WW.lerp(x + 16, x - 10, u), fy = WW.lerp(y, y - 4, u) - Math.sin(u * Math.PI) * 26;
+        c.fillStyle = a.fish;
+        c.beginPath();
+        c.ellipse(fx, fy, 4, 1.8, Math.sin(time * 20) * 0.6, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
+    // ------------------------------------------------------------ hut
+
+    function drawHut(c) {
+      const { x, y } = hut;
+      c.fillStyle = 'rgba(70,95,140,0.25)';
+      c.fillRect(x - 20, y - 18, 48, 36);
+      c.fillStyle = '#8b5a3c';
+      c.fillRect(x - 24, y + 4, 44, 10);
+      c.fillStyle = '#5d6b80';
+      c.fillRect(x - 16, y + 6, 7, 5);
+      c.fillStyle = '#3b2418';
+      c.fillRect(x + 4, y + 6, 8, 8);
+      c.fillStyle = '#f4f7fb';
+      c.fillRect(x - 26, y - 22, 48, 14);
+      c.fillStyle = '#d6e0ec';
+      c.fillRect(x - 26, y - 8, 48, 13);
+      c.fillStyle = '#5a3a32';
+      c.fillRect(x + 8, y - 26, 6, 8);
+    }
+
+    // ------------------------------------------------------------ scene
+
+    return {
+      resize(w, h) {
+        W = w; H = h;
+        layout();
+      },
+
+      icons(list) {
+        forest.setIcons(list);
+        layout();
+      },
+
+      lights(time, level) {
+        const c = env.ctx;
+        for (const l of lanes) {
+          const ly = l.y + l.side * 24;
+          for (const x of [l.x0 - 10, (l.x0 + l.x1) / 2, l.x1 + 10]) {
+            WW.glow(c, x, ly - 2, 80, [255, 220, 160], 0.3 * level);
+            WW.glow(c, x, ly - 18, 7, [255, 240, 200], 0.9 * level);
+          }
+        }
+        if (hut) {
+          WW.glow(c, hut.x - 12, hut.y + 12, 40, [255, 190, 110], 0.5 * level);
+          WW.glow(c, hut.x - 12, hut.y + 8, 6, [255, 220, 140], 0.9 * level);
+        }
+        for (const a of anglers) WW.glow(c, a.x - 10, a.y - 6, 24, [255, 200, 120], 0.5 * level);
+      },
+
+      frame(dt, time) {
+        const c = env.ctx;
+        forest.update(dt);
+        for (const l of lanes) updateLane(l, dt);
+        updateAnglers(dt);
+        if (hut && rand() < dt * 2) smoke.push({ x: hut.x + 14, y: hut.y - 32, age: 0, r: 2 + rand() * 2, vx: 4 + rand() * 5 });
+        for (const p of smoke) {
+          p.age += dt;
+          p.x += p.vx * dt;
+          p.y -= 9 * dt;
+          p.r += 3 * dt;
+        }
+        smoke = smoke.filter((p) => p.age < 4);
+
+        c.drawImage(bg.canvas, 0, 0, W, H);
+        c.drawImage(ice.canvas, 0, 0, W, H);
+        for (const l of lanes) {
+          drawTarget(c, l.target);
+          for (const s of l.stocks) drawStock(c, s);
+        }
+        const trees = forest.items();
+        for (const it of trees) forest.drawShadow(c, it, 'day', env.dpr);
+        const items = trees.map((it) => ({ y: it.y, draw: () => forest.drawTree(c, it, 'day', env.dpr) }));
+        for (const l of lanes) {
+          items.push(...playerItems(c, l, time));
+          const ly = l.y + l.side * 24;
+          for (const x of [l.x0 - 10, (l.x0 + l.x1) / 2, l.x1 + 10]) {
+            items.push({
+              y: ly,
+              draw: () => {
+                c.fillStyle = 'rgba(70,95,140,0.3)';
+                c.fillRect(x, ly - 1, 16, 2);
+                c.fillStyle = '#2a2f3d';
+                c.fillRect(x - 1, ly - 18, 2, 18);
+                c.fillStyle = '#fff1c9';
+                c.fillRect(x - 3, ly - 21, 6, 3);
+              },
+            });
+          }
+        }
+        for (const a of anglers) items.push({ y: a.y, draw: () => WW.scaled(c, a.x, a.y, 1.3, () => drawAngler(c, a, time)) });
+        if (hut) items.push({ y: hut.y + 14, draw: () => WW.scaled(c, hut.x, hut.y, 1.3, () => drawHut(c)) });
+        items.sort((a, b) => a.y - b.y);
+        for (const it of items) it.draw();
+        for (const p of smoke) {
+          c.fillStyle = `rgba(150,160,180,${0.3 * (1 - p.age / 4)})`;
+          c.beginPath();
+          c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          c.fill();
+        }
+      },
+    };
+  });
+})(window.WW);
+
 // ---- wallpaper/scenes/lake.js
 'use strict';
 /*
@@ -2385,6 +3923,395 @@
         if (snowman && snowman.x < W - 20 && snowman.y > 40) items.push({ y: snowman.y, draw: () => drawSnowman(ctx, snowman.x, snowman.y) });
         items.sort((a, b) => a.y - b.y);
         for (const it of items) it.draw();
+      },
+    };
+  });
+})(window.WW);
+
+// ---- wallpaper/scenes/market.js
+'use strict';
+/*
+ * Christmas market seen from above. Every desktop icon becomes a wooden stall with a striped,
+ * snowy roof and a counter full of goods. The largest free area is the market square with a big
+ * Christmas tree and a turning carousel; visitors stroll between the stalls, some with steaming
+ * mugs. With the time of day the light strings, stalls, tree and carousel start to glow.
+ */
+(function (WW) {
+  const LIGHTS = ['#ffd166', '#ff8fa3', '#fff3b0', '#9bf6ff', '#ffadad'];
+  const ROOFS = [['#c1121f', '#f8f4ec'], ['#2b9348', '#f8f4ec'], ['#c1121f', '#2b9348'], ['#1d4e89', '#f8f4ec'], ['#9d4edd', '#f8f4ec']];
+  const GOODS = ['#e63946', '#f4a261', '#ffd166', '#a0522d', '#2a9d8f', '#ffffff', '#8338ec', '#c68b59'];
+
+  WW.scene('market', (env) => {
+    let W = 0, H = 0;
+    let bg = null;
+    let square = null;
+    let stalls = new Map();
+    let blockers = [];
+    let visitors = null;
+    let steam = [];
+    let tree = null;
+    let carousel = null;
+    let lamps = [];
+    let clock = 0;
+    const forest = WW.Forest({ palette: 'day', types: { spruce: 3, fir: 2 } });
+    const rand = Math.random;
+
+    // ------------------------------------------------------------ layout
+
+    function keyOf(r) {
+      return `${Math.round(r.x / 6)},${Math.round(r.y / 6)}`;
+    }
+
+    function makeStalls(list) {
+      const next = new Map();
+      for (const icon of list) {
+        const key = keyOf(icon);
+        const old = stalls.get(key);
+        if (old) {
+          next.set(key, old);
+          continue;
+        }
+        const r = WW.rng(WW.hash(key));
+        const w = WW.clamp(icon.w * 1.05, 60, 92), d = 34;
+        const cx = icon.x + icon.w / 2, cy = icon.y + icon.h * 0.62;
+        const goods = [];
+        for (let i = 0; i < 9; i++) goods.push(WW.pick(r, GOODS));
+        next.set(key, { x: cx - w / 2, y: cy - d / 2, w, d, roof: WW.pick(r, ROOFS), goods, born: clock, ph: r() * 10 });
+      }
+      stalls = next;
+      blockers = [...stalls.values()].map((s) => ({ x: s.x - 14, y: s.y - 14, w: s.w + 28, h: s.d + 40 }));
+    }
+
+    function placeSquare() {
+      square = WW.largestEllipse(W, H, blockers, { aspect: 1.7, max: Math.min(W / 4.4, H / 3.2) });
+      const big = square.ry > 90;
+      tree = { item: { tree: { x: square.cx - (big ? square.rx * 0.35 : 0), y: square.cy + 40, size: big ? 150 : 110, type: 'spruce', variant: 3 }, scale: 1, y: square.cy + 40 } };
+      carousel = big ? { x: square.cx + square.rx * 0.38, y: square.cy, r: Math.min(56, square.ry * 0.5) } : null;
+      lamps = [];
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2 + 0.3;
+        const x = square.cx + Math.cos(a) * square.rx * 0.98, y = square.cy + Math.sin(a) * square.ry * 0.98;
+        if (x > 10 && x < W - 10 && y > 30 && y < H - 10) lamps.push({ x, y });
+      }
+    }
+
+    /** On the square or in front of a stall, and not inside anything. */
+    const walkable = (x, y) => !blockers.some((b) => WW.inside(b, x, y))
+      && (((x - square.cx) / square.rx) ** 2 + ((y - square.cy) / square.ry) ** 2 < 1.1
+        || [...stalls.values()].some((s) => x > s.x - 30 && x < s.x + s.w + 30 && y > s.y + s.d + 20 && y < s.y + s.d + 90))
+      && !(carousel && Math.hypot(x - carousel.x, y - carousel.y) < carousel.r + 14)
+      && Math.hypot(x - tree.item.tree.x, (y - tree.item.tree.y) * 1.6) > 50;
+
+    function makeVisitors() {
+      const n = Math.round(WW.clamp(W / 70, 10, 26));
+      visitors = WW.Wanderers(n, () => {
+        const p = WW.person();
+        if (rand() < 0.35) p.carry = '#c1121f';
+        return { p };
+      }, { area: walkable, speed: [10, 20], pause: [2, 7], W, H });
+    }
+
+    // ------------------------------------------------------------ painting
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      const g = c.createLinearGradient(0, 0, W * 0.4, H);
+      g.addColorStop(0, '#f4f7fb');
+      g.addColorStop(1, '#e3eaf4');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      WW.speckle(c, W, H, 13, { dark: [110, 135, 180, 0.06], light: [255, 255, 255, 0.6] });
+      // The square: trodden snow over cobbles.
+      c.save();
+      c.beginPath();
+      c.ellipse(square.cx, square.cy, square.rx, square.ry, 0, 0, Math.PI * 2);
+      c.clip();
+      c.fillStyle = '#dde2ea';
+      c.fillRect(0, 0, W, H);
+      const r = WW.rng(9);
+      for (let y = square.cy - square.ry; y < square.cy + square.ry; y += 9) {
+        for (let x = square.cx - square.rx + ((y / 9) % 2) * 6; x < square.cx + square.rx; x += 12) {
+          c.fillStyle = `rgba(${150 + r() * 30 | 0},${150 + r() * 30 | 0},${165 + r() * 30 | 0},${0.1 + r() * 0.25})`;
+          c.beginPath();
+          c.ellipse(x, y, 5, 3.4, 0, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+      // Fresh snow lies thicker towards the edge of the square.
+      const eg = c.createRadialGradient(square.cx, square.cy, square.ry * 0.5, square.cx, square.cy, square.rx);
+      eg.addColorStop(0, 'rgba(245,248,252,0.15)');
+      eg.addColorStop(1, 'rgba(245,248,252,0.95)');
+      c.fillStyle = eg;
+      c.fillRect(0, 0, W, H);
+      c.restore();
+    }
+
+    // ------------------------------------------------------------ stalls
+
+    function drawStall(ctx, s, time) {
+      const k = WW.clamp((clock - s.born) / 0.6, 0, 1);
+      if (k <= 0) return;
+      const { x, y, w, d } = s;
+      ctx.save();
+      ctx.translate(x + w / 2, y + d);
+      ctx.scale(WW.smooth(k), WW.smooth(k));
+      ctx.translate(-(x + w / 2), -(y + d));
+      // Shadow and the front of the stall (seen a little from the south).
+      ctx.fillStyle = 'rgba(70,95,140,0.25)';
+      ctx.fillRect(x + 6, y + 6, w, d + 14);
+      ctx.fillStyle = '#8b5a3c';
+      ctx.fillRect(x, y + d, w, 16);
+      ctx.fillStyle = '#6b4226';
+      for (let i = 1; i < 6; i++) ctx.fillRect(x + (w * i) / 6, y + d, 1, 16);
+      // Counter with goods.
+      ctx.fillStyle = '#c89f6b';
+      ctx.fillRect(x - 2, y + d + 6, w + 4, 4);
+      for (let i = 0; i < s.goods.length; i++) {
+        ctx.fillStyle = s.goods[i];
+        const gx = x + 5 + ((w - 10) * i) / (s.goods.length - 1);
+        ctx.beginPath();
+        ctx.arc(gx, y + d + 5, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Gingerbread hearts hanging from the eaves.
+      for (let i = 0; i < 4; i++) {
+        const hx = x + 8 + ((w - 16) * i) / 3, hy = y + d + 1.5 + Math.sin(time * 2 + i + s.ph) * 0.6;
+        ctx.fillStyle = '#a0522d';
+        ctx.beginPath();
+        ctx.arc(hx - 1.2, hy, 1.6, 0, Math.PI * 2);
+        ctx.arc(hx + 1.2, hy, 1.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(hx - 2.8, hy + 0.5);
+        ctx.lineTo(hx, hy + 3.5);
+        ctx.lineTo(hx + 2.8, hy + 0.5);
+        ctx.fill();
+      }
+      // Striped roof with snow on the upper half and a scalloped valance.
+      const stripes = Math.max(5, Math.round(w / 11));
+      for (let i = 0; i < stripes; i++) {
+        ctx.fillStyle = s.roof[i % 2];
+        ctx.fillRect(x - 3 + ((w + 6) * i) / stripes, y - 2, (w + 6) / stripes + 0.5, d + 2);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.12)';
+      ctx.fillRect(x - 3, y + d / 2, w + 6, d / 2);
+      ctx.fillStyle = 'rgba(252,253,255,0.95)';
+      ctx.beginPath();
+      ctx.moveTo(x - 3, y - 2);
+      ctx.lineTo(x + w + 3, y - 2);
+      ctx.lineTo(x + w + 3, y + d * 0.35);
+      for (let i = 8; i >= 0; i--) ctx.lineTo(x - 3 + ((w + 6) * i) / 8, y + d * (0.3 + 0.12 * ((i * 7) % 3) / 2));
+      ctx.fill();
+      for (let i = 0; i < stripes; i++) {
+        ctx.fillStyle = s.roof[i % 2];
+        ctx.beginPath();
+        ctx.arc(x - 3 + ((w + 6) * (i + 0.5)) / stripes, y + d, (w + 6) / stripes / 2, 0, Math.PI);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawStallLights(ctx, s, time, level) {
+      const { x, y, w, d } = s;
+      WW.glow(ctx, x + w / 2, y + d + 18, w * 0.8, [255, 190, 110], 0.35 * level);
+      const n = Math.round(w / 7);
+      for (let i = 0; i <= n; i++) {
+        const lx = x - 2 + ((w + 4) * i) / n;
+        const on = 0.6 + 0.4 * Math.sin(time * 2.2 + i * 1.9 + s.ph);
+        const c = LIGHTS[i % LIGHTS.length];
+        WW.glow(ctx, lx, y + d + 4, 4.5, [1, 3, 5].map((j) => parseInt(c.slice(j, j + 2), 16)), 0.7 * on * level);
+      }
+    }
+
+    // ------------------------------------------------------------ tree and carousel
+
+    function drawTree(ctx, time) {
+      forest.drawShadow(ctx, tree.item, 'day', env.dpr);
+      forest.drawTree(ctx, tree.item, 'day', env.dpr);
+      treeLights(ctx, time, 0.35);
+    }
+
+    function treeLights(ctx, time, level) {
+      const t = tree.item.tree;
+      if (level > 0.4) WW.glow(ctx, t.x, t.y - 40, 130, [255, 200, 120], 0.2 * level);
+      for (let row = 0; row < 6; row++) {
+        const fy = 0.2 + row * 0.12, half = t.size * 0.34 * (1 - fy);
+        for (let i = 0; i < 7; i++) {
+          const x = t.x - half + (2 * half * (i + 0.5)) / 7, y = t.y - t.size * fy + Math.sin(i) * 2;
+          const on = 0.5 + 0.5 * Math.sin(time * 2 + row * 1.3 + i * 2.1);
+          ctx.fillStyle = LIGHTS[(row + i) % LIGHTS.length];
+          ctx.globalAlpha = 0.35 * on * level;
+          ctx.beginPath();
+          ctx.arc(x, y, 3 + 3 * level, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = (0.6 + 0.4 * on) * Math.min(1, 0.5 + level);
+          ctx.beginPath();
+          ctx.arc(x, y, 1.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+      WW.glow(ctx, t.x, t.y - t.size, 24, [255, 230, 140], 0.7 * level);
+      ctx.fillStyle = '#ffe58a';
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5, r = i % 2 ? 2.6 : 6;
+        ctx.lineTo(t.x + Math.cos(a) * r, t.y - t.size + Math.sin(a) * r);
+      }
+      ctx.fill();
+    }
+
+    function drawCarousel(ctx, time) {
+      const { x, y, r } = carousel;
+      const turn = time * 0.5;
+      ctx.fillStyle = 'rgba(70,95,140,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(x + 10, y + 10, r + 8, (r + 8) * 0.9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Wooden platform with horses going round.
+      ctx.fillStyle = '#b08455';
+      ctx.beginPath();
+      ctx.arc(x, y, r + 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#8b5a3c';
+      ctx.lineWidth = 1;
+      for (let i = 0; i < 16; i++) {
+        const a = turn + (i / 16) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(a) * 12, y + Math.sin(a) * 12);
+        ctx.lineTo(x + Math.cos(a) * (r + 8), y + Math.sin(a) * (r + 8));
+        ctx.stroke();
+      }
+      for (let i = 0; i < 8; i++) {
+        const a = turn + (i / 8) * Math.PI * 2, bob = Math.sin(time * 3 + i * 2) * 1.2;
+        const hx = x + Math.cos(a) * (r + 2), hy = y + Math.sin(a) * (r + 2);
+        ctx.save();
+        ctx.translate(hx, hy);
+        ctx.rotate(a + Math.PI / 2);
+        ctx.fillStyle = i % 2 ? '#fdf6e3' : '#3d2b1f';
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 6.5 + bob * 0.3, 2.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(6.5, 0, 2.6, 1.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = WW.JACKETS[i % WW.JACKETS.length];
+        ctx.beginPath();
+        ctx.arc(-1, 0, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      // Canopy: red and white sectors with a gold rim and a scalloped edge.
+      for (let i = 0; i < 12; i++) {
+        const a0 = turn + (i / 12) * Math.PI * 2, a1 = turn + ((i + 1) / 12) * Math.PI * 2;
+        ctx.fillStyle = i % 2 ? '#f8f4ec' : '#c1121f';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.arc(x, y, r - 6, a0, a1);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(x + Math.cos((a0 + a1) / 2) * (r - 6), y + Math.sin((a0 + a1) / 2) * (r - 6), 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#e9c46a';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, r - 6, 0, Math.PI * 2);
+      ctx.stroke();
+      // Snow on the upper left of the canopy, light from the upper left.
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.beginPath();
+      ctx.arc(x - r * 0.25, y - r * 0.25, r * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e9c46a';
+      ctx.beginPath();
+      ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    function carouselLights(ctx, time, level) {
+      const { x, y, r } = carousel;
+      WW.glow(ctx, x, y, r * 2, [255, 200, 130], 0.25 * level);
+      for (let i = 0; i < 24; i++) {
+        const a = time * 0.5 + (i / 24) * Math.PI * 2;
+        const on = 0.6 + 0.4 * Math.sin(time * 4 + i);
+        WW.glow(ctx, x + Math.cos(a) * (r - 6), y + Math.sin(a) * (r - 6), 4, [255, 225, 150], 0.9 * on * level);
+      }
+    }
+
+    // ------------------------------------------------------------ scene
+
+    function layout() {
+      placeSquare();
+      paintBackground();
+      makeVisitors();
+    }
+
+    return {
+      resize(w, h) {
+        W = w; H = h;
+        layout();
+      },
+
+      icons(list) {
+        makeStalls(list);
+        layout();
+      },
+
+      lights(time, level) {
+        const ctx = env.ctx;
+        for (const l of lamps) {
+          WW.glow(ctx, l.x, l.y - 4, 60, [255, 205, 130], 0.4 * level);
+          WW.glow(ctx, l.x, l.y - 19, 8, [255, 235, 180], 0.9 * level);
+        }
+        for (const s of stalls.values()) drawStallLights(ctx, s, time, level);
+        treeLights(ctx, time, level);
+        if (carousel) carouselLights(ctx, time, level);
+        for (const v of visitors.list) if (v.p.carry) WW.glow(ctx, v.x + 2.6 * v.dir, v.y - 8, 10, [255, 190, 120], 0.25 * level);
+      },
+
+      frame(dt, time) {
+        const ctx = env.ctx;
+        clock += dt;
+        visitors.update(dt);
+        for (const v of visitors.list) {
+          if (v.p.carry && rand() < dt * 1.5) steam.push({ x: v.x + 2.6 * v.dir, y: v.y - 10, age: 0, vx: (rand() - 0.5) * 4 });
+        }
+        for (const p of steam) {
+          p.age += dt;
+          p.y -= 7 * dt;
+          p.x += p.vx * dt;
+        }
+        steam = steam.filter((p) => p.age < 1.8);
+
+        ctx.drawImage(bg.canvas, 0, 0, W, H);
+        const items = [];
+        for (const s of stalls.values()) items.push({ y: s.y + s.d + 16, draw: () => drawStall(ctx, s, time) });
+        for (const v of visitors.list) items.push({ y: v.y, draw: () => WW.scaled(ctx, v.x, v.y, 1.2, () => WW.drawWalker(ctx, v.x, v.y, v.p, time, { moving: v.moving, phase: v.t, dir: v.dir })) });
+        items.push({ y: tree.item.y, draw: () => drawTree(ctx, time) });
+        if (carousel) items.push({ y: carousel.y, draw: () => drawCarousel(ctx, time) });
+        for (const l of lamps) {
+          items.push({
+            y: l.y,
+            draw: () => {
+              ctx.fillStyle = 'rgba(70,95,140,0.3)';
+              ctx.fillRect(l.x, l.y - 1, 14, 2);
+              ctx.fillStyle = '#1f2a24';
+              ctx.fillRect(l.x - 1, l.y - 18, 2, 18);
+              ctx.fillStyle = '#ffe1a0';
+              ctx.fillRect(l.x - 2.5, l.y - 22, 5, 5);
+            },
+          });
+        }
+        items.sort((a, b) => a.y - b.y);
+        for (const it of items) it.draw();
+        for (const p of steam) {
+          ctx.fillStyle = `rgba(255,255,255,${0.5 * (1 - p.age / 1.8)})`;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 1.2 + p.age * 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
       },
     };
   });
@@ -2987,6 +4914,1134 @@
         for (const it of items) it.draw();
 
         drawLift(ctx, time);
+      },
+    };
+  });
+})(window.WW);
+
+// ---- wallpaper/scenes/sledding.js
+'use strict';
+/*
+ * Sledding hill seen from above. The hill fills the largest free area: children race down on
+ * sledges, bobs and tubes, leave grooves in the snow and pull their sledges back up along the
+ * edge. Beside the hill snowmen are built ball by ball, and two snow forts have a snowball fight.
+ * Forests grow where the desktop icons are. At night torches light the hill.
+ */
+(function (WW) {
+  const SLEDS = ['sledge', 'sledge', 'bob', 'tube'];
+  const BOBS = ['#e63946', '#3a86ff', '#ffb703', '#8338ec', '#06d6a0'];
+
+  WW.scene('sledding', (env) => {
+    let W = 0, H = 0;
+    let bg = null;
+    let tracks = null;
+    let hill = null;
+    let blockers = [];
+    let riders = [];
+    let snowmen = [];
+    let fight = null;
+    let balls = [];
+    let puffs = [];
+    let torches = [];
+    const forest = WW.Forest({ palette: 'day', types: { spruce: 5, fir: 3, snowy: 2, birch: 1 } });
+    const rand = Math.random;
+
+    // ------------------------------------------------------------ layout
+
+    function findHill() {
+      const e = WW.largestEllipse(W, H, blockers, { aspect: 0.95, max: H / 2.6 });
+      return { ...e, top: e.cy - e.ry * 0.78, bottom: Math.min(H - 24, e.cy + e.ry * 1.02) };
+    }
+
+    const inHill = (x, y, k = 1.1) => ((x - hill.cx) / (hill.rx * k)) ** 2 + ((y - hill.cy) / (hill.ry * k)) ** 2 < 1;
+
+    function placeExtras() {
+      const r = WW.rng(11);
+      const used = [];
+      const ok = (x, y) => !inHill(x, y, 1.25) && used.every((u) => Math.hypot(u.x - x, u.y - y) > 140);
+      const fs = WW.freeSpot(W, H, blockers, { clear: 80, edge: 140, r, ok });
+      fight = fs.d > 30 ? { x: fs.x, y: fs.y, kids: [] } : null;
+      if (fight) {
+        used.push(fight);
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < 2 + Math.floor(r() * 2); i++) {
+            fight.kids.push({ p: WW.person(r), side, x: fight.x + side * (92 + r() * 8), y: fight.y - 18 + i * 16, duck: 0, ph: r() * 6 });
+          }
+        }
+      }
+      snowmen = [];
+      for (let i = 0; i < 3; i++) {
+        const s = WW.freeSpot(W, H, blockers, { clear: 40, edge: 50, r, ok });
+        if (s.d < 20) continue;
+        used.push(s);
+        snowmen.push({ x: s.x, y: s.y, p: WW.person(r), build: r() * 0.9, hold: 0, fall: 0, hat: WW.pick(r, ['#1d1d24', '#c1121f', '#2b9348']) });
+      }
+    }
+
+    function placeTorches() {
+      torches = [];
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 4; i++) {
+          const a = -Math.PI / 2 + side * (0.6 + i * 0.55);
+          const x = hill.cx + Math.cos(a) * hill.rx * 1.04, y = hill.cy + Math.sin(a) * hill.ry * 1.04;
+          if (x > 10 && x < W - 10 && y > 20 && y < H - 10 && !blockers.some((b) => WW.inside(b, x, y))) torches.push({ x, y, ph: rand() * 6 });
+        }
+      }
+    }
+
+    // ------------------------------------------------------------ painting
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      const g = c.createLinearGradient(0, 0, W * 0.3, H);
+      g.addColorStop(0, '#f4f8fc');
+      g.addColorStop(1, '#e4ecf6');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      WW.speckle(c, W, H, 31, { dark: [110, 135, 180, 0.06], light: [255, 255, 255, 0.6] });
+      // The hill: bright summit at the top, shaded flanks, a soft shadow on the lower right.
+      c.save();
+      c.filter = 'blur(18px)';
+      c.fillStyle = 'rgba(120,145,190,0.22)';
+      c.beginPath();
+      c.ellipse(hill.cx + 16, hill.cy + 14, hill.rx * 1.05, hill.ry * 1.05, 0, 0, Math.PI * 2);
+      c.fill();
+      c.restore();
+      const hg = c.createRadialGradient(hill.cx - hill.rx * 0.25, hill.top, 10, hill.cx, hill.cy, hill.ry * 1.1);
+      hg.addColorStop(0, '#ffffff');
+      hg.addColorStop(0.6, '#eef3fa');
+      hg.addColorStop(1, '#d9e3f0');
+      c.fillStyle = hg;
+      c.beginPath();
+      c.ellipse(hill.cx, hill.cy, hill.rx, hill.ry, 0, 0, Math.PI * 2);
+      c.fill();
+      // Wind-blown ripples across the slope.
+      const r = WW.rng(4);
+      c.strokeStyle = 'rgba(150,170,205,0.18)';
+      c.lineWidth = 1.2;
+      for (let i = 0; i < 26; i++) {
+        const x = hill.cx + (r() * 2 - 1) * hill.rx * 0.7, y = hill.cy + (r() * 2 - 1) * hill.ry * 0.7, l = 14 + r() * 30;
+        c.beginPath();
+        c.moveTo(x - l, y);
+        c.quadraticCurveTo(x, y - 4, x + l, y);
+        c.stroke();
+      }
+      // Trodden path up along both edges.
+      c.strokeStyle = 'rgba(160,178,210,0.16)';
+      c.lineWidth = 8;
+      c.lineCap = 'round';
+      for (const side of [-1, 1]) {
+        c.beginPath();
+        c.moveTo(hill.cx + side * hill.rx * 0.86, hill.bottom - 6);
+        c.quadraticCurveTo(hill.cx + side * hill.rx * 0.95, hill.cy, hill.cx + side * hill.rx * 0.3, hill.top - 6);
+        c.stroke();
+      }
+    }
+
+    // ------------------------------------------------------------ riders
+
+    function makeRiders() {
+      riders = [];
+      const n = Math.round(WW.clamp(hill.rx / 20, 6, 16));
+      for (let i = 0; i < n; i++) {
+        const type = WW.pick(rand, SLEDS);
+        riders.push({
+          p: WW.person(), p2: type === 'sledge' && rand() < 0.3 ? WW.person() : null, type, color: WW.pick(rand, BOBS),
+          state: i % 2 ? 'up' : 'down', t: rand() * 0.8, sx: hill.cx + (rand() - 0.5) * hill.rx, sy: hill.bottom, lane: rand() * 1.6 - 0.8, side: rand() < 0.5 ? -1 : 1, wait: rand() * 4, ph: rand() * 6, x: 0, y: 0, lx: 0, ly: 0,
+        });
+      }
+    }
+
+    /** Position on the way down for progress u (0 summit ... 1 end of the run-out). */
+    function downPos(rd, u) {
+      const x = hill.cx + rd.lane * hill.rx * 0.55 + Math.sin(u * 7 + rd.ph) * 10 * u;
+      return { x, y: WW.lerp(hill.top, hill.bottom, u) };
+    }
+
+    /** The path back up from the end of the run along the edge, u from bottom (0) to summit (1). */
+    function upPos(rd, u) {
+      const s = rd.side, x0 = rd.sx, y0 = rd.sy;
+      const x1 = hill.cx + s * hill.rx * 0.95, y1 = hill.cy, x2 = hill.cx + s * hill.rx * 0.3, y2 = hill.top - 6;
+      const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
+      return { x: a * x0 + b * x1 + c * x2, y: a * y0 + b * y1 + c * y2 };
+    }
+
+    function updateRiders(dt) {
+      const tc = tracks.ctx;
+      for (const rd of riders) {
+        rd.lx = rd.x;
+        rd.ly = rd.y;
+        if (rd.wait > 0) {
+          rd.wait -= dt;
+          continue;
+        }
+        if (rd.state === 'down') {
+          // Fast on the slope, slowing down on the run-out.
+          const v = rd.t < 0.75 ? 0.07 + rd.t * 0.18 : 0.2 * (1.05 - rd.t) * 3.4;
+          rd.t += Math.max(0.02, v) * dt;
+          const p = downPos(rd, Math.min(rd.t, 1));
+          rd.x = p.x;
+          rd.y = p.y;
+          tc.strokeStyle = 'rgba(140,160,198,0.4)';
+          tc.lineWidth = rd.type === 'sledge' ? 1 : 5;
+          if (rd.lx) {
+            for (const off of rd.type === 'sledge' ? [-3, 3] : [0]) {
+              tc.beginPath();
+              tc.moveTo(rd.lx + off, rd.ly);
+              tc.lineTo(rd.x + off, rd.y);
+              tc.stroke();
+            }
+          }
+          if (rd.t >= 1) {
+            rd.state = 'up';
+            rd.t = 0;
+            rd.side = rd.x < hill.cx ? -1 : 1;
+            rd.sx = rd.x;
+            rd.sy = rd.y;
+            rd.wait = 1 + rand() * 2;
+          }
+        } else {
+          rd.t += (24 / (hill.ry * 2.2)) * dt;
+          const p = upPos(rd, Math.min(rd.t, 1));
+          rd.x = p.x;
+          rd.y = p.y;
+          if (rd.t >= 1) {
+            rd.state = 'down';
+            rd.t = 0;
+            rd.lane = rand() * 1.6 - 0.8;
+            rd.wait = 1 + rand() * 3;
+            rd.lx = 0;
+          }
+        }
+      }
+    }
+
+    function drawSled(ctx, rd, x, y) {
+      if (rd.type === 'sledge') {
+        ctx.strokeStyle = '#5b3a24';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x - 4, y - 8);
+        ctx.lineTo(x - 4, y + 9);
+        ctx.quadraticCurveTo(x - 4, y + 12, x - 2, y + 12);
+        ctx.moveTo(x + 4, y - 8);
+        ctx.lineTo(x + 4, y + 9);
+        ctx.quadraticCurveTo(x + 4, y + 12, x + 2, y + 12);
+        ctx.stroke();
+        ctx.fillStyle = '#a0683f';
+        for (let i = 0; i < 4; i++) ctx.fillRect(x - 5, y - 7 + i * 4.2, 10, 2.6);
+      } else if (rd.type === 'bob') {
+        ctx.fillStyle = rd.color;
+        ctx.beginPath();
+        ctx.ellipse(x, y + 1, 6, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fillRect(x - 4, y + 6, 8, 2);
+      } else {
+        ctx.strokeStyle = rd.color;
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.arc(x, y, 6.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.4)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(x - 1, y - 1, 6, Math.PI * 1.1, Math.PI * 1.6);
+        ctx.stroke();
+      }
+    }
+
+    function drawSitting(ctx, p, x, y) {
+      ctx.fillStyle = p.jacket;
+      ctx.beginPath();
+      ctx.ellipse(x, y - 2, 3.4, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e8c4a2';
+      ctx.beginPath();
+      ctx.arc(x, y - 6.5, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = p.hat;
+      ctx.beginPath();
+      ctx.arc(x, y - 7.1, 2.2, Math.PI, 0);
+      ctx.fill();
+    }
+
+    function drawRider(ctx, rd, time) {
+      if (!rd.x) return;
+      WW.scaled(ctx, rd.x, rd.y, 1.25, () => {
+        if (rd.state === 'down') {
+          ctx.fillStyle = 'rgba(70,95,140,0.22)';
+          ctx.beginPath();
+          ctx.ellipse(rd.x + 3, rd.y + 3, 7, 9, 0, 0, Math.PI * 2);
+          ctx.fill();
+          drawSled(ctx, rd, rd.x, rd.y);
+          drawSitting(ctx, rd.p, rd.x, rd.y + 1);
+          if (rd.p2) drawSitting(ctx, rd.p2, rd.x, rd.y + 8);
+          // Snow spray behind fast riders.
+          if (rd.t > 0.2 && rd.t < 0.85 && rd.wait <= 0) {
+            ctx.fillStyle = 'rgba(255,255,255,0.8)';
+            for (let i = 0; i < 4; i++) {
+              ctx.beginPath();
+              ctx.arc(rd.x + (rand() - 0.5) * 10, rd.y - 10 - rand() * 6, 1 + rand(), 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        } else {
+          // Pulling the sledge up on a rope; it trails downhill behind.
+          const back = upPos(rd, Math.max(0, rd.t - 20 / (hill.ry * 2.2)));
+          ctx.strokeStyle = 'rgba(80,60,40,0.6)';
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(rd.x, rd.y - 5);
+          ctx.lineTo(back.x, back.y - 8);
+          ctx.stroke();
+          drawSled(ctx, rd, back.x, back.y);
+          WW.drawWalker(ctx, rd.x, rd.y, rd.p, time, { moving: rd.wait <= 0, phase: rd.ph });
+          if (rd.p2) WW.drawWalker(ctx, rd.x + 7, rd.y + 3, rd.p2, time, { moving: rd.wait <= 0, phase: rd.ph + 2 });
+        }
+      });
+    }
+
+    // ------------------------------------------------------------ snowmen
+
+    function updateSnowman(s, dt) {
+      if (s.fall > 0) {
+        s.fall -= dt;
+        if (s.fall <= 0) s.build = 0;
+        return;
+      }
+      if (s.build < 1) {
+        s.build = Math.min(1, s.build + dt / 45);
+        if (s.build >= 1) s.hold = 90 + rand() * 90;
+      } else {
+        s.hold -= dt;
+        if (s.hold <= 0) s.fall = 2.5;
+      }
+    }
+
+    function drawSnowman(ctx, s, time) {
+      const b = s.build, fade = s.fall > 0 ? s.fall / 2.5 : 1;
+      const x = s.x, y = s.y;
+      const ball = (cy, r) => {
+        ctx.fillStyle = '#d4deec';
+        ctx.beginPath();
+        ctx.arc(x + 1.5, cy + 1.5, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fbfdff';
+        ctx.beginPath();
+        ctx.arc(x - 0.5, cy - 0.5, r * 0.92, 0, Math.PI * 2);
+        ctx.fill();
+      };
+      ctx.save();
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = 'rgba(70,95,140,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(x + 8, y + 3, 14, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const r1 = 10 * WW.clamp(b / 0.35, 0.15, 1);
+      ball(y - r1, r1);
+      if (b > 0.35) {
+        const r2 = 7.5 * WW.clamp((b - 0.35) / 0.25, 0.2, 1);
+        ball(y - 2 * r1 - r2 + 3, r2);
+        if (b > 0.6) {
+          const r3 = 5.5 * WW.clamp((b - 0.6) / 0.2, 0.2, 1);
+          const hy = y - 2 * r1 - 2 * r2 - r3 + 6;
+          ball(hy, r3);
+          if (b > 0.8) {
+            ctx.fillStyle = '#1d1d24';
+            ctx.fillRect(x - 2.5, hy - 1, 1.4, 1.4);
+            ctx.fillRect(x + 1.1, hy - 1, 1.4, 1.4);
+            ctx.fillStyle = '#f77f00';
+            ctx.beginPath();
+            ctx.moveTo(x, hy + 0.5);
+            ctx.lineTo(x + 6, hy + 2);
+            ctx.lineTo(x, hy + 2.2);
+            ctx.fill();
+            ctx.fillStyle = s.hat;
+            ctx.fillRect(x - 5, hy - r3 - 1, 10, 2);
+            ctx.fillRect(x - 3.2, hy - r3 - 6, 6.4, 5);
+            ctx.strokeStyle = '#5b3a24';
+            ctx.lineWidth = 1.1;
+            const my = y - 2 * r1 - r2 + 3;
+            ctx.beginPath();
+            ctx.moveTo(x - r2, my);
+            ctx.lineTo(x - r2 - 8, my - 6);
+            ctx.moveTo(x + r2, my);
+            ctx.lineTo(x + r2 + 8, my - 5);
+            ctx.stroke();
+            ctx.fillStyle = '#1d1d24';
+            for (let i = 0; i < 3; i++) ctx.fillRect(x - 0.8, my - 3 + i * 3, 1.6, 1.6);
+          }
+        }
+      }
+      ctx.restore();
+      // The builder pats the snowman while it grows, then stands beside it.
+      const building = b < 1 && s.fall <= 0;
+      const kx = x - 16 + (building ? Math.sin(time * 1.3 + s.x) * 4 : 0);
+      WW.drawWalker(ctx, kx, y + 2, s.p, time, { moving: building, phase: s.x });
+    }
+
+    // ------------------------------------------------------------ snowball fight
+
+    /** A curved wall of snow blocks, open towards its own team. */
+    function drawFort(ctx, f, side) {
+      const cx = f.x + side * 80, cy = f.y;
+      for (const pass of [0, 1]) {
+        for (let i = -3; i <= 3; i++) {
+          const a = Math.PI + (side < 0 ? Math.PI : 0) + i * 0.26;
+          const x = cx + Math.cos(a) * 44, y = cy + Math.sin(a) * 44;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(a);
+          if (pass === 0) {
+            ctx.fillStyle = 'rgba(70,95,140,0.22)';
+            ctx.fillRect(-3, -5, 16, 14);
+          } else {
+            ctx.fillStyle = '#d3deec';
+            ctx.fillRect(-6.5, -6.5, 13, 13);
+            ctx.fillStyle = '#fbfdff';
+            ctx.fillRect(-6.5, -6.5, 13, 8);
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    function updateFight(dt) {
+      if (!fight) return;
+      for (const k of fight.kids) {
+        k.duck = Math.max(0, k.duck - dt);
+        if (rand() < dt * 0.35) {
+          const targets = fight.kids.filter((o) => o.side !== k.side);
+          const t = WW.pick(rand, targets);
+          balls.push({ x0: k.x, y0: k.y - 8, x1: t.x + (rand() - 0.5) * 30, y1: t.y + (rand() - 0.5) * 16, u: 0, target: t });
+          k.duck = 0.4;
+        }
+      }
+      for (const b of balls) {
+        b.u += dt / 0.8;
+        if (b.u >= 1) {
+          for (let i = 0; i < 6; i++) puffs.push({ x: b.x1, y: b.y1, vx: (rand() - 0.5) * 40, vy: -rand() * 30, age: 0 });
+          if (Math.hypot(b.target.x - b.x1, b.target.y - b.y1) < 12) b.target.duck = 1;
+        }
+      }
+      balls = balls.filter((b) => b.u < 1);
+      for (const p of puffs) {
+        p.age += dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 60 * dt;
+      }
+      puffs = puffs.filter((p) => p.age < 0.5);
+    }
+
+    function drawBall(ctx, b) {
+      const x = WW.lerp(b.x0, b.x1, b.u), y = WW.lerp(b.y0, b.y1, b.u), h = Math.sin(b.u * Math.PI) * 28;
+      ctx.fillStyle = 'rgba(70,95,140,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(x, y + 4, 2.5, 1.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = 'rgba(120,140,180,0.6)';
+      ctx.lineWidth = 0.6;
+      ctx.beginPath();
+      ctx.arc(x, y - h, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // ------------------------------------------------------------ scene
+
+    function layout() {
+      blockers = forest.blockers(12);
+      hill = findHill();
+      paintBackground();
+      tracks = WW.Tracks(W, H, env.dpr, 120);
+      placeExtras();
+      placeTorches();
+      makeRiders();
+    }
+
+    return {
+      resize(w, h) {
+        W = w; H = h;
+        layout();
+      },
+
+      icons(list) {
+        forest.setIcons(list);
+        const before = hill;
+        blockers = forest.blockers(12);
+        const next = findHill();
+        if (!before || Math.abs(next.cx - before.cx) > 30 || Math.abs(next.cy - before.cy) > 30 || Math.abs(next.ry - before.ry) > 20) layout();
+        else {
+          placeExtras();
+          placeTorches();
+        }
+      },
+
+      lights(time, level) {
+        const ctx = env.ctx;
+        for (const t of torches) {
+          const fl = 0.85 + 0.15 * Math.sin(time * 9 + t.ph) * Math.sin(time * 5.3 + t.ph);
+          WW.glow(ctx, t.x, t.y - 4, 70, [255, 170, 80], 0.38 * fl * level);
+          WW.glow(ctx, t.x, t.y - 18, 9, [255, 220, 150], 0.95 * fl * level);
+        }
+      },
+
+      frame(dt, time) {
+        const ctx = env.ctx;
+        forest.update(dt);
+        tracks.update(dt);
+        updateRiders(dt);
+        for (const s of snowmen) updateSnowman(s, dt);
+        updateFight(dt);
+
+        ctx.drawImage(bg.canvas, 0, 0, W, H);
+        tracks.draw(ctx);
+
+        const trees = forest.items();
+        for (const it of trees) forest.drawShadow(ctx, it, 'day', env.dpr);
+        const items = trees.map((it) => ({ y: it.y, draw: () => forest.drawTree(ctx, it, 'day', env.dpr) }));
+        for (const rd of riders) items.push({ y: rd.y, draw: () => drawRider(ctx, rd, time) });
+        for (const s of snowmen) items.push({ y: s.y, draw: () => WW.scaled(ctx, s.x, s.y, 1.4, () => drawSnowman(ctx, s, time)) });
+        if (fight) {
+          for (const side of [-1, 1]) items.push({ y: fight.y - 30, draw: () => drawFort(ctx, fight, side) });
+          for (const k of fight.kids) {
+            items.push({
+              y: k.y,
+              draw: () => WW.scaled(ctx, k.x, k.y, k.duck > 0 ? 1 : 1.35, () => WW.drawWalker(ctx, k.x, k.y, k.p, time, { moving: false })),
+            });
+          }
+        }
+        for (const t of torches) {
+          items.push({
+            y: t.y,
+            draw: () => {
+              ctx.fillStyle = 'rgba(70,95,140,0.3)';
+              ctx.fillRect(t.x, t.y - 1, 12, 2);
+              ctx.fillStyle = '#4a3423';
+              ctx.fillRect(t.x - 1, t.y - 16, 2, 16);
+              ctx.fillStyle = '#ff9f1c';
+              ctx.beginPath();
+              ctx.ellipse(t.x, t.y - 18, 2.2, 3.2 + Math.sin(time * 12 + t.ph) * 0.6, 0, 0, Math.PI * 2);
+              ctx.fill();
+            },
+          });
+        }
+        items.sort((a, b) => a.y - b.y);
+        for (const it of items) it.draw();
+
+        for (const b of balls) drawBall(ctx, b);
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        for (const p of puffs) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      },
+    };
+  });
+})(window.WW);
+
+// ---- wallpaper/scenes/train.js
+'use strict';
+/*
+ * Winter railway seen from above. A steam train crosses the screen on a line through the free
+ * part of the screen; where the line runs under the forests at the desktop icons it disappears
+ * into a tunnel through a rocky hill. It stops at a small station where people wait, crosses a
+ * frozen river on a stone bridge and leaves a trail of steam. At night the carriage windows, the
+ * headlamp and the station lamps glow.
+ */
+(function (WW) {
+  const STEP = 4; // spacing of the precomputed track points
+  const CARS = [
+    { kind: 'loco', len: 46 },
+    { kind: 'tender', len: 22 },
+    { kind: 'coach', len: 40, roof: '#7a1f2b' },
+    { kind: 'coach', len: 40, roof: '#245c3d' },
+    { kind: 'coach', len: 40, roof: '#7a1f2b' },
+  ];
+  const GAP = 4;
+  const TRAIN_LEN = CARS.reduce((a, c) => a + c.len + GAP, 0);
+
+  WW.scene('train', (env) => {
+    let W = 0, H = 0;
+    let bg = null;
+    let blockers = [];
+    let line = null; // { pts: [{x, y, s}], len, y, a, f, p }
+    let tunnels = [];
+    let river = null;
+    let station = null;
+    let train = null;
+    let nextTrain = 2;
+    let steam = [];
+    let waiting = [];
+    let walkers = [];
+    const forest = WW.Forest({ palette: 'day', density: 1.1, types: { spruce: 5, fir: 3, pine: 2, snowy: 2 } });
+    const rand = Math.random;
+
+    // ------------------------------------------------------------ track geometry
+
+    function chooseLine() {
+      let best = null;
+      for (let i = 0; i <= 20; i++) {
+        const y = H * (0.28 + 0.5 * (i / 20));
+        let cost = 0;
+        for (const b of blockers) if (b.y < y + 40 && b.y + b.h > y - 40) cost += b.w;
+        cost += Math.abs(y - H * 0.55) * 0.4;
+        if (!best || cost < best.cost) best = { y, cost };
+      }
+      const l = { y: best.y, a: Math.min(46, H * 0.05), f: (Math.PI * 2) / (W * 1.1), p: 1.3 };
+      const yAt = (x) => l.y + Math.sin(x * l.f + l.p) * l.a + Math.sin(x * l.f * 2.7 + 0.4) * l.a * 0.25;
+      l.pts = [];
+      let s = 0, prev = null;
+      for (let x = -40; x <= W + 40; x += STEP) {
+        const pt = { x, y: yAt(x) };
+        if (prev) s += Math.hypot(pt.x - prev.x, pt.y - prev.y);
+        pt.s = s;
+        l.pts.push(pt);
+        prev = pt;
+      }
+      l.len = s;
+      return l;
+    }
+
+    /** Point and direction on the track at arc length s (clamped to the ends, extended beyond them). */
+    function at(s) {
+      const pts = line.pts;
+      if (s <= 0) {
+        const a = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x);
+        return { x: pts[0].x + Math.cos(a) * s, y: pts[0].y + Math.sin(a) * s, a };
+      }
+      if (s >= line.len) {
+        const n = pts.length - 1, a = Math.atan2(pts[n].y - pts[n - 1].y, pts[n].x - pts[n - 1].x);
+        return { x: pts[n].x + Math.cos(a) * (s - line.len), y: pts[n].y + Math.sin(a) * (s - line.len), a };
+      }
+      let lo = 0, hi = pts.length - 1;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (pts[mid].s < s) lo = mid; else hi = mid;
+      }
+      const p0 = pts[lo], p1 = pts[hi], t = (s - p0.s) / (p1.s - p0.s || 1);
+      return { x: WW.lerp(p0.x, p1.x, t), y: WW.lerp(p0.y, p1.y, t), a: Math.atan2(p1.y - p0.y, p1.x - p0.x) };
+    }
+
+    /** Stretches of track that run under a forest: tunnels, with a little margin for the portals. */
+    function findTunnels() {
+      tunnels = [];
+      let cur = null;
+      for (const pt of line.pts) {
+        const under = blockers.some((b) => WW.inside(WW.inflate(b, -6), pt.x, pt.y));
+        if (under && !cur) cur = { s0: pt.s, s1: pt.s };
+        if (under) cur.s1 = pt.s;
+        if (!under && cur) {
+          tunnels.push(cur);
+          cur = null;
+        }
+      }
+      if (cur) tunnels.push(cur);
+      for (const t of tunnels) {
+        t.s0 -= 10;
+        t.s1 += 10;
+      }
+      // The line comes out of a hill at both screen edges.
+      tunnels.push({ s0: -1e6, s1: 110 }, { s0: line.len - 110, s1: 1e6 });
+    }
+
+    const inTunnel = (s) => tunnels.some((t) => s > t.s0 + 6 && s < t.s1 - 6);
+
+    function placeStation() {
+      let best = null;
+      for (let s = line.len * 0.25; s < line.len * 0.75; s += 20) {
+        const p = at(s);
+        const spot = { x: p.x, y: p.y + 34 };
+        if (tunnels.some((t) => s > t.s0 - 90 && s < t.s1 + 90)) continue;
+        if (river && Math.abs(p.x - riverX(p.y)) < 140) continue;
+        let d = Infinity;
+        for (const b of blockers) {
+          const dx = Math.max(b.x - spot.x, 0, spot.x - b.x - b.w), dy = Math.max(b.y - spot.y, 0, spot.y - b.y - b.h);
+          d = Math.min(d, Math.hypot(dx, dy));
+        }
+        const score = Math.min(d, 120) - Math.abs(s - line.len / 2) * 0.05;
+        if (!best || score > best.score) best = { s, score };
+      }
+      if (!best) return null;
+      const p = at(best.s);
+      return { s: best.s, x: p.x, y: p.y, a: p.a };
+    }
+
+    function chooseRiver() {
+      let best = null;
+      for (let i = 2; i <= 18; i++) {
+        const x = W * (i / 20);
+        let cost = 0;
+        for (const b of blockers) if (b.x < x + 30 && b.x + b.w > x - 30) cost += b.h;
+        cost += Math.abs(x - W * 0.3) * 0.2;
+        if (!best || cost < best.cost) best = { x, cost };
+      }
+      return { x: best.x, a: 26, f: (Math.PI * 2) / (H * 0.9) };
+    }
+
+    const riverX = (y) => river.x + Math.sin(y * river.f + 0.7) * river.a;
+
+    // ------------------------------------------------------------ painting
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      const g = c.createLinearGradient(0, 0, W * 0.4, H);
+      g.addColorStop(0, '#f5f8fc');
+      g.addColorStop(1, '#e4ebf5');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      WW.speckle(c, W, H, 27, { dark: [110, 135, 180, 0.06], light: [255, 255, 255, 0.6] });
+      // Frozen river with snowy banks.
+      const riverPath = (w) => {
+        c.beginPath();
+        for (let y = -10; y <= H + 10; y += 8) {
+          if (y === -10) c.moveTo(riverX(y), y); else c.lineTo(riverX(y), y);
+        }
+        c.lineWidth = w;
+        c.stroke();
+      };
+      c.lineCap = 'round';
+      c.strokeStyle = 'rgba(140,165,205,0.35)';
+      riverPath(64);
+      c.strokeStyle = '#a9cfe6';
+      riverPath(50);
+      c.strokeStyle = 'rgba(255,255,255,0.45)';
+      riverPath(18);
+      // Ballast, sleepers and rails.
+      c.lineCap = 'butt';
+      const path = (off) => {
+        c.beginPath();
+        line.pts.forEach((p, i) => {
+          const q = line.pts[Math.min(i + 1, line.pts.length - 1)], r = line.pts[Math.max(i - 1, 0)];
+          const a = Math.atan2(q.y - r.y, q.x - r.x);
+          const x = p.x - Math.sin(a) * off, y = p.y + Math.cos(a) * off;
+          if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+        });
+      };
+      path(0);
+      c.strokeStyle = 'rgba(120,130,150,0.35)';
+      c.lineWidth = 24;
+      c.stroke();
+      path(0);
+      c.strokeStyle = '#b7b0a6';
+      c.lineWidth = 18;
+      c.stroke();
+      for (let s = 0; s < line.len; s += 8) {
+        const p = at(s);
+        c.save();
+        c.translate(p.x, p.y);
+        c.rotate(p.a);
+        c.fillStyle = '#6b4a34';
+        c.fillRect(-1.6, -8, 3.2, 16);
+        c.restore();
+      }
+      c.strokeStyle = '#59606e';
+      c.lineWidth = 1.6;
+      for (const off of [-4.5, 4.5]) {
+        path(off);
+        c.stroke();
+      }
+      // Snow between the sleepers on the edges.
+      c.strokeStyle = 'rgba(255,255,255,0.55)';
+      c.lineWidth = 3;
+      for (const off of [-10, 10]) {
+        path(off);
+        c.stroke();
+      }
+      // Stone bridge where the line crosses the river.
+      let cross = null;
+      for (const p of line.pts) if (Math.abs(p.x - riverX(p.y)) < STEP) cross = p;
+      if (cross) {
+        const p = at(cross.s);
+        c.save();
+        c.translate(p.x, p.y);
+        c.rotate(p.a);
+        c.fillStyle = 'rgba(60,80,120,0.3)';
+        c.fillRect(-40, 12, 80, 8);
+        for (const x of [-26, 0, 26]) {
+          c.fillStyle = 'rgba(60,80,120,0.25)';
+          c.beginPath();
+          c.ellipse(x + 4, 26, 6, 9, 0, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.fillStyle = '#8f8a84';
+        c.fillRect(-40, -13, 80, 26);
+        c.fillStyle = '#a7a29b';
+        c.fillRect(-40, -13, 80, 4);
+        c.fillRect(-40, 9, 80, 4);
+        c.fillStyle = '#b7b0a6';
+        c.fillRect(-40, -8, 80, 16);
+        for (let x = -38; x < 40; x += 8) {
+          c.fillStyle = '#6b4a34';
+          c.fillRect(x, -8, 3.2, 16);
+        }
+        c.strokeStyle = '#59606e';
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.moveTo(-40, -4.5);
+        c.lineTo(40, -4.5);
+        c.moveTo(-40, 4.5);
+        c.lineTo(40, 4.5);
+        c.stroke();
+        c.restore();
+      }
+      // Rocky hills over the tunnels, on top of the track.
+      for (const t of tunnels) {
+        const a = at(Math.max(0, t.s0)), b = at(Math.min(line.len, t.s1)), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+        const rx = Math.max(40, Math.abs(b.x - a.x) / 2 + 26), ry = 58;
+        c.save();
+        c.filter = 'blur(3px)';
+        c.fillStyle = 'rgba(110,120,140,0.35)';
+        c.beginPath();
+        c.ellipse(mx + 8, my + 10, rx, ry, 0, 0, Math.PI * 2);
+        c.fill();
+        c.restore();
+        c.fillStyle = '#9aa3b2';
+        c.beginPath();
+        c.ellipse(mx, my, rx, ry, 0, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#eef3f9';
+        c.beginPath();
+        c.ellipse(mx - 6, my - 8, rx * 0.85, ry * 0.7, 0, 0, Math.PI * 2);
+        c.fill();
+        // Rocks poking out of the snow.
+        const r = WW.rng(Math.round(mx));
+        for (let i = 0; i < 9; i++) {
+          const a = r() * Math.PI * 2, d = 0.3 + r() * 0.6;
+          c.fillStyle = WW.pick(r, ['#8d95a3', '#a3aab6', '#7b8391']);
+          c.beginPath();
+          c.ellipse(mx + Math.cos(a) * rx * d, my + Math.sin(a) * ry * d, 3 + r() * 6, 2 + r() * 3, r(), 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+      // Station platform below the track.
+      if (station) {
+        c.save();
+        c.translate(station.x, station.y);
+        c.rotate(station.a);
+        c.fillStyle = 'rgba(70,95,140,0.25)';
+        c.fillRect(-66, 17, 136, 26);
+        c.fillStyle = '#c7c3bd';
+        c.fillRect(-70, 13, 140, 24);
+        c.fillStyle = '#f2f5f9';
+        c.fillRect(-70, 13, 140, 3);
+        c.restore();
+      }
+    }
+
+    function drawPortals(ctx) {
+      for (const t of tunnels) {
+        for (const [s, side] of [[t.s0, -1], [t.s1, 1]]) {
+          if (s < 4 || s > line.len - 4) continue;
+          const p = at(s);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.a);
+          ctx.fillStyle = '#7b7f8a';
+          ctx.fillRect(side * 2 - 4, -16, 8, 32);
+          ctx.fillStyle = '#1b1d24';
+          ctx.fillRect(side > 0 ? -6 : -2, -11, 8, 22);
+          ctx.fillStyle = '#f3f6fa';
+          ctx.fillRect(side * 2 - 5, -17, 10, 3);
+          ctx.restore();
+        }
+      }
+    }
+
+    function drawStationHouse(ctx) {
+      ctx.save();
+      ctx.translate(station.x, station.y);
+      ctx.rotate(station.a);
+      ctx.fillStyle = 'rgba(70,95,140,0.28)';
+      ctx.fillRect(-30, 42, 64, 34);
+      ctx.fillStyle = '#c98b5a';
+      ctx.fillRect(-34, 64, 60, 10);
+      ctx.fillStyle = '#5d6b80';
+      for (const x of [-26, -12, 8]) ctx.fillRect(x, 66, 6, 5);
+      ctx.fillStyle = '#7b3f2a';
+      ctx.fillRect(-36, 38, 64, 28);
+      ctx.fillStyle = '#f4f7fb';
+      ctx.fillRect(-36, 38, 64, 13);
+      ctx.fillStyle = '#d6e0ec';
+      ctx.fillRect(-36, 51, 64, 13);
+      // Clock and lamp posts on the platform.
+      ctx.fillStyle = '#1f2a33';
+      for (const x of [-60, 56]) ctx.fillRect(x, 20, 2, 12);
+      ctx.fillStyle = '#ffe1a0';
+      for (const x of [-60, 56]) ctx.fillRect(x - 1.5, 17, 5, 4);
+      ctx.restore();
+    }
+
+    // ------------------------------------------------------------ train
+
+    function startTrain() {
+      const dir = train && train.dir > 0 ? -1 : 1;
+      train = { dir, s: dir > 0 ? -TRAIN_LEN - 20 : line.len + TRAIN_LEN + 20, v: 75, stop: 0, stopped: false, puff: 0 };
+    }
+
+    function updateTrain(dt) {
+      if (!train) {
+        nextTrain -= dt;
+        if (nextTrain <= 0) startTrain();
+        return;
+      }
+      const t = train;
+      // Slow down for the station and wait there; the front of the train stops past the platform middle.
+      if (station && !t.stopped) {
+        const target = station.s + t.dir * TRAIN_LEN * 0.45;
+        const dist = (target - t.s) * t.dir;
+        if (dist > 0 && dist < 160) t.v = Math.max(6, 75 * Math.sqrt(dist / 160));
+        if (dist <= 0 && dist > -20) {
+          t.stopped = true;
+          t.stop = 9;
+          t.v = 0;
+        }
+      }
+      if (t.stop > 0) {
+        t.stop -= dt;
+        if (t.stop <= 0) t.v = 4;
+      } else if (t.v < 75) t.v = Math.min(75, t.v + 18 * dt);
+      t.s += t.dir * t.v * dt;
+      // Steam from the chimney, more while pulling away.
+      const head = at(t.s - t.dir * 12);
+      t.puff -= dt;
+      if (t.puff <= 0 && !inTunnel(t.s)) {
+        t.puff = t.stop > 0 ? 0.9 : t.v < 40 ? 0.18 : 0.3;
+        steam.push({ x: head.x, y: head.y - 10, r: 4, age: 0, vx: -Math.cos(head.a) * t.dir * 10 + 6, vy: -8 });
+      }
+      if ((t.dir > 0 && t.s > line.len + TRAIN_LEN + 40) || (t.dir < 0 && t.s < -TRAIN_LEN - 40)) {
+        train = null;
+        nextTrain = 8 + rand() * 12;
+      }
+    }
+
+    /** Cars from the front: each with its middle arc length. */
+    function cars() {
+      const out = [];
+      let off = 0;
+      for (const c of CARS) {
+        const mid = train.s - train.dir * (off + c.len / 2);
+        out.push({ ...c, mid });
+        off += c.len + GAP;
+      }
+      return out;
+    }
+
+    function drawCar(ctx, car, time) {
+      const p = at(car.mid);
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.a + (train.dir < 0 ? Math.PI : 0));
+      const L = car.len / 2;
+      ctx.fillStyle = 'rgba(60,80,120,0.28)';
+      ctx.fillRect(-L + 4, -8, car.len, 18);
+      if (car.kind === 'loco') {
+        // Boiler in front, cab behind; the front is +x.
+        ctx.fillStyle = '#1f2229';
+        ctx.fillRect(-L, -8, car.len, 16);
+        ctx.fillStyle = '#2f343f';
+        ctx.beginPath();
+        ctx.roundRect(-L + 16, -6, car.len - 18, 12, 6);
+        ctx.fill();
+        ctx.fillStyle = '#c1121f';
+        ctx.fillRect(-L, -8, car.len, 1.6);
+        ctx.fillRect(-L, 6.4, car.len, 1.6);
+        ctx.fillStyle = '#121418';
+        ctx.beginPath();
+        ctx.arc(L - 9, 0, 3.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#d4a017';
+        ctx.beginPath();
+        ctx.arc(L - 20, 0, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        // Cab roof with snow.
+        ctx.fillStyle = '#3a1d1d';
+        ctx.fillRect(-L - 1, -9, 16, 18);
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.fillRect(-L, -8, 14, 7);
+        // Cow catcher.
+        ctx.fillStyle = '#c1121f';
+        ctx.beginPath();
+        ctx.moveTo(L, -7);
+        ctx.lineTo(L + 6, 0);
+        ctx.lineTo(L, 7);
+        ctx.fill();
+      } else if (car.kind === 'tender') {
+        ctx.fillStyle = '#23262e';
+        ctx.fillRect(-L, -8, car.len, 16);
+        ctx.fillStyle = '#121212';
+        ctx.fillRect(-L + 3, -5, car.len - 6, 10);
+        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.fillRect(-L + 3, -5, car.len - 6, 3);
+      } else {
+        ctx.fillStyle = car.roof;
+        ctx.beginPath();
+        ctx.roundRect(-L, -8.5, car.len, 17, 3);
+        ctx.fill();
+        // Snow on the roof, thicker on the upper side.
+        ctx.fillStyle = 'rgba(250,252,255,0.92)';
+        ctx.beginPath();
+        ctx.roundRect(-L + 2, -7, car.len - 4, 8, 3);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.fillRect(-L + 2, 4, car.len - 4, 1.2);
+      }
+      ctx.restore();
+    }
+
+    function drawSteam(ctx) {
+      for (const p of steam) {
+        const a = 0.7 * (1 - p.age / 4);
+        ctx.fillStyle = `rgba(150,158,175,${a * 0.5})`;
+        ctx.beginPath();
+        ctx.arc(p.x + 2, p.y + 2, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(250,251,253,${a})`;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    // ------------------------------------------------------------ people at the station
+
+    function updatePeople(dt) {
+      if (!station) return;
+      const boarding = train && train.stop > 0;
+      for (const w of waiting) {
+        if (boarding) w.board = Math.min(1, w.board + dt / 3);
+      }
+      if (boarding && !train.swapped) {
+        train.swapped = true;
+        // Arriving passengers walk off along the line, away from the station.
+        for (let i = 0; i < 3; i++) walkers.push({ p: WW.person(), u: (rand() - 0.5) * 60, off: 24, v: (rand() < 0.5 ? -1 : 1) * (10 + rand() * 6), age: 0, ph: rand() * 6 });
+      }
+      waiting = waiting.filter((w) => w.board < 1);
+      if (!boarding && waiting.length < 5 && rand() < dt * 0.2) waiting.push({ p: WW.person(), u: (rand() - 0.5) * 110, off: 22 + rand() * 8, board: 0, ph: rand() * 6 });
+      for (const w of walkers) {
+        w.age += dt;
+        w.u += w.v * dt;
+        if (w.age > 2) w.off += 8 * dt;
+      }
+      walkers = walkers.filter((w) => w.age < 12);
+    }
+
+    function stationPoint(u, off) {
+      const c = Math.cos(station.a), s = Math.sin(station.a);
+      return { x: station.x + c * u - s * off, y: station.y + s * u + c * off };
+    }
+
+    // ------------------------------------------------------------ scene
+
+    function layout() {
+      blockers = forest.blockers(8);
+      line = chooseLine();
+      findTunnels();
+      river = chooseRiver();
+      station = placeStation();
+      waiting = [];
+      walkers = [];
+      if (station) for (let i = 0; i < 4; i++) waiting.push({ p: WW.person(), u: (rand() - 0.5) * 110, off: 22 + rand() * 8, board: 0, ph: rand() * 6 });
+      paintBackground();
+    }
+
+    return {
+      resize(w, h) {
+        W = w; H = h;
+        layout();
+        train = null;
+        nextTrain = 1;
+      },
+
+      icons(list) {
+        forest.setIcons(list);
+        layout();
+        if (train && (train.s < -TRAIN_LEN - 40 || train.s > line.len + TRAIN_LEN + 40)) train = null;
+      },
+
+      lights(time, level) {
+        const ctx = env.ctx;
+        if (station) {
+          for (const u of [-60, 56]) {
+            const p = stationPoint(u + 1, 18);
+            WW.glow(ctx, p.x, p.y, 60, [255, 205, 130], 0.4 * level);
+            WW.glow(ctx, p.x, p.y, 7, [255, 235, 180], 0.9 * level);
+          }
+          for (const x of [-23, -9, 11]) {
+            const p = stationPoint(x, 70);
+            WW.glow(ctx, p.x, p.y, 18, [255, 200, 120], 0.6 * level);
+          }
+        }
+        if (!train) return;
+        for (const car of cars()) {
+          if (inTunnel(car.mid)) continue;
+          if (car.kind === 'coach') {
+            const p = at(car.mid);
+            const nx = -Math.sin(p.a), ny = Math.cos(p.a);
+            for (let i = -1; i <= 1; i++) {
+              for (const side of [-1, 1]) {
+                const x = p.x + Math.cos(p.a) * i * 12 + nx * side * 10, y = p.y + Math.sin(p.a) * i * 12 + ny * side * 10;
+                WW.glow(ctx, x, y, 9, [255, 210, 140], 0.6 * level);
+              }
+            }
+          }
+          if (car.kind === 'loco') {
+            const p = at(car.mid + train.dir * (car.len / 2 + 6));
+            WW.glow(ctx, p.x, p.y, 16, [255, 240, 200], 0.9 * level);
+            const q = at(car.mid + train.dir * (car.len / 2 + 70));
+            WW.glow(ctx, q.x, q.y, 60, [255, 235, 190], 0.3 * level);
+          }
+        }
+      },
+
+      frame(dt, time) {
+        const ctx = env.ctx;
+        forest.update(dt);
+        updateTrain(dt);
+        updatePeople(dt);
+        for (const p of steam) {
+          p.age += dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.r += 5 * dt;
+        }
+        steam = steam.filter((p) => p.age < 4);
+
+        ctx.drawImage(bg.canvas, 0, 0, W, H);
+        const items = [];
+        if (train) {
+          for (const car of cars()) {
+            if (inTunnel(car.mid - car.len / 2) && inTunnel(car.mid + car.len / 2)) continue;
+            const p = at(car.mid);
+            items.push({ y: p.y, draw: () => drawCar(ctx, car, time) });
+          }
+        }
+        items.sort((a, b) => a.y - b.y);
+        for (const it of items) it.draw();
+        drawPortals(ctx);
+        const trees = forest.items();
+        for (const it of trees) forest.drawShadow(ctx, it, 'day', env.dpr);
+        const front = trees.map((it) => ({ y: it.y, draw: () => forest.drawTree(ctx, it, 'day', env.dpr) }));
+        if (station) {
+          front.push({ y: stationPoint(0, 74).y, draw: () => drawStationHouse(ctx) });
+          for (const w of waiting) {
+            const p = stationPoint(w.u, w.off - w.board * 12);
+            front.push({ y: p.y, draw: () => { ctx.globalAlpha = 1 - w.board; WW.scaled(ctx, p.x, p.y, 1.2, () => WW.drawWalker(ctx, p.x, p.y, w.p, time, { moving: w.board > 0, phase: w.ph })); ctx.globalAlpha = 1; } });
+          }
+          for (const w of walkers) {
+            const p = stationPoint(w.u, w.off);
+            front.push({ y: p.y, draw: () => { ctx.globalAlpha = Math.min(1, (12 - w.age) / 2); WW.scaled(ctx, p.x, p.y, 1.2, () => WW.drawWalker(ctx, p.x, p.y, w.p, time, { phase: w.ph })); ctx.globalAlpha = 1; } });
+          }
+        }
+        front.sort((a, b) => a.y - b.y);
+        for (const it of front) it.draw();
+        drawSteam(ctx);
       },
     };
   });
@@ -3839,6 +6894,1046 @@
           ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           ctx.fill();
         }
+      },
+    };
+  });
+})(window.WW);
+
+// ---- wallpaper/scenes/wildlife.js
+'use strict';
+/*
+ * Quiet winter forest in fresh snow, seen from above. Deer, foxes and hares roam the open snow
+ * and leave their tracks, which slowly drift over. Birds flutter around a feeder, snow drops from
+ * the branches now and then and light snow keeps falling. Forests grow where the desktop icons
+ * are, with single trees scattered over the free snow. At night an owl glides over and the
+ * animals' eyes catch the light.
+ */
+(function (WW) {
+  WW.scene('wildlife', (env) => {
+    let W = 0, H = 0;
+    let bg = null;
+    let tracks = null;
+    let blockers = [];
+    let loose = [];
+    let animals = null;
+    let feeder = null;
+    let birds = [];
+    let falls = [];
+    let owl = null;
+    let nextOwl = 8;
+    let snow = null;
+    const forest = WW.Forest({ palette: 'day', density: 1.3, types: { spruce: 5, fir: 4, pine: 2, snowy: 3, birch: 2 } });
+    const rand = Math.random;
+
+    const free = (x, y) => !blockers.some((b) => WW.inside(b, x, y)) && !loose.some((t) => Math.hypot(t.tree.x - x, t.tree.y - 8 - y) < 26)
+      && !(feeder && Math.hypot(feeder.x - x, feeder.y - y) < 40);
+
+    // ------------------------------------------------------------ layout
+
+    /** Single trees scattered over the free snow, the same for the same screen size. */
+    function scatterTrees() {
+      const r = WW.rng(WW.hash(`${Math.round(W)}x${Math.round(H)}`));
+      loose = [];
+      const n = Math.round((W * H) / 90000);
+      for (let i = 0; i < n * 4 && loose.length < n; i++) {
+        const x = 30 + r() * (W - 60), y = 50 + r() * (H - 70);
+        if (blockers.some((b) => WW.inside(WW.inflate(b, 20), x, y))) continue;
+        if (loose.some((t) => Math.hypot(t.tree.x - x, t.tree.y - y) < 160)) continue;
+        loose.push({ y, scale: 1, tree: { x, y, size: 34 + r() * 30, type: WW.pick(r, ['spruce', 'fir', 'snowy', 'birch', 'pine']), variant: Math.floor(r() * 6) } });
+      }
+    }
+
+    function placeFeeder() {
+      const s = WW.freeSpot(W, H, blockers, { clear: 70, edge: 120, r: WW.rng(21) });
+      feeder = { x: s.x, y: s.y };
+      birds = [];
+      const colors = [['#d1495b', '#5a4a42'], ['#f4d35e', '#3d5a80'], ['#8d6e63', '#bcaaa4'], ['#d1495b', '#5a4a42'], ['#f4d35e', '#3d5a80']];
+      for (let i = 0; i < 5; i++) {
+        const [breast, back] = colors[i];
+        birds.push({ breast, back, x: feeder.x, y: feeder.y, tx: feeder.x, ty: feeder.y, wait: rand() * 3, fly: false, ph: rand() * 6 });
+      }
+    }
+
+    function makeAnimals() {
+      const kinds = ['deer', 'deer', 'deer', 'fox', 'hare', 'hare', 'hare'];
+      const n = Math.round(WW.clamp((W * H) / 200000, 4, 9));
+      animals = WW.Wanderers(n, (i) => ({ kind: kinds[i % kinds.length], step: 0, lastX: null, lastY: null, pounce: 0, hop: 0 }), {
+        area: free, speed: [10, 22], pause: [2, 8], W, H,
+      });
+      for (const a of animals.list) {
+        if (a.kind === 'hare') a.v *= 1.5;
+        if (a.kind === 'fox') a.v *= 1.3;
+      }
+    }
+
+    // ------------------------------------------------------------ painting
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      const g = c.createLinearGradient(0, 0, W * 0.5, H);
+      g.addColorStop(0, '#f7fafd');
+      g.addColorStop(1, '#e7eef7');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      WW.speckle(c, W, H, 41, { dark: [110, 135, 180, 0.07], light: [255, 255, 255, 0.7], count: 1.3 });
+      // Snowdrifts: long soft ridges with a shaded side.
+      const r = WW.rng(8);
+      for (let i = 0; i < Math.round(W / 140); i++) {
+        const x = r() * W, y = r() * H, l = 60 + r() * 120;
+        c.strokeStyle = 'rgba(150,170,210,0.1)';
+        c.lineWidth = 3;
+        c.beginPath();
+        c.moveTo(x - l, y + 2);
+        c.quadraticCurveTo(x, y - 10, x + l, y + 2);
+        c.stroke();
+        c.strokeStyle = 'rgba(255,255,255,0.45)';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(x - l, y);
+        c.quadraticCurveTo(x, y - 12, x + l, y);
+        c.stroke();
+      }
+    }
+
+    // ------------------------------------------------------------ tracks
+
+    /** Prints in the snow, as each animal leaves them. */
+    function stamp(a) {
+      const tc = tracks.ctx;
+      const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy) || 1;
+      const ux = dx / d, uy = dy / d, nx = -uy, ny = ux;
+      tc.fillStyle = 'rgba(120,140,185,0.45)';
+      const dot = (x, y, rx, ry) => {
+        tc.beginPath();
+        tc.ellipse(x, y, rx, ry, Math.atan2(uy, ux), 0, Math.PI * 2);
+        tc.fill();
+      };
+      a.step++;
+      if (a.kind === 'deer') {
+        // Pairs of split hooves, left and right in turn.
+        const side = a.step % 2 ? 1 : -1;
+        const x = a.x + nx * side * 3.5, y = a.y + ny * side * 3.5;
+        dot(x + nx, y + ny, 1.4, 0.7);
+        dot(x - nx, y - ny, 1.4, 0.7);
+      } else if (a.kind === 'fox') {
+        // A neat single line of small round prints.
+        dot(a.x + nx * (a.step % 2 ? 0.8 : -0.8), a.y, 1.3, 1.1);
+      } else {
+        // Hare: two long hind feet ahead of two small front feet, the typical Y.
+        dot(a.x + ux * 5 + nx * 2.5, a.y + uy * 5 + ny * 2.5, 2.6, 1.1);
+        dot(a.x + ux * 5 - nx * 2.5, a.y + uy * 5 - ny * 2.5, 2.6, 1.1);
+        dot(a.x - ux * 2, a.y - uy * 2, 1.1, 1.1);
+        dot(a.x - ux * 5, a.y - uy * 5, 1.1, 1.1);
+      }
+    }
+
+    // ------------------------------------------------------------ animals
+
+    function drawDeer(ctx, a, time) {
+      const d = a.dir, walk = a.moving ? Math.sin(a.t * 8) * 1.6 : 0;
+      ctx.fillStyle = 'rgba(70,95,140,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(a.x + 4, a.y + 2, 11, 3.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#6b4a34';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (const lx of [-6, -3, 4, 7]) {
+        const sw = (lx > 0 ? 1 : -1) * walk;
+        ctx.moveTo(a.x + lx * d, a.y - 8);
+        ctx.lineTo(a.x + lx * d + sw, a.y);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#9c6b47';
+      ctx.beginPath();
+      ctx.ellipse(a.x, a.y - 10, 10, 4.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f1e4d4';
+      ctx.beginPath();
+      ctx.ellipse(a.x - 9.5 * d, a.y - 11, 2.4, 2.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Neck and head, lowered while grazing.
+      const graze = a.moving ? 0 : 0.5 + 0.5 * Math.sin(a.t * 0.7);
+      const hx = a.x + 12 * d, hy = a.y - 17 + graze * 9;
+      ctx.strokeStyle = '#9c6b47';
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.moveTo(a.x + 7 * d, a.y - 11);
+      ctx.lineTo(hx, hy);
+      ctx.stroke();
+      ctx.fillStyle = '#8a5d3d';
+      ctx.beginPath();
+      ctx.ellipse(hx + 2 * d, hy, 3.6, 2.4, 0.3 * d, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#5b3f2c';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(hx, hy - 2);
+      ctx.lineTo(hx - 2 * d, hy - 8);
+      ctx.lineTo(hx - 4 * d, hy - 10);
+      ctx.moveTo(hx - 2 * d, hy - 8);
+      ctx.lineTo(hx + 1 * d, hy - 11);
+      ctx.moveTo(hx + 1, hy - 2);
+      ctx.lineTo(hx + 3 * d, hy - 8);
+      ctx.stroke();
+      a.eye = { x: hx + 3 * d, y: hy - 0.5 };
+    }
+
+    function drawFox(ctx, a, time) {
+      const d = a.dir, walk = a.moving ? Math.sin(a.t * 12) * 1.4 : 0;
+      // Now and then a fox jumps head first into the snow after a mouse.
+      const jump = a.pounce > 0 ? Math.sin((1 - a.pounce / 1.2) * Math.PI) * 10 : 0;
+      ctx.fillStyle = 'rgba(70,95,140,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(a.x + 3, a.y + 1.5, 9, 2.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(0, -jump);
+      ctx.strokeStyle = '#3b2a22';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      for (const lx of [-4, 4]) {
+        ctx.moveTo(a.x + lx * d, a.y - 5);
+        ctx.lineTo(a.x + lx * d + walk * (lx > 0 ? 1 : -1), a.y);
+      }
+      ctx.stroke();
+      // Bushy tail with a white tip.
+      ctx.fillStyle = '#d9682b';
+      ctx.beginPath();
+      ctx.ellipse(a.x - 10 * d, a.y - 6 + Math.sin(time * 3) * 0.6, 6, 2.3, -0.3 * d, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(a.x - 15 * d, a.y - 5, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e07a35';
+      ctx.beginPath();
+      ctx.ellipse(a.x, a.y - 7, 7, 3.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const hx = a.x + 8 * d, hy = a.y - 9;
+      ctx.beginPath();
+      ctx.moveTo(hx - 2 * d, hy - 3);
+      ctx.lineTo(hx + 5 * d, hy + 0.5);
+      ctx.lineTo(hx - 2 * d, hy + 3);
+      ctx.fill();
+      ctx.fillStyle = '#3b2a22';
+      ctx.beginPath();
+      ctx.moveTo(hx - 1.5 * d, hy - 2.5);
+      ctx.lineTo(hx - 0.5 * d, hy - 6);
+      ctx.lineTo(hx + 1 * d, hy - 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(hx, hy + 0.5, 3 * d, 1.4);
+      ctx.restore();
+      a.eye = { x: hx + 1.5 * d, y: hy - 0.8 - jump };
+    }
+
+    function drawHare(ctx, a, time) {
+      const d = a.dir;
+      const hop = a.moving ? Math.abs(Math.sin(a.t * 9)) * 5 : 0;
+      ctx.fillStyle = 'rgba(70,95,140,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(a.x + 2, a.y + 1, 5.5, 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const y = a.y - hop;
+      ctx.fillStyle = '#b8a48c';
+      ctx.beginPath();
+      ctx.ellipse(a.x, y - 4, 5, 3.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(a.x + 4 * d, y - 7, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f7f2ea';
+      ctx.beginPath();
+      ctx.arc(a.x - 5 * d, y - 4.5, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+      // Long ears, laid back while hopping.
+      ctx.strokeStyle = '#a28e77';
+      ctx.lineWidth = 1.6;
+      ctx.lineCap = 'round';
+      const lean = a.moving ? -0.9 : -0.2 + Math.sin(a.t * 1.5) * 0.15;
+      for (const off of [-0.5, 0.8]) {
+        ctx.beginPath();
+        ctx.moveTo(a.x + 4 * d, y - 9);
+        ctx.lineTo(a.x + 4 * d + Math.sin(lean) * 6 * d + off, y - 9 - Math.cos(lean) * 6);
+        ctx.stroke();
+      }
+      a.eye = { x: a.x + 5.2 * d, y: y - 7.5 };
+    }
+
+    function updateAnimals(dt) {
+      animals.update(dt);
+      for (const a of animals.list) {
+        if (a.kind === 'fox') {
+          if (a.pounce > 0) a.pounce -= dt;
+          else if (!a.moving && rand() < dt * 0.08) {
+            a.pounce = 1.2;
+            // Snow flies where it lands.
+            for (let i = 0; i < 10; i++) falls.push({ x: a.x + 8 * a.dir, y: a.y - 2, vx: (rand() - 0.5) * 50, vy: -20 - rand() * 30, age: 0, ground: a.y });
+          }
+        }
+        if (!a.moving) {
+          a.lastX = null;
+          continue;
+        }
+        const gap = a.kind === 'deer' ? 9 : a.kind === 'fox' ? 7 : 22;
+        if (a.lastX == null || Math.hypot(a.x - a.lastX, a.y - a.lastY) > gap) {
+          stamp(a);
+          a.lastX = a.x;
+          a.lastY = a.y;
+        }
+      }
+    }
+
+    // ------------------------------------------------------------ feeder and birds
+
+    function updateBirds(dt) {
+      for (const b of birds) {
+        if (b.fly) {
+          const dx = b.tx - b.x, dy = b.ty - b.y, d = Math.hypot(dx, dy);
+          if (d < 3) {
+            b.fly = false;
+            b.wait = 1 + rand() * 4;
+          } else {
+            b.x += (dx / d) * 90 * dt;
+            b.y += (dy / d) * 90 * dt;
+          }
+          continue;
+        }
+        b.wait -= dt;
+        if (b.wait <= 0) {
+          b.fly = true;
+          // Mostly back and forth between the feeder roof and the snow around it; sometimes away.
+          if (rand() < 0.15) {
+            const a = rand() * Math.PI * 2;
+            b.tx = feeder.x + Math.cos(a) * 260;
+            b.ty = feeder.y + Math.sin(a) * 200;
+          } else {
+            b.tx = feeder.x + (rand() - 0.5) * 70;
+            b.ty = feeder.y + 6 + (rand() - 0.3) * 36;
+          }
+        }
+      }
+    }
+
+    function drawFeeder(ctx) {
+      const { x, y } = feeder;
+      ctx.fillStyle = 'rgba(70,95,140,0.25)';
+      ctx.fillRect(x - 2, y - 2, 34, 6);
+      ctx.fillStyle = '#5b3a24';
+      ctx.fillRect(x - 1.5, y - 22, 3, 22);
+      // Seeds scattered under it.
+      ctx.fillStyle = 'rgba(120,85,50,0.6)';
+      for (let i = 0; i < 14; i++) ctx.fillRect(x - 16 + ((i * 37) % 32), y + 2 + ((i * 13) % 14), 1.4, 1.4);
+      ctx.fillStyle = '#7a4a2c';
+      ctx.fillRect(x - 12, y - 28, 24, 7);
+      ctx.fillStyle = '#e8c48a';
+      ctx.fillRect(x - 10, y - 27, 20, 4);
+      ctx.fillStyle = '#9a6a46';
+      ctx.beginPath();
+      ctx.moveTo(x - 16, y - 28);
+      ctx.lineTo(x, y - 38);
+      ctx.lineTo(x + 16, y - 28);
+      ctx.fill();
+      ctx.fillStyle = '#fbfdff';
+      ctx.beginPath();
+      ctx.moveTo(x - 15, y - 29.5);
+      ctx.lineTo(x, y - 39);
+      ctx.lineTo(x + 14, y - 30);
+      ctx.lineTo(x, y - 35);
+      ctx.fill();
+    }
+
+    function drawSmallBird(ctx, b, time) {
+      const flap = b.fly ? Math.sin(time * 30 + b.ph) * 3 : 0;
+      const peck = !b.fly && Math.sin(time * 6 + b.ph) > 0.7 ? 1.5 : 0;
+      ctx.fillStyle = 'rgba(70,95,140,0.2)';
+      ctx.beginPath();
+      ctx.ellipse(b.x + (b.fly ? 10 : 1), b.y + (b.fly ? 8 : 1), 2.5, 1, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = b.back;
+      ctx.beginPath();
+      ctx.ellipse(b.x, b.y - 3, 3, 2.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      if (b.fly) {
+        ctx.beginPath();
+        ctx.ellipse(b.x - 2, b.y - 3 - flap, 3, 1.2, -0.5, 0, Math.PI * 2);
+        ctx.ellipse(b.x + 2, b.y - 3 - flap, 3, 1.2, 0.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = b.breast;
+      ctx.beginPath();
+      ctx.arc(b.x + 1, b.y - 2.4 + peck, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // ------------------------------------------------------------ snow from branches, owl
+
+    function updateFalls(dt, trees) {
+      if (trees.length && rand() < dt * 0.5) {
+        const it = WW.pick(rand, trees);
+        const t = it.tree;
+        for (let i = 0; i < 16; i++) {
+          falls.push({ x: t.x + (rand() - 0.5) * t.size * 0.5, y: t.y - t.size * (0.3 + rand() * 0.5), vx: (rand() - 0.5) * 14, vy: rand() * 10, age: 0, ground: t.y + 4 + rand() * 6 });
+        }
+      }
+      for (const p of falls) {
+        p.age += dt;
+        p.vy += 90 * dt;
+        p.x += p.vx * dt;
+        p.y = Math.min(p.ground, p.y + p.vy * dt);
+      }
+      falls = falls.filter((p) => p.age < 1.6);
+    }
+
+    function updateOwl(dt, level) {
+      nextOwl -= dt;
+      if (!owl && nextOwl <= 0 && level > 0.5) {
+        const dir = rand() < 0.5 ? 1 : -1;
+        owl = { x: dir > 0 ? -40 : W + 40, y: H * (0.2 + rand() * 0.6), dir, vy: (rand() - 0.5) * 20 };
+      }
+      if (owl) {
+        owl.x += owl.dir * 60 * dt;
+        owl.y += owl.vy * dt;
+        if (owl.x < -60 || owl.x > W + 60) {
+          owl = null;
+          nextOwl = 20 + rand() * 30;
+        }
+      }
+    }
+
+    function drawOwl(ctx, time) {
+      const { x, y, dir } = owl;
+      const flap = Math.sin(time * 4) * 0.35;
+      ctx.fillStyle = 'rgba(20,30,60,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(x + 40, y + 30, 14, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(dir, 1);
+      ctx.fillStyle = '#8d7356';
+      for (const s of [-1, 1]) {
+        ctx.beginPath();
+        ctx.ellipse(-1, s * 8, 6, 12 * (0.8 + flap * s * 0.2), s * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = '#a88b67';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 9, 5.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(8, 0, 4.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // ------------------------------------------------------------ scene
+
+    function layout() {
+      blockers = forest.blockers(10);
+      scatterTrees();
+      placeFeeder();
+      makeAnimals();
+    }
+
+    let lastLevel = 0;
+
+    return {
+      resize(w, h) {
+        W = w; H = h;
+        paintBackground();
+        tracks = WW.Tracks(W, H, env.dpr, 150);
+        snow = WW.Snowfall(Math.round((W * H) / 9000), W, H);
+        layout();
+      },
+
+      icons(list) {
+        forest.setIcons(list);
+        layout();
+      },
+
+      lights(time, level) {
+        lastLevel = level;
+        const ctx = env.ctx;
+        // Eyes shine faintly in the dark.
+        for (const a of animals.list) {
+          if (!a.eye || level < 0.5) continue;
+          const blink = Math.sin(a.t * 0.9) > -0.95 ? 1 : 0;
+          WW.glow(ctx, a.eye.x, a.eye.y, 4, [200, 255, 170], 0.8 * level * blink);
+        }
+        if (owl) {
+          WW.glow(ctx, owl.x + 10 * owl.dir, owl.y - 1.5, 3.5, [255, 210, 90], 0.9 * level);
+          WW.glow(ctx, owl.x + 10 * owl.dir, owl.y + 1.5, 3.5, [255, 210, 90], 0.9 * level);
+        }
+        // Moonlight sparkles on the snow.
+        for (let i = 0; i < 30; i++) {
+          const x = (i * 211.7) % W, y = (i * 137.3) % H;
+          const on = Math.max(0, Math.sin(time * 1.3 + i * 2.1));
+          WW.glow(ctx, x, y, 2.5, [220, 235, 255], 0.5 * on * level);
+        }
+      },
+
+      frame(dt, time) {
+        const ctx = env.ctx;
+        forest.update(dt);
+        tracks.update(dt);
+        updateAnimals(dt);
+        updateBirds(dt);
+        const trees = forest.items();
+        updateFalls(dt, trees.concat(loose));
+        updateOwl(dt, lastLevel);
+        snow.update(dt, time);
+
+        ctx.drawImage(bg.canvas, 0, 0, W, H);
+        tracks.draw(ctx);
+
+        const all = trees.concat(loose);
+        for (const it of all) forest.drawShadow(ctx, it, 'day', env.dpr);
+        const items = all.map((it) => ({ y: it.y, draw: () => forest.drawTree(ctx, it, 'day', env.dpr) }));
+        for (const a of animals.list) {
+          const draw = a.kind === 'deer' ? drawDeer : a.kind === 'fox' ? drawFox : drawHare;
+          items.push({ y: a.y, draw: () => WW.scaled(ctx, a.x, a.y, 1.3, () => draw(ctx, a, time)) });
+        }
+        items.push({ y: feeder.y, draw: () => WW.scaled(ctx, feeder.x, feeder.y, 1.6, () => drawFeeder(ctx)) });
+        for (const b of birds) if (!b.fly) items.push({ y: b.y, draw: () => WW.scaled(ctx, b.x, b.y, 1.3, () => drawSmallBird(ctx, b, time)) });
+        items.sort((a, b) => a.y - b.y);
+        for (const it of items) it.draw();
+
+        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        for (const p of falls) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 1.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        for (const b of birds) if (b.fly) WW.scaled(ctx, b.x, b.y, 1.3, () => drawSmallBird(ctx, b, time));
+        if (owl) WW.scaled(ctx, owl.x, owl.y, 1.4, () => drawOwl(ctx, time));
+        snow.draw(ctx);
+      },
+    };
+  });
+})(window.WW);
+
+// ---- wallpaper/scenes/workshop.js
+'use strict';
+/*
+ * Santa's workshop at the North Pole, seen from above. Every desktop icon becomes a red workshop
+ * with a smoking chimney. Elves carry presents from the workshops to a pile in the yard, a
+ * conveyor belt loads them into the sleigh, and reindeer graze in a fenced paddock by their
+ * stable. Now and then (often on Christmas Eve) the sleigh takes off with its team, flies over
+ * the screen and comes back. At night windows, lamps and the sleigh's lanterns glow.
+ */
+(function (WW) {
+  const LIGHTS = ['#ff5d5d', '#ffd166', '#7bdff2', '#b9fbc0', '#f7aef8'];
+  const PRESENTS = [['#e63946', '#ffd166'], ['#2a9d8f', '#ffffff'], ['#3a86ff', '#ffbe0b'], ['#8338ec', '#ffffff'], ['#ffb703', '#e63946'], ['#06d6a0', '#e63946']];
+
+  WW.scene('workshop', (env) => {
+    let W = 0, H = 0;
+    let bg = null;
+    let houses = [];
+    let blockers = [];
+    let yard = null;
+    let paddock = null;
+    let herd = null;
+    let elves = [];
+    let pile = [];
+    let belt = [];
+    let smoke = [];
+    let sparkles = [];
+    let flight = null;
+    let nextFlight = 25;
+    let lastLevel = 0;
+    let lastTrees = [];
+    const forest = WW.Forest({ palette: 'day', density: 0.7, lights: 0.5, size: [26, 52], pad: 26, clearing: true, types: { spruce: 5, fir: 4, snowy: 2 } });
+    const rand = Math.random;
+
+    // ------------------------------------------------------------ layout
+
+    function makeHouses(list) {
+      houses = list.map((icon) => {
+        const r = WW.rng(WW.hash(`${Math.round(icon.x / 6)},${Math.round(icon.y / 6)}`));
+        const w = Math.min(74, icon.w * 0.85), h = Math.min(44, icon.h * 0.42);
+        const cx = icon.x + icon.w / 2, cy = icon.y + icon.h * 0.55;
+        return {
+          x: cx - w / 2, y: cy - h / 2, w, h, toy: WW.pick(r, PRESENTS),
+          chimney: { x: cx + (r() - 0.5) * w * 0.5, y: cy - h * 0.25 }, flicker: r() * 10,
+        };
+      });
+    }
+
+    function place() {
+      const r = WW.rng(31);
+      const y0 = WW.freeSpot(W, H, blockers, { clear: 150, edge: 200, r });
+      yard = { x: y0.x, y: y0.y };
+      const pBlock = blockers.concat([{ x: yard.x - 240, y: yard.y - 130, w: 480, h: 260 }]);
+      const p0 = WW.freeSpot(W, H, pBlock, { clear: 90, edge: 120, r });
+      paddock = { x: p0.x - 80, y: p0.y - 50, w: 160, h: 100 };
+      herd = WW.Wanderers(5, () => ({ ph: rand() * 6 }), { area: (x, y) => WW.inside(WW.inflate(paddock, -14), x, y) && !(x < paddock.x + 50 && y < paddock.y + 40), speed: [4, 9], pause: [3, 9], W, H });
+    }
+
+    // The yard (pile, belt, sleigh, pole) is drawn K times larger around its middle.
+    const K = 1.5;
+    const sleighPos = () => ({ x: yard.x + 30, y: yard.y });
+    const pilePos = () => ({ x: yard.x - 70, y: yard.y + 8 });
+    const onScreen = (p) => ({ x: yard.x + (p.x - yard.x) * K, y: yard.y + (p.y - yard.y) * K });
+
+    // ------------------------------------------------------------ painting
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      const g = c.createLinearGradient(0, 0, W * 0.4, H);
+      g.addColorStop(0, '#f5f8fc');
+      g.addColorStop(1, '#e5ecf6');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      WW.speckle(c, W, H, 7, { dark: [110, 135, 180, 0.06], light: [255, 255, 255, 0.6] });
+      // Trodden paths from every workshop to the yard.
+      c.strokeStyle = 'rgba(160,178,210,0.16)';
+      c.lineWidth = 7;
+      c.lineCap = 'round';
+      const p = onScreen(pilePos());
+      for (const hs of houses) {
+        c.beginPath();
+        c.moveTo(hs.x + hs.w / 2, hs.y + hs.h + 12);
+        c.quadraticCurveTo((hs.x + p.x) / 2, hs.y + hs.h + 60, p.x, p.y);
+        c.stroke();
+      }
+      // The yard: packed snow.
+      c.fillStyle = 'rgba(200,212,230,0.5)';
+      c.beginPath();
+      c.ellipse(yard.x - 10, yard.y + 4, 190, 80, 0, 0, Math.PI * 2);
+      c.fill();
+      // Paddock: trampled snow, hay and the fence.
+      const pd = paddock;
+      c.fillStyle = 'rgba(205,195,175,0.35)';
+      c.fillRect(pd.x, pd.y, pd.w, pd.h);
+      c.fillStyle = '#d9b45a';
+      for (let i = 0; i < 18; i++) c.fillRect(pd.x + 70 + ((i * 29) % 70), pd.y + 60 + ((i * 17) % 26), 4, 1.5);
+    }
+
+    function drawFence(ctx) {
+      const pd = paddock;
+      ctx.strokeStyle = '#6b4a34';
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(pd.x, pd.y, pd.w, pd.h);
+      ctx.strokeRect(pd.x + 3, pd.y + 3, pd.w - 6, pd.h - 6);
+      ctx.fillStyle = '#4e3424';
+      for (let x = pd.x; x <= pd.x + pd.w; x += 20) {
+        ctx.fillRect(x - 1.5, pd.y - 1.5, 3, 3);
+        ctx.fillRect(x - 1.5, pd.y + pd.h - 1.5, 3, 3);
+      }
+      for (let y = pd.y; y <= pd.y + pd.h; y += 20) {
+        ctx.fillRect(pd.x - 1.5, y - 1.5, 3, 3);
+        ctx.fillRect(pd.x + pd.w - 1.5, y - 1.5, 3, 3);
+      }
+    }
+
+    function drawStable(ctx) {
+      const x = paddock.x + 4, y = paddock.y + 4;
+      ctx.fillStyle = 'rgba(70,95,140,0.25)';
+      ctx.fillRect(x + 5, y + 5, 46, 40);
+      ctx.fillStyle = '#7a4632';
+      ctx.fillRect(x, y + 28, 46, 9);
+      ctx.fillStyle = '#3b2418';
+      ctx.fillRect(x + 17, y + 30, 12, 7);
+      ctx.fillStyle = '#eef3fb';
+      ctx.fillRect(x - 2, y, 50, 15);
+      ctx.fillStyle = '#c8d4e6';
+      ctx.fillRect(x - 2, y + 15, 50, 14);
+    }
+
+    // ------------------------------------------------------------ houses
+
+    function drawHouse(ctx, hs) {
+      const { x, y, w, h } = hs;
+      ctx.fillStyle = 'rgba(70,95,140,0.25)';
+      ctx.fillRect(x + 6, y + 6, w, h + 12);
+      ctx.fillStyle = '#b22222';
+      ctx.fillRect(x, y + h, w, 12);
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < 6; i++) ctx.fillRect(x + (w * i) / 6, y + h, 2, 12);
+      ctx.fillStyle = '#1b5e3b';
+      ctx.fillRect(x + w / 2 - 5, y + h + 3, 10, 9);
+      ctx.fillStyle = '#f3e7cf';
+      for (const wx of [x + 6, x + w - 15]) ctx.fillRect(wx, y + h + 3, 9, 6);
+      ctx.fillStyle = '#5d6b80';
+      for (const wx of [x + 7, x + w - 14]) ctx.fillRect(wx, y + h + 4, 7, 4);
+      // Sign over the door: the toy this workshop makes.
+      ctx.fillStyle = hs.toy[0];
+      ctx.fillRect(x + w / 2 - 3, y + h - 4, 6, 5);
+      ctx.fillStyle = hs.toy[1];
+      ctx.fillRect(x + w / 2 - 0.6, y + h - 4, 1.2, 5);
+      // Snowy roof with a ridge.
+      ctx.fillStyle = '#f0f4fb';
+      ctx.fillRect(x - 3, y - 2, w + 6, h / 2 + 2);
+      ctx.fillStyle = '#b2c0d8';
+      ctx.fillRect(x - 3, y + h / 2, w + 6, h / 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.8)';
+      ctx.fillRect(x - 3, y + h / 2 - 1, w + 6, 1.5);
+      const c = hs.chimney;
+      ctx.fillStyle = '#5a3a32';
+      ctx.fillRect(c.x - 4, c.y - 6, 8, 9);
+      ctx.fillStyle = '#eef3fb';
+      ctx.fillRect(c.x - 4.5, c.y - 7, 9, 2.5);
+      ctx.fillStyle = '#1a1a22';
+      ctx.fillRect(c.x - 2.5, c.y - 4.5, 5, 4);
+    }
+
+    // ------------------------------------------------------------ elves and presents
+
+    function makeElves() {
+      elves = [];
+      houses.forEach((hs, i) => {
+        if (i % 2 && houses.length > 8) return;
+        elves.push({ home: hs, u: rand(), back: rand() < 0.5, v: 0.05 + rand() * 0.04, gift: WW.pick(rand, PRESENTS), ph: rand() * 6 });
+      });
+    }
+
+    function elfPath(e, u) {
+      const hs = e.home, p = onScreen(pilePos());
+      const x0 = hs.x + hs.w / 2, y0 = hs.y + hs.h + 12, cx = (hs.x + p.x) / 2, cy = hs.y + hs.h + 60;
+      const a = (1 - u) * (1 - u), b = 2 * u * (1 - u), c = u * u;
+      return { x: a * x0 + b * cx + c * p.x, y: a * y0 + b * cy + c * p.y };
+    }
+
+    function updateElves(dt) {
+      const p = onScreen(pilePos());
+      for (const e of elves) {
+        const len = Math.hypot(e.home.x - p.x, e.home.y - p.y) + 60;
+        e.u += (e.back ? -1 : 1) * (26 / len) * dt;
+        if (!e.back && e.u >= 1) {
+          e.back = true;
+          e.u = 1;
+          if (pile.length < 40) pile.push({ gift: e.gift, dx: (rand() - 0.5) * 30, dy: (rand() - 0.5) * 14, size: 4 + rand() * 3 });
+        } else if (e.back && e.u <= 0) {
+          e.back = false;
+          e.u = 0;
+          e.gift = WW.pick(rand, PRESENTS);
+        }
+      }
+    }
+
+    function drawElf(ctx, x, y, time, ph, gift, dir) {
+      const step = Math.sin(time * 9 + ph) * 1;
+      ctx.fillStyle = 'rgba(70,95,140,0.25)';
+      ctx.beginPath();
+      ctx.ellipse(x + 2, y + 1, 4, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#c1121f';
+      ctx.fillRect(x - 1.8 + step * 0.4, y - 3, 1.4, 3);
+      ctx.fillRect(x + 0.4 - step * 0.4, y - 3, 1.4, 3);
+      ctx.fillStyle = '#2b9348';
+      ctx.beginPath();
+      ctx.ellipse(x, y - 5.5, 2.8, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#f1c9a5';
+      ctx.beginPath();
+      ctx.arc(x, y - 9.2, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      // Pointed hat with a bobble.
+      ctx.fillStyle = '#c1121f';
+      ctx.beginPath();
+      ctx.moveTo(x - 2, y - 10);
+      ctx.lineTo(x + 2, y - 10);
+      ctx.lineTo(x + 3 * dir, y - 14);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(x + 3 * dir, y - 14, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      if (gift) drawGift(ctx, x + 3 * dir, y - 7, 4, gift);
+    }
+
+    function drawGift(ctx, x, y, s, [box, ribbon]) {
+      ctx.fillStyle = box;
+      ctx.fillRect(x - s / 2, y - s / 2, s, s);
+      ctx.fillStyle = ribbon;
+      ctx.fillRect(x - s * 0.1, y - s / 2, s * 0.2, s);
+      ctx.fillRect(x - s / 2, y - s * 0.1, s, s * 0.2);
+    }
+
+    // ------------------------------------------------------------ belt, sleigh, team
+
+    function updateBelt(dt) {
+      const flying = !!flight;
+      if (!flying && pile.length > 10 && rand() < dt * 0.5) {
+        pile.shift();
+        belt.push({ u: 0, gift: WW.pick(rand, PRESENTS) });
+      }
+      for (const b of belt) b.u += dt / 4;
+      belt = belt.filter((b) => b.u < 1);
+    }
+
+    function beltEnds() {
+      const p = pilePos(), s = sleighPos();
+      return { x0: p.x + 22, y0: p.y - 2, x1: s.x - 26, y1: s.y - 2 };
+    }
+
+    function drawBelt(ctx, time) {
+      const { x0, y0, x1, y1 } = beltEnds();
+      ctx.fillStyle = 'rgba(70,95,140,0.25)';
+      ctx.fillRect(x0 + 3, y0 - 3, x1 - x0, 12);
+      ctx.fillStyle = '#3d4250';
+      ctx.fillRect(x0, y0 - 6, x1 - x0, 10);
+      ctx.strokeStyle = '#6c7385';
+      ctx.lineWidth = 1;
+      const off = (time * 12) % 6;
+      for (let x = x0 + off; x < x1; x += 6) {
+        ctx.beginPath();
+        ctx.moveTo(x, y0 - 5);
+        ctx.lineTo(x, y0 + 3);
+        ctx.stroke();
+      }
+      for (const b of belt) drawGift(ctx, WW.lerp(x0, x1, b.u), WW.lerp(y0, y1, b.u) - 1, 6, b.gift);
+    }
+
+    function drawPile(ctx) {
+      const p = pilePos();
+      ctx.fillStyle = 'rgba(70,95,140,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(p.x + 4, p.y + 4, 22, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const sorted = pile.slice().sort((a, b) => a.dy - b.dy);
+      sorted.forEach((g, i) => drawGift(ctx, p.x + g.dx * 0.8, p.y + g.dy * 0.8 - Math.min(10, i * 0.25), g.size + 2, g.gift));
+    }
+
+    function drawReindeer(ctx, x, y, time, ph) {
+      const g = Math.sin(time * 10 + ph) * 1.2;
+      ctx.fillStyle = '#7b4b2a';
+      ctx.beginPath();
+      ctx.ellipse(x + g, y, 6.5, 2.6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(x + 7 + g, y, 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#d9b38c';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.moveTo(x + 6 + g, y - 1);
+      ctx.lineTo(x + 4 + g, y - 4);
+      ctx.moveTo(x + 6 + g, y + 1);
+      ctx.lineTo(x + 4 + g, y + 4);
+      ctx.stroke();
+    }
+
+    /** Sleigh and its team, pointing to +x from (0, 0); moving makes the reindeer gallop. */
+    function drawSleigh(ctx, time, moving, loaded) {
+      ctx.fillStyle = '#c1121f';
+      ctx.beginPath();
+      ctx.roundRect(-26, -10, 30, 20, 5);
+      ctx.fill();
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(-26, -10, 30, 2.4);
+      ctx.fillRect(-26, 7.6, 30, 2.4);
+      // Sack of presents in the back, fuller with more loaded.
+      ctx.fillStyle = '#8b5a3c';
+      ctx.beginPath();
+      ctx.arc(-17, 0, 5 + loaded * 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#d62828';
+      ctx.beginPath();
+      ctx.arc(-3, 0, 4.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(-3, 0, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(70,40,20,0.8)';
+      ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      ctx.moveTo(4, -3);
+      ctx.lineTo(74, -5);
+      ctx.moveTo(4, 3);
+      ctx.lineTo(74, 5);
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        for (const side of [-5, 5]) drawReindeer(ctx, 12 + i * 16, side, moving ? time : 0, i + side);
+      }
+      ctx.fillStyle = '#ff3b3b';
+      ctx.beginPath();
+      ctx.arc(73, -5, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // ------------------------------------------------------------ flight
+
+    function isChristmasEve() {
+      const d = new Date();
+      return d.getMonth() === 11 && d.getDate() === 24;
+    }
+
+    function updateFlight(dt) {
+      nextFlight -= dt;
+      if (!flight && nextFlight <= 0) {
+        const eve = isChristmasEve() && lastLevel > 0.3;
+        if (eve || lastLevel > 0.5 || rand() < 0.3) flight = { u: 0, out: true, wait: 0 };
+        else nextFlight = 60;
+      }
+      if (!flight) return;
+      if (flight.wait > 0) {
+        flight.wait -= dt;
+        return;
+      }
+      flight.u += (flight.out ? 1 : -1) * dt / 16;
+      if (flight.out && flight.u >= 1) {
+        flight.out = false;
+        flight.u = 1;
+        flight.wait = 25;
+      } else if (!flight.out && flight.u <= 0) {
+        flight = null;
+        nextFlight = isChristmasEve() ? 90 : 240 + rand() * 240;
+        return;
+      }
+      const f = flightPos();
+      if (f.h > 2) for (let i = 0; i < 2; i++) sparkles.push({ x: f.x - 26 * K + (rand() - 0.5) * 10, y: f.y - f.h + (rand() - 0.5) * 10, age: 0 });
+    }
+
+    /** Along a rising curve from the yard to beyond the top right; h is the height above the ground. */
+    function flightPos() {
+      const s = onScreen(sleighPos()), u = flight.u;
+      const k = u * u * 0.5 + u * 0.5;
+      const x = WW.lerp(s.x, W + 200, k), h = Math.max(0, (u - 0.12) * 1.15) * 260, y = s.y - (u * u) * (s.y + 140) * 0.6;
+      return { x, y, h, a: -0.35 * Math.min(1, u * 4) };
+    }
+
+    // ------------------------------------------------------------ scene
+
+    function layout() {
+      blockers = forest.blockers(10).concat(houses.map((hs) => WW.inflate({ x: hs.x, y: hs.y, w: hs.w, h: hs.h + 12 }, 20)));
+      place();
+      makeElves();
+      if (!pile.length) for (let i = 0; i < 16; i++) pile.push({ gift: WW.pick(rand, PRESENTS), dx: (rand() - 0.5) * 30, dy: (rand() - 0.5) * 14, size: 4 + rand() * 3 });
+      paintBackground();
+    }
+
+    return {
+      resize(w, h) {
+        W = w; H = h;
+        layout();
+      },
+
+      icons(list) {
+        forest.setIcons(list);
+        makeHouses(list);
+        layout();
+      },
+
+      lights(time, level) {
+        lastLevel = level;
+        const ctx = env.ctx;
+        for (const hs of houses) {
+          const fl = 0.9 + 0.1 * Math.sin(time * 3 + hs.flicker);
+          WW.glow(ctx, hs.x + hs.w / 2, hs.y + hs.h + 14, hs.w, [255, 190, 110], 0.3 * fl * level);
+          for (const wx of [hs.x + 7, hs.x + hs.w - 14]) {
+            ctx.fillStyle = `rgba(255,220,130,${level})`;
+            ctx.fillRect(wx, hs.y + hs.h + 4, 7, 4);
+          }
+        }
+        for (const it of lastTrees) forest.drawLights(ctx, it, time, LIGHTS, level);
+        const s = onScreen(sleighPos());
+        WW.glow(ctx, yard.x - 10, yard.y, 160, [255, 200, 130], 0.22 * level);
+        WW.glow(ctx, paddock.x + 27, paddock.y + 40, 30, [255, 200, 120], 0.6 * level);
+        if (flight) {
+          const f = flightPos();
+          WW.glow(ctx, f.x, f.y - f.h, 40, [255, 210, 140], 0.5 * level);
+          WW.glow(ctx, f.x + 72 * K, f.y - f.h - 5 * K, 10, [255, 70, 70], 0.9 * level);
+        } else {
+          WW.glow(ctx, s.x + 73 * K, s.y - 5 * K, 10, [255, 70, 70], 0.9 * level);
+        }
+        for (const p of sparkles) WW.glow(ctx, p.x, p.y, 6, [255, 230, 150], (1 - p.age / 1.5) * level);
+        // Lamp post with the North Pole sign.
+        WW.glow(ctx, yard.x - 120 * K, yard.y - 52 * K, 50, [255, 205, 130], 0.5 * level);
+      },
+
+      frame(dt, time) {
+        const ctx = env.ctx;
+        forest.update(dt);
+        herd.update(dt);
+        updateElves(dt);
+        updateBelt(dt);
+        updateFlight(dt);
+        for (const hs of houses) if (rand() < dt * 2) smoke.push({ x: hs.chimney.x, y: hs.chimney.y - 8, age: 0, r: 2 + rand() * 2, vx: 4 + rand() * 5 });
+        for (const p of smoke) {
+          p.age += dt;
+          p.x += p.vx * dt;
+          p.y -= 9 * dt;
+          p.r += 3 * dt;
+        }
+        smoke = smoke.filter((p) => p.age < 4);
+        for (const p of sparkles) {
+          p.age += dt;
+          p.y += 6 * dt;
+        }
+        sparkles = sparkles.filter((p) => p.age < 1.5);
+
+        ctx.drawImage(bg.canvas, 0, 0, W, H);
+        const trees = forest.items();
+        lastTrees = trees;
+        for (const it of trees) forest.drawShadow(ctx, it, 'day', env.dpr);
+        const items = trees.map((it) => ({ y: it.y, draw: () => { forest.drawTree(ctx, it, 'day', env.dpr); forest.drawLights(ctx, it, time, LIGHTS, 0.3); } }));
+        for (const hs of houses) items.push({ y: hs.y + hs.h + 12, draw: () => drawHouse(ctx, hs) });
+        items.push({ y: paddock.y + 37, draw: () => drawStable(ctx) });
+        items.push({ y: paddock.y + paddock.h, draw: () => drawFence(ctx) });
+        for (const a of herd.list) items.push({ y: a.y, draw: () => WW.scaled(ctx, a.x, a.y, 1.6, () => { ctx.save(); ctx.translate(a.x, a.y); ctx.scale(a.dir, 1); drawReindeer(ctx, 0, 0, a.moving ? time : 0, a.ph); ctx.restore(); }) });
+        const inYard = (draw) => () => WW.scaled(ctx, yard.x, yard.y, K, draw);
+        items.push({ y: onScreen(pilePos()).y + 8, draw: inYard(() => drawPile(ctx)) });
+        items.push({ y: yard.y + 2, draw: inYard(() => drawBelt(ctx, time)) });
+        // North Pole: striped post with a golden ball.
+        items.push({
+          y: yard.y - 28 * K,
+          draw: inYard(() => {
+            const x = yard.x - 120, y = yard.y - 28;
+            ctx.fillStyle = 'rgba(70,95,140,0.3)';
+            ctx.fillRect(x, y - 1, 26, 3);
+            for (let i = 0; i < 8; i++) {
+              ctx.fillStyle = i % 2 ? '#ffffff' : '#c1121f';
+              ctx.fillRect(x - 2, y - 4 * (i + 1), 4, 4);
+            }
+            ctx.fillStyle = '#ffd166';
+            ctx.beginPath();
+            ctx.arc(x, y - 35, 3.6, 0, Math.PI * 2);
+            ctx.fill();
+          }),
+        });
+        for (const e of elves) {
+          const q = elfPath(e, WW.clamp(e.u, 0, 1));
+          items.push({ y: q.y, draw: () => WW.scaled(ctx, q.x, q.y, 1.4, () => drawElf(ctx, q.x, q.y, time, e.ph, e.back ? null : e.gift, e.back ? -1 : 1)) });
+        }
+        const s = sleighPos();
+        if (!flight || flight.u <= 0) {
+          items.push({ y: s.y + 10, draw: inYard(() => { ctx.save(); ctx.translate(s.x, s.y); ctx.fillStyle = 'rgba(70,95,140,0.25)'; ctx.fillRect(-24, -6, 100, 18); drawSleigh(ctx, time, false, Math.min(1, belt.length / 4)); ctx.restore(); }) });
+        }
+        items.sort((a, b) => a.y - b.y);
+        for (const it of items) it.draw();
+
+        for (const sp of smoke) {
+          ctx.fillStyle = `rgba(150,160,180,${0.3 * (1 - sp.age / 4)})`;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (flight && flight.u > 0) {
+          const f = flightPos();
+          // Shadow on the ground, then the sleigh up in the air, a little larger.
+          ctx.fillStyle = `rgba(70,95,140,${0.25 * (1 - Math.min(1, f.h / 300))})`;
+          ctx.beginPath();
+          ctx.ellipse(f.x + 30 * K, f.y + 4, 55 * K, 9 * K, f.a, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.save();
+          ctx.translate(f.x, f.y - f.h);
+          ctx.rotate(f.a);
+          ctx.scale(K * (1 + f.h / 600), K * (1 + f.h / 600));
+          drawSleigh(ctx, time, true, 1);
+          ctx.restore();
+        }
+        ctx.fillStyle = '#fff3c4';
+        for (const sp of sparkles) {
+          ctx.globalAlpha = 1 - sp.age / 1.5;
+          ctx.fillRect(sp.x - 1, sp.y - 1, 2, 2);
+        }
+        ctx.globalAlpha = 1;
       },
     };
   });

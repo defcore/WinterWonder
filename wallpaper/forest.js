@@ -745,4 +745,81 @@
     ctx.stroke();
     ctx.restore();
   };
+
+  /**
+   * A free spot at least `clear` away from every blocker and `edge` from the screen edges, or the
+   * most open spot found when none is that free. ok(x, y) can rule out more points.
+   */
+  WW.freeSpot = function (W, H, blockers, { clear = 60, edge = 40, r = Math.random, tries = 400, ok = () => true } = {}) {
+    let best = null;
+    for (let i = 0; i < tries; i++) {
+      const x = edge + r() * Math.max(1, W - 2 * edge), y = edge + r() * Math.max(1, H - 2 * edge);
+      if (!ok(x, y)) continue;
+      let d = Infinity;
+      for (const b of blockers) {
+        const dx = Math.max(b.x - x, 0, x - b.x - b.w), dy = Math.max(b.y - y, 0, y - b.y - b.h);
+        d = Math.min(d, Math.hypot(dx, dy));
+      }
+      if (d >= clear) return { x, y, d };
+      if (!best || d > best.d) best = { x, y, d };
+    }
+    return best || { x: W / 2, y: H / 2, d: 0 };
+  };
+
+  /** A small person seen from above at a slight angle, walking (moving) or standing, feet at (x, y). */
+  WW.drawWalker = function (ctx, x, y, p, time, { moving = true, phase = 0, size = 1, dir = 1 } = {}) {
+    const s = size;
+    const step = moving ? Math.sin(time * 6 + phase) * 1.2 : 0;
+    ctx.fillStyle = 'rgba(70,95,140,0.25)';
+    ctx.beginPath();
+    ctx.ellipse(x + 2 * s, y + s, 4.5 * s, 2 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = p.pants || '#1d2233';
+    ctx.fillRect(x - 2 * s + step * 0.4, y - 4 * s, 1.6 * s, 4 * s);
+    ctx.fillRect(x + 0.4 * s - step * 0.4, y - 4 * s, 1.6 * s, 4 * s);
+    ctx.fillStyle = p.jacket;
+    ctx.beginPath();
+    ctx.ellipse(x, y - 6.5 * s, 3.3 * s, 3.4 * s, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = p.skin || '#e8c4a2';
+    ctx.beginPath();
+    ctx.arc(x, y - 11 * s, 2 * s, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = p.hat;
+    ctx.beginPath();
+    ctx.arc(x, y - 11.6 * s, 2.2 * s, Math.PI, 0);
+    ctx.fill();
+    if (p.carry) {
+      // Something held in front: a present, a mug, a lantern.
+      ctx.fillStyle = p.carry;
+      ctx.fillRect(x + 2.6 * s * dir - 1.4 * s, y - 7.5 * s, 2.8 * s, 2.8 * s);
+    }
+  };
+
+  /** Gently falling snow over the whole screen; flakes drift with a slow wind. */
+  WW.Snowfall = function (count, W, H) {
+    const rand = Math.random;
+    const flakes = [];
+    for (let i = 0; i < count; i++) flakes.push({ x: rand() * W, y: rand() * H, r: 0.8 + rand() * 1.8, v: 12 + rand() * 22, ph: rand() * 6.28 });
+    return {
+      update(dt, time) {
+        const wind = 6 + Math.sin(time * 0.1) * 8;
+        for (const f of flakes) {
+          f.y += f.v * dt;
+          f.x += (wind + Math.sin(time * 0.8 + f.ph) * 8) * dt * (f.r / 1.4);
+          if (f.y > H + 4) { f.y = -4; f.x = rand() * W; }
+          if (f.x > W + 4) f.x = -4;
+          if (f.x < -4) f.x = W + 4;
+        }
+      },
+      draw(ctx, alpha = 0.85) {
+        ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+        for (const f of flakes) {
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      },
+    };
+  };
 })(window.WW);

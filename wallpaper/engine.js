@@ -104,10 +104,35 @@
   let place = { lat: 47, lon: null };
   let light = null;
   let lightAt = 0;
+  // Scene asked for by the host; 'daily' picks a scene at random each day.
+  let requested = null;
+  let dailyKey = null;
 
   function updateLight(now) {
     light = WW.lightingFor(timeMode, new Date(), place.lat, place.lon);
     lightAt = now;
+    // A new day: the daily scene changes at local midnight.
+    if (requested === 'daily' && localDay(new Date()) !== dailyKey) showScene(dailyScene());
+  }
+
+  /** Days since 1970 in local time, so a day starts at local midnight. */
+  const localDay = (d) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+
+  /**
+   * The scene of today: random, but the same all day and on every screen, and never the same
+   * as yesterday's.
+   */
+  WW.dailyScene = function (date = new Date(), ids = WW.sceneIds()) {
+    const pick = (day) => WW.rng(WW.hash(`daily-${day}`))();
+    const day = localDay(date);
+    let i = Math.floor(pick(day) * ids.length);
+    if (ids.length > 1 && i === Math.floor(pick(day - 1) * ids.length)) i = (i + 1) % ids.length;
+    return ids[i];
+  };
+
+  function dailyScene() {
+    dailyKey = localDay(new Date());
+    return WW.dailyScene();
   }
 
   function resize() {
@@ -140,6 +165,11 @@
   }
 
   function setScene(id) {
+    requested = id;
+    showScene(id === 'daily' ? dailyScene() : id);
+  }
+
+  function showScene(id) {
     if (!factories.has(id)) id = factories.keys().next().value;
     if (id === currentId) return;
     currentId = id;
@@ -174,6 +204,7 @@
       if (opts.icons) setIcons(opts.icons);
       requestAnimationFrame(loop);
     },
+    /** A scene id, or 'daily' for a random scene that changes every day. */
     setScene,
     setIcons,
     setFps(v) { fps = WW.clamp(+v || 30, 5, 60); },
