@@ -118,15 +118,20 @@
   /** Days since 1970 in local time, so a day starts at local midnight. */
   const localDay = (d) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
 
+  // Days are counted from here, so each day's scene follows from the day before.
+  const DAILY_EPOCH = 20000; // 2024-10-04
+
   /**
    * The scene of today: random, but the same all day and on every screen, and never the same
-   * as yesterday's.
+   * as yesterday's. Each day moves 1 to n - 1 places on from the scene of the day before.
    */
   WW.dailyScene = function (date = new Date(), ids = WW.sceneIds()) {
+    const n = ids.length;
     const pick = (day) => WW.rng(WW.hash(`daily-${day}`))();
     const day = localDay(date);
-    let i = Math.floor(pick(day) * ids.length);
-    if (ids.length > 1 && i === Math.floor(pick(day - 1) * ids.length)) i = (i + 1) % ids.length;
+    if (n < 2 || day <= DAILY_EPOCH) return ids[Math.floor(pick(day) * n)];
+    let i = Math.floor(pick(DAILY_EPOCH) * n);
+    for (let d = DAILY_EPOCH + 1; d <= day; d++) i = (i + 1 + Math.floor(pick(d) * (n - 1))) % n;
     return ids[i];
   };
 

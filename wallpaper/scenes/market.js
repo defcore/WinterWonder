@@ -51,8 +51,10 @@
       blockers = [...stalls.values()].map((s) => ({ x: s.x - 14, y: s.y - 14, w: s.w + 28, h: s.d + 40 }));
     }
 
+    const findSquare = () => WW.largestEllipse(W, H, blockers, { aspect: 1.7, max: Math.min(W / 4.4, H / 3.2) });
+
     function placeSquare() {
-      square = WW.largestEllipse(W, H, blockers, { aspect: 1.7, max: Math.min(W / 4.4, H / 3.2) });
+      square = findSquare();
       const big = square.ry > 90;
       tree = { item: { tree: { x: square.cx - (big ? square.rx * 0.35 : 0), y: square.cy + 40, size: big ? 150 : 110, type: 'spruce', variant: 3 }, scale: 1, y: square.cy + 40 } };
       carousel = big ? { x: square.cx + square.rx * 0.38, y: square.cy, r: Math.min(56, square.ry * 0.5) } : null;
@@ -325,7 +327,8 @@
 
       icons(list) {
         makeStalls(list);
-        layout();
+        // Visitors keep strolling unless the square has to move.
+        if (!WW.sameEllipse(findSquare(), square)) layout();
       },
 
       lights(time, level) {

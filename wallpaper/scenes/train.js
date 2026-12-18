@@ -28,6 +28,7 @@
     let station = null;
     let train = null;
     let nextTrain = 2;
+    let lastDir = -1; // trains run left and right in turn
     let steam = [];
     let waiting = [];
     let walkers = [];
@@ -333,7 +334,8 @@
     // ------------------------------------------------------------ train
 
     function startTrain() {
-      const dir = train && train.dir > 0 ? -1 : 1;
+      const dir = -lastDir;
+      lastDir = dir;
       train = { dir, s: dir > 0 ? -TRAIN_LEN - 20 : line.len + TRAIN_LEN + 20, v: 75, stop: 0, stopped: false, puff: 0 };
     }
 
@@ -513,7 +515,13 @@
 
       icons(list) {
         forest.setIcons(list);
-        layout();
+        blockers = forest.blockers(8);
+        // Keep the line, the station and the running train unless the line has to move.
+        const next = chooseLine();
+        if (line && Math.abs(next.y - line.y) < 30) {
+          findTunnels();
+          paintBackground();
+        } else layout();
         if (train && (train.s < -TRAIN_LEN - 40 || train.s > line.len + TRAIN_LEN + 40)) train = null;
       },
 

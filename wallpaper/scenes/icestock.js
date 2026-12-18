@@ -44,9 +44,11 @@
 
     // ------------------------------------------------------------ layout
 
+    const findLake = () => WW.largestEllipse(W, H, blockers, { aspect: 1.8, max: Math.min(W / 3.6, H / 2.4) });
+
     function layout() {
       blockers = forest.blockers(12);
-      lake = WW.largestEllipse(W, H, blockers, { aspect: 1.8, max: Math.min(W / 3.6, H / 2.4) });
+      lake = findLake();
       const n = lake.ry > 110 ? 2 : 1;
       const len = Math.min(lake.rx * 1.15, 440);
       lanes = [];
@@ -84,7 +86,7 @@
     const endX = (l) => (l.dir > 0 ? l.x1 : l.x0);
 
     function placeTarget(l) {
-      l.target = { x: endX(l) - l.dir * (40 + rand() * 20), y: l.y + (rand() - 0.5) * 10, vx: 0, vy: 0, r: 3, daube: true };
+      l.target = { x: endX(l) - l.dir * (40 + rand() * 20), y: l.y + (rand() - 0.5) * 10, vx: 0, vy: 0, r: 3, isTarget: true };
     }
 
     // ------------------------------------------------------------ painting
@@ -202,7 +204,7 @@
           const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
           if (rel > 0) {
             // The light wooden target flies further than a stock.
-            const kb = b.daube ? 1.4 : 1, ka = a.daube ? 1.4 : 1;
+            const kb = b.isTarget ? 1.4 : 1, ka = a.isTarget ? 1.4 : 1;
             a.vx -= rel * nx / ka;
             a.vy -= rel * ny / ka;
             b.vx += rel * nx * kb;
@@ -404,7 +406,9 @@
 
       icons(list) {
         forest.setIcons(list);
-        layout();
+        blockers = forest.blockers(12);
+        // Keep the game going unless the lake has to move.
+        if (!WW.sameEllipse(findLake(), lake)) layout();
       },
 
       lights(time, level) {

@@ -120,15 +120,20 @@
   /** Days since 1970 in local time, so a day starts at local midnight. */
   const localDay = (d) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
 
+  // Days are counted from here, so each day's scene follows from the day before.
+  const DAILY_EPOCH = 20000; // 2024-10-04
+
   /**
    * The scene of today: random, but the same all day and on every screen, and never the same
-   * as yesterday's.
+   * as yesterday's. Each day moves 1 to n - 1 places on from the scene of the day before.
    */
   WW.dailyScene = function (date = new Date(), ids = WW.sceneIds()) {
+    const n = ids.length;
     const pick = (day) => WW.rng(WW.hash(`daily-${day}`))();
     const day = localDay(date);
-    let i = Math.floor(pick(day) * ids.length);
-    if (ids.length > 1 && i === Math.floor(pick(day - 1) * ids.length)) i = (i + 1) % ids.length;
+    if (n < 2 || day <= DAILY_EPOCH) return ids[Math.floor(pick(day) * n)];
+    let i = Math.floor(pick(DAILY_EPOCH) * n);
+    for (let d = DAILY_EPOCH + 1; d <= day; d++) i = (i + 1 + Math.floor(pick(d) * (n - 1))) % n;
     return ids[i];
   };
 
@@ -989,6 +994,9 @@
     return { cx: best.cx, cy: best.cy, rx: s * aspect, ry: s };
   };
 
+  /** Whether two ellipses from largestEllipse are about the same, so a scene can keep its layout. */
+  WW.sameEllipse = (a, b, tol = 30) => !!a && !!b && Math.abs(a.cx - b.cx) < tol && Math.abs(a.cy - b.cy) < tol && Math.abs(a.rx - b.rx) < tol && Math.abs(a.ry - b.ry) < tol;
+
   /**
    * Animals or people that wander about: walk to a random free target, pause, pick the next.
    * area(x, y) says whether a point is allowed (inside a pasture, on the sand, ...).
@@ -1167,12 +1175,14 @@
         }
       },
       draw(ctx, alpha = 0.85) {
+        // One path for all flakes: a single fill instead of one per flake.
         ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+        ctx.beginPath();
         for (const f of flakes) {
-          ctx.beginPath();
+          ctx.moveTo(f.x + f.r, f.y);
           ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-          ctx.fill();
         }
+        ctx.fill();
       },
     };
   };
@@ -1236,6 +1246,7 @@
     let splashes = [];
     let orca = null;
     let nextOrca = 12;
+    let glowLayer = null;
     const bergs = WW.Forest({ palette: 'polar', types: { berg: 1 }, size: [34, 70], density: 0.45, pad: 14 });
     const rand = Math.random;
 
@@ -1329,7 +1340,15 @@
         seals.push({ x: p.x, y: p.y, rot: a + Math.PI / 2 + (rand() - 0.5) * 0.6, ph: rand() * 20 });
       }
       floes = [];
-      for (let i = 0; i < Math.round(W / 160); i++) floes.push({ x: rand() * W, y: rand() * H, r: 8 + rand() * 18, rot: rand() * 6, seed: Math.floor(rand() * 1000) });
+      for (let i = 0; i < Math.round(W / 160); i++) {
+        // The outline is made once; drawing only moves and turns it.
+        const r = 8 + rand() * 18, pts = [];
+        for (let k = 0; k < 7; k++) {
+          const a = (k / 7) * Math.PI * 2, d = r * (0.7 + rand() * 0.4);
+          pts.push([Math.cos(a) * d, Math.sin(a) * d * 0.7]);
+        }
+        floes.push({ x: rand() * W, y: rand() * H, rot: rand() * 6, pts });
+      }
     }
 
     function updateDivers(dt) {
@@ -1569,15 +1588,10 @@
     }
 
     function drawFloe(ctx, f) {
-      const r = WW.rng(f.seed);
+      const pts = f.pts;
       ctx.save();
       ctx.translate(f.x, f.y);
       ctx.rotate(f.rot);
-      const pts = [];
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2, d = f.r * (0.7 + r() * 0.4);
-        pts.push([Math.cos(a) * d, Math.sin(a) * d * 0.7]);
-      }
       for (const [dy, col] of [[3, '#7fb3d1'], [0, '#eef6fb']]) {
         ctx.fillStyle = col;
         ctx.beginPath();
@@ -1590,9 +1604,11 @@
 
     // ------------------------------------------------------------ scene
 
+    const findShelf = () => WW.largestEllipse(W, H, blockers, { aspect: 1.5, max: Math.min(W / 3.6, H / 2.6) });
+
     function layout() {
       blockers = bergs.blockers(10);
-      shelf = WW.largestEllipse(W, H, blockers, { aspect: 1.5, max: Math.min(W / 3.6, H / 2.6) });
+      shelf = findShelf();
       paintShelf();
       tracks = WW.Tracks(W, H, env.dpr, 90);
       makeAnimals();
@@ -1607,22 +1623,30 @@
 
       icons(list) {
         bergs.setIcons(list);
-        layout();
+        blockers = bergs.blockers(10);
+        // The penguins stay on their floe unless it has to move.
+        if (!WW.sameEllipse(findShelf(), shelf)) layout();
       },
 
       lights(time, level) {
         const ctx = env.ctx;
-        // Polar light reflected on the water: slow bands of green and violet.
-        ctx.save();
-        ctx.globalCompositeOperation = 'screen';
+        // Polar light reflected on the water: slow bands of green and violet. They are soft, so
+        // they are drawn at a quarter of the resolution and stretched over the screen.
+        if (!glowLayer || glowLayer.w !== W || glowLayer.h !== H) glowLayer = WW.layer(W, H, 0.25);
+        const g = glowLayer.ctx;
+        g.clearRect(0, 0, W, H);
         for (let i = 0; i < 4; i++) {
           const y = H * (0.15 + i * 0.23) + Math.sin(time * 0.15 + i) * 40;
           for (let k = 0; k < 6; k++) {
             const x = ((k + 0.5) / 6) * W + Math.sin(time * 0.2 + k * 1.7 + i) * 60;
             const col = (i + k) % 3 === 0 ? [170, 90, 255] : [70, 255, 170];
-            WW.glow(ctx, x, y + Math.sin(k + time * 0.3) * 30, 170, col, 0.18 * level * (0.6 + 0.4 * Math.sin(time * 0.5 + k + i)));
+            WW.glow(g, x, y + Math.sin(k + time * 0.3) * 30, 170, col, 0.18 * (0.6 + 0.4 * Math.sin(time * 0.5 + k + i)));
           }
         }
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = level;
+        ctx.drawImage(glowLayer.canvas, 0, 0, W, H);
         ctx.restore();
       },
 
@@ -3102,9 +3126,11 @@
 
     // ------------------------------------------------------------ layout
 
+    const findLake = () => WW.largestEllipse(W, H, blockers, { aspect: 1.8, max: Math.min(W / 3.6, H / 2.4) });
+
     function layout() {
       blockers = forest.blockers(12);
-      lake = WW.largestEllipse(W, H, blockers, { aspect: 1.8, max: Math.min(W / 3.6, H / 2.4) });
+      lake = findLake();
       const n = lake.ry > 110 ? 2 : 1;
       const len = Math.min(lake.rx * 1.15, 440);
       lanes = [];
@@ -3142,7 +3168,7 @@
     const endX = (l) => (l.dir > 0 ? l.x1 : l.x0);
 
     function placeTarget(l) {
-      l.target = { x: endX(l) - l.dir * (40 + rand() * 20), y: l.y + (rand() - 0.5) * 10, vx: 0, vy: 0, r: 3, daube: true };
+      l.target = { x: endX(l) - l.dir * (40 + rand() * 20), y: l.y + (rand() - 0.5) * 10, vx: 0, vy: 0, r: 3, isTarget: true };
     }
 
     // ------------------------------------------------------------ painting
@@ -3260,7 +3286,7 @@
           const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
           if (rel > 0) {
             // The light wooden target flies further than a stock.
-            const kb = b.daube ? 1.4 : 1, ka = a.daube ? 1.4 : 1;
+            const kb = b.isTarget ? 1.4 : 1, ka = a.isTarget ? 1.4 : 1;
             a.vx -= rel * nx / ka;
             a.vy -= rel * ny / ka;
             b.vx += rel * nx * kb;
@@ -3462,7 +3488,9 @@
 
       icons(list) {
         forest.setIcons(list);
-        layout();
+        blockers = forest.blockers(12);
+        // Keep the game going unless the lake has to move.
+        if (!WW.sameEllipse(findLake(), lake)) layout();
       },
 
       lights(time, level) {
@@ -3982,8 +4010,10 @@
       blockers = [...stalls.values()].map((s) => ({ x: s.x - 14, y: s.y - 14, w: s.w + 28, h: s.d + 40 }));
     }
 
+    const findSquare = () => WW.largestEllipse(W, H, blockers, { aspect: 1.7, max: Math.min(W / 4.4, H / 3.2) });
+
     function placeSquare() {
-      square = WW.largestEllipse(W, H, blockers, { aspect: 1.7, max: Math.min(W / 4.4, H / 3.2) });
+      square = findSquare();
       const big = square.ry > 90;
       tree = { item: { tree: { x: square.cx - (big ? square.rx * 0.35 : 0), y: square.cy + 40, size: big ? 150 : 110, type: 'spruce', variant: 3 }, scale: 1, y: square.cy + 40 } };
       carousel = big ? { x: square.cx + square.rx * 0.38, y: square.cy, r: Math.min(56, square.ry * 0.5) } : null;
@@ -4256,7 +4286,8 @@
 
       icons(list) {
         makeStalls(list);
-        layout();
+        // Visitors keep strolling unless the square has to move.
+        if (!WW.sameEllipse(findSquare(), square)) layout();
       },
 
       lights(time, level) {
@@ -5476,6 +5507,7 @@
     let station = null;
     let train = null;
     let nextTrain = 2;
+    let lastDir = -1; // trains run left and right in turn
     let steam = [];
     let waiting = [];
     let walkers = [];
@@ -5781,7 +5813,8 @@
     // ------------------------------------------------------------ train
 
     function startTrain() {
-      const dir = train && train.dir > 0 ? -1 : 1;
+      const dir = -lastDir;
+      lastDir = dir;
       train = { dir, s: dir > 0 ? -TRAIN_LEN - 20 : line.len + TRAIN_LEN + 20, v: 75, stop: 0, stopped: false, puff: 0 };
     }
 
@@ -5961,7 +5994,13 @@
 
       icons(list) {
         forest.setIcons(list);
-        layout();
+        blockers = forest.blockers(8);
+        // Keep the line, the station and the running train unless the line has to move.
+        const next = chooseLine();
+        if (line && Math.abs(next.y - line.y) < 30) {
+          findTunnels();
+          paintBackground();
+        } else layout();
         if (train && (train.s < -TRAIN_LEN - 40 || train.s > line.len + TRAIN_LEN + 40)) train = null;
       },
 
@@ -7030,6 +7069,13 @@
 
     // ------------------------------------------------------------ animals
 
+    const ANIMAL_SCALE = 1.3;
+
+    /** Remembers where the eye is on screen; the animal is drawn scaled around its feet. */
+    function setEye(a, x, y) {
+      a.eye = { x: a.x + (x - a.x) * ANIMAL_SCALE, y: a.y + (y - a.y) * ANIMAL_SCALE };
+    }
+
     function drawDeer(ctx, a, time) {
       const d = a.dir, walk = a.moving ? Math.sin(a.t * 8) * 1.6 : 0;
       ctx.fillStyle = 'rgba(70,95,140,0.22)';
@@ -7077,7 +7123,7 @@
       ctx.moveTo(hx + 1, hy - 2);
       ctx.lineTo(hx + 3 * d, hy - 8);
       ctx.stroke();
-      a.eye = { x: hx + 3 * d, y: hy - 0.5 };
+      setEye(a, hx + 3 * d, hy - 0.5);
     }
 
     function drawFox(ctx, a, time) {
@@ -7126,7 +7172,7 @@
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(hx, hy + 0.5, 3 * d, 1.4);
       ctx.restore();
-      a.eye = { x: hx + 1.5 * d, y: hy - 0.8 - jump };
+      setEye(a, hx + 1.5 * d, hy - 0.8 - jump);
     }
 
     function drawHare(ctx, a, time) {
@@ -7159,7 +7205,7 @@
         ctx.lineTo(a.x + 4 * d + Math.sin(lean) * 6 * d + off, y - 9 - Math.cos(lean) * 6);
         ctx.stroke();
       }
-      a.eye = { x: a.x + 5.2 * d, y: y - 7.5 };
+      setEye(a, a.x + 5.2 * d, y - 7.5);
     }
 
     function updateAnimals(dt) {
@@ -7338,8 +7384,6 @@
       makeAnimals();
     }
 
-    let lastLevel = 0;
-
     return {
       resize(w, h) {
         W = w; H = h;
@@ -7351,11 +7395,13 @@
 
       icons(list) {
         forest.setIcons(list);
-        layout();
+        // The animals stay where they are and walk out of new forests on their own.
+        blockers = forest.blockers(10);
+        scatterTrees();
+        if (blockers.some((b) => WW.inside(WW.inflate(b, 30), feeder.x, feeder.y))) placeFeeder();
       },
 
       lights(time, level) {
-        lastLevel = level;
         const ctx = env.ctx;
         // Eyes shine faintly in the dark.
         for (const a of animals.list) {
@@ -7383,7 +7429,7 @@
         updateBirds(dt);
         const trees = forest.items();
         updateFalls(dt, trees.concat(loose));
-        updateOwl(dt, lastLevel);
+        updateOwl(dt, env.light ? env.light.level : 0);
         snow.update(dt, time);
 
         ctx.drawImage(bg.canvas, 0, 0, W, H);
@@ -7394,7 +7440,7 @@
         const items = all.map((it) => ({ y: it.y, draw: () => forest.drawTree(ctx, it, 'day', env.dpr) }));
         for (const a of animals.list) {
           const draw = a.kind === 'deer' ? drawDeer : a.kind === 'fox' ? drawFox : drawHare;
-          items.push({ y: a.y, draw: () => WW.scaled(ctx, a.x, a.y, 1.3, () => draw(ctx, a, time)) });
+          items.push({ y: a.y, draw: () => WW.scaled(ctx, a.x, a.y, ANIMAL_SCALE, () => draw(ctx, a, time)) });
         }
         items.push({ y: feeder.y, draw: () => WW.scaled(ctx, feeder.x, feeder.y, 1.6, () => drawFeeder(ctx)) });
         for (const b of birds) if (!b.fly) items.push({ y: b.y, draw: () => WW.scaled(ctx, b.x, b.y, 1.3, () => drawSmallBird(ctx, b, time)) });
@@ -7443,7 +7489,6 @@
     let sparkles = [];
     let flight = null;
     let nextFlight = 25;
-    let lastLevel = 0;
     let lastTrees = [];
     const forest = WW.Forest({ palette: 'day', density: 0.7, lights: 0.5, size: [26, 52], pad: 26, clearing: true, types: { spruce: 5, fir: 4, snowy: 2 } });
     const rand = Math.random;
@@ -7767,8 +7812,9 @@
     function updateFlight(dt) {
       nextFlight -= dt;
       if (!flight && nextFlight <= 0) {
-        const eve = isChristmasEve() && lastLevel > 0.3;
-        if (eve || lastLevel > 0.5 || rand() < 0.3) flight = { u: 0, out: true, wait: 0 };
+        const level = env.light ? env.light.level : 0;
+        const eve = isChristmasEve() && level > 0.3;
+        if (eve || level > 0.5 || rand() < 0.3) flight = { u: 0, out: true, wait: 0 };
         else nextFlight = 60;
       }
       if (!flight) return;
@@ -7800,8 +7846,12 @@
 
     // ------------------------------------------------------------ scene
 
-    function layout() {
+    function findBlockers() {
       blockers = forest.blockers(10).concat(houses.map((hs) => WW.inflate({ x: hs.x, y: hs.y, w: hs.w, h: hs.h + 12 }, 20)));
+    }
+
+    function layout() {
+      findBlockers();
       place();
       makeElves();
       if (!pile.length) for (let i = 0; i < 16; i++) pile.push({ gift: WW.pick(rand, PRESENTS), dx: (rand() - 0.5) * 30, dy: (rand() - 0.5) * 14, size: 4 + rand() * 3 });
@@ -7817,11 +7867,18 @@
       icons(list) {
         forest.setIcons(list);
         makeHouses(list);
-        layout();
+        findBlockers();
+        // Keep the yard, the paddock and the sleigh while they are still free of the new icons.
+        const yardArea = { x: yard.x - 240, y: yard.y - 130, w: 480, h: 260 };
+        if (blockers.some((b) => WW.overlap(b, yardArea) || WW.overlap(b, paddock))) {
+          layout();
+          return;
+        }
+        makeElves();
+        paintBackground();
       },
 
       lights(time, level) {
-        lastLevel = level;
         const ctx = env.ctx;
         for (const hs of houses) {
           const fl = 0.9 + 0.1 * Math.sin(time * 3 + hs.flicker);

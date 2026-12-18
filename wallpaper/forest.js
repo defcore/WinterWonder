@@ -635,6 +635,9 @@
     return { cx: best.cx, cy: best.cy, rx: s * aspect, ry: s };
   };
 
+  /** Whether two ellipses from largestEllipse are about the same, so a scene can keep its layout. */
+  WW.sameEllipse = (a, b, tol = 30) => !!a && !!b && Math.abs(a.cx - b.cx) < tol && Math.abs(a.cy - b.cy) < tol && Math.abs(a.rx - b.rx) < tol && Math.abs(a.ry - b.ry) < tol;
+
   /**
    * Animals or people that wander about: walk to a random free target, pause, pick the next.
    * area(x, y) says whether a point is allowed (inside a pasture, on the sand, ...).
@@ -813,12 +816,14 @@
         }
       },
       draw(ctx, alpha = 0.85) {
+        // One path for all flakes: a single fill instead of one per flake.
         ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+        ctx.beginPath();
         for (const f of flakes) {
-          ctx.beginPath();
+          ctx.moveTo(f.x + f.r, f.y);
           ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-          ctx.fill();
         }
+        ctx.fill();
       },
     };
   };

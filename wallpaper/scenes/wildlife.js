@@ -128,6 +128,13 @@
 
     // ------------------------------------------------------------ animals
 
+    const ANIMAL_SCALE = 1.3;
+
+    /** Remembers where the eye is on screen; the animal is drawn scaled around its feet. */
+    function setEye(a, x, y) {
+      a.eye = { x: a.x + (x - a.x) * ANIMAL_SCALE, y: a.y + (y - a.y) * ANIMAL_SCALE };
+    }
+
     function drawDeer(ctx, a, time) {
       const d = a.dir, walk = a.moving ? Math.sin(a.t * 8) * 1.6 : 0;
       ctx.fillStyle = 'rgba(70,95,140,0.22)';
@@ -175,7 +182,7 @@
       ctx.moveTo(hx + 1, hy - 2);
       ctx.lineTo(hx + 3 * d, hy - 8);
       ctx.stroke();
-      a.eye = { x: hx + 3 * d, y: hy - 0.5 };
+      setEye(a, hx + 3 * d, hy - 0.5);
     }
 
     function drawFox(ctx, a, time) {
@@ -224,7 +231,7 @@
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(hx, hy + 0.5, 3 * d, 1.4);
       ctx.restore();
-      a.eye = { x: hx + 1.5 * d, y: hy - 0.8 - jump };
+      setEye(a, hx + 1.5 * d, hy - 0.8 - jump);
     }
 
     function drawHare(ctx, a, time) {
@@ -257,7 +264,7 @@
         ctx.lineTo(a.x + 4 * d + Math.sin(lean) * 6 * d + off, y - 9 - Math.cos(lean) * 6);
         ctx.stroke();
       }
-      a.eye = { x: a.x + 5.2 * d, y: y - 7.5 };
+      setEye(a, a.x + 5.2 * d, y - 7.5);
     }
 
     function updateAnimals(dt) {
@@ -436,8 +443,6 @@
       makeAnimals();
     }
 
-    let lastLevel = 0;
-
     return {
       resize(w, h) {
         W = w; H = h;
@@ -449,11 +454,13 @@
 
       icons(list) {
         forest.setIcons(list);
-        layout();
+        // The animals stay where they are and walk out of new forests on their own.
+        blockers = forest.blockers(10);
+        scatterTrees();
+        if (blockers.some((b) => WW.inside(WW.inflate(b, 30), feeder.x, feeder.y))) placeFeeder();
       },
 
       lights(time, level) {
-        lastLevel = level;
         const ctx = env.ctx;
         // Eyes shine faintly in the dark.
         for (const a of animals.list) {
@@ -481,7 +488,7 @@
         updateBirds(dt);
         const trees = forest.items();
         updateFalls(dt, trees.concat(loose));
-        updateOwl(dt, lastLevel);
+        updateOwl(dt, env.light ? env.light.level : 0);
         snow.update(dt, time);
 
         ctx.drawImage(bg.canvas, 0, 0, W, H);
@@ -492,7 +499,7 @@
         const items = all.map((it) => ({ y: it.y, draw: () => forest.drawTree(ctx, it, 'day', env.dpr) }));
         for (const a of animals.list) {
           const draw = a.kind === 'deer' ? drawDeer : a.kind === 'fox' ? drawFox : drawHare;
-          items.push({ y: a.y, draw: () => WW.scaled(ctx, a.x, a.y, 1.3, () => draw(ctx, a, time)) });
+          items.push({ y: a.y, draw: () => WW.scaled(ctx, a.x, a.y, ANIMAL_SCALE, () => draw(ctx, a, time)) });
         }
         items.push({ y: feeder.y, draw: () => WW.scaled(ctx, feeder.x, feeder.y, 1.6, () => drawFeeder(ctx)) });
         for (const b of birds) if (!b.fly) items.push({ y: b.y, draw: () => WW.scaled(ctx, b.x, b.y, 1.3, () => drawSmallBird(ctx, b, time)) });

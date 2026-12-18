@@ -55,6 +55,7 @@
     let splashes = [];
     let orca = null;
     let nextOrca = 12;
+    let glowLayer = null;
     const bergs = WW.Forest({ palette: 'polar', types: { berg: 1 }, size: [34, 70], density: 0.45, pad: 14 });
     const rand = Math.random;
 
@@ -148,7 +149,15 @@
         seals.push({ x: p.x, y: p.y, rot: a + Math.PI / 2 + (rand() - 0.5) * 0.6, ph: rand() * 20 });
       }
       floes = [];
-      for (let i = 0; i < Math.round(W / 160); i++) floes.push({ x: rand() * W, y: rand() * H, r: 8 + rand() * 18, rot: rand() * 6, seed: Math.floor(rand() * 1000) });
+      for (let i = 0; i < Math.round(W / 160); i++) {
+        // The outline is made once; drawing only moves and turns it.
+        const r = 8 + rand() * 18, pts = [];
+        for (let k = 0; k < 7; k++) {
+          const a = (k / 7) * Math.PI * 2, d = r * (0.7 + rand() * 0.4);
+          pts.push([Math.cos(a) * d, Math.sin(a) * d * 0.7]);
+        }
+        floes.push({ x: rand() * W, y: rand() * H, rot: rand() * 6, pts });
+      }
     }
 
     function updateDivers(dt) {
@@ -388,15 +397,10 @@
     }
 
     function drawFloe(ctx, f) {
-      const r = WW.rng(f.seed);
+      const pts = f.pts;
       ctx.save();
       ctx.translate(f.x, f.y);
       ctx.rotate(f.rot);
-      const pts = [];
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * Math.PI * 2, d = f.r * (0.7 + r() * 0.4);
-        pts.push([Math.cos(a) * d, Math.sin(a) * d * 0.7]);
-      }
       for (const [dy, col] of [[3, '#7fb3d1'], [0, '#eef6fb']]) {
         ctx.fillStyle = col;
         ctx.beginPath();
@@ -409,9 +413,11 @@
 
     // ------------------------------------------------------------ scene
 
+    const findShelf = () => WW.largestEllipse(W, H, blockers, { aspect: 1.5, max: Math.min(W / 3.6, H / 2.6) });
+
     function layout() {
       blockers = bergs.blockers(10);
-      shelf = WW.largestEllipse(W, H, blockers, { aspect: 1.5, max: Math.min(W / 3.6, H / 2.6) });
+      shelf = findShelf();
       paintShelf();
       tracks = WW.Tracks(W, H, env.dpr, 90);
       makeAnimals();
@@ -426,22 +432,30 @@
 
       icons(list) {
         bergs.setIcons(list);
-        layout();
+        blockers = bergs.blockers(10);
+        // The penguins stay on their floe unless it has to move.
+        if (!WW.sameEllipse(findShelf(), shelf)) layout();
       },
 
       lights(time, level) {
         const ctx = env.ctx;
-        // Polar light reflected on the water: slow bands of green and violet.
-        ctx.save();
-        ctx.globalCompositeOperation = 'screen';
+        // Polar light reflected on the water: slow bands of green and violet. They are soft, so
+        // they are drawn at a quarter of the resolution and stretched over the screen.
+        if (!glowLayer || glowLayer.w !== W || glowLayer.h !== H) glowLayer = WW.layer(W, H, 0.25);
+        const g = glowLayer.ctx;
+        g.clearRect(0, 0, W, H);
         for (let i = 0; i < 4; i++) {
           const y = H * (0.15 + i * 0.23) + Math.sin(time * 0.15 + i) * 40;
           for (let k = 0; k < 6; k++) {
             const x = ((k + 0.5) / 6) * W + Math.sin(time * 0.2 + k * 1.7 + i) * 60;
             const col = (i + k) % 3 === 0 ? [170, 90, 255] : [70, 255, 170];
-            WW.glow(ctx, x, y + Math.sin(k + time * 0.3) * 30, 170, col, 0.18 * level * (0.6 + 0.4 * Math.sin(time * 0.5 + k + i)));
+            WW.glow(g, x, y + Math.sin(k + time * 0.3) * 30, 170, col, 0.18 * (0.6 + 0.4 * Math.sin(time * 0.5 + k + i)));
           }
         }
+        ctx.save();
+        ctx.globalCompositeOperation = 'screen';
+        ctx.globalAlpha = level;
+        ctx.drawImage(glowLayer.canvas, 0, 0, W, H);
         ctx.restore();
       },
 

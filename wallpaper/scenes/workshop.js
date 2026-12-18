@@ -25,7 +25,6 @@
     let sparkles = [];
     let flight = null;
     let nextFlight = 25;
-    let lastLevel = 0;
     let lastTrees = [];
     const forest = WW.Forest({ palette: 'day', density: 0.7, lights: 0.5, size: [26, 52], pad: 26, clearing: true, types: { spruce: 5, fir: 4, snowy: 2 } });
     const rand = Math.random;
@@ -349,8 +348,9 @@
     function updateFlight(dt) {
       nextFlight -= dt;
       if (!flight && nextFlight <= 0) {
-        const eve = isChristmasEve() && lastLevel > 0.3;
-        if (eve || lastLevel > 0.5 || rand() < 0.3) flight = { u: 0, out: true, wait: 0 };
+        const level = env.light ? env.light.level : 0;
+        const eve = isChristmasEve() && level > 0.3;
+        if (eve || level > 0.5 || rand() < 0.3) flight = { u: 0, out: true, wait: 0 };
         else nextFlight = 60;
       }
       if (!flight) return;
@@ -382,8 +382,12 @@
 
     // ------------------------------------------------------------ scene
 
-    function layout() {
+    function findBlockers() {
       blockers = forest.blockers(10).concat(houses.map((hs) => WW.inflate({ x: hs.x, y: hs.y, w: hs.w, h: hs.h + 12 }, 20)));
+    }
+
+    function layout() {
+      findBlockers();
       place();
       makeElves();
       if (!pile.length) for (let i = 0; i < 16; i++) pile.push({ gift: WW.pick(rand, PRESENTS), dx: (rand() - 0.5) * 30, dy: (rand() - 0.5) * 14, size: 4 + rand() * 3 });
@@ -399,11 +403,18 @@
       icons(list) {
         forest.setIcons(list);
         makeHouses(list);
-        layout();
+        findBlockers();
+        // Keep the yard, the paddock and the sleigh while they are still free of the new icons.
+        const yardArea = { x: yard.x - 240, y: yard.y - 130, w: 480, h: 260 };
+        if (blockers.some((b) => WW.overlap(b, yardArea) || WW.overlap(b, paddock))) {
+          layout();
+          return;
+        }
+        makeElves();
+        paintBackground();
       },
 
       lights(time, level) {
-        lastLevel = level;
         const ctx = env.ctx;
         for (const hs of houses) {
           const fl = 0.9 + 0.1 * Math.sin(time * 3 + hs.flicker);
