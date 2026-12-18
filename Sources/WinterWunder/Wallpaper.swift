@@ -5,7 +5,8 @@ import WebKit
 /// Scenes of the live wallpaper. The drawing lives in wallpaper/ (shared with Windows) and is
 /// bundled into `wallpaperHTML` by scripts/gen-wallpaper.js.
 enum WallpaperScene: String, CaseIterable, Identifiable {
-    case off, ski, lake, village, beach, forest, meadow, farm, underwater
+    case off, daily, ski, lake, village, sledding, wildlife, market, train, antarctic, aurora, workshop, icestock
+    case beach, forest, meadow, farm, underwater
 
     var id: String { rawValue }
 

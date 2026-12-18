@@ -362,6 +362,11 @@
     "en": "Off (normal wallpaper)",
     "it": "Spento (sfondo normale)"
   },
+  "wallpaper.daily": {
+    "de": "🎲 Jeden Tag eine andere Szene (zufällig)",
+    "en": "🎲 A different scene every day (random)",
+    "it": "🎲 Ogni giorno una scena diversa (a caso)"
+  },
   "wallpaper.ski": {
     "de": "⛷️ Skipiste mit Sessellift",
     "en": "⛷️ Ski slope with chairlift",
@@ -376,6 +381,46 @@
     "de": "🏘️ Weihnachtsdorf bei Nacht",
     "en": "🏘️ Christmas village at night",
     "it": "🏘️ Villaggio di Natale di notte"
+  },
+  "wallpaper.sledding": {
+    "de": "🛷 Rodelhang mit Schneemännern",
+    "en": "🛷 Sledding hill with snowmen",
+    "it": "🛷 Pista per slittini con pupazzi di neve"
+  },
+  "wallpaper.wildlife": {
+    "de": "🦌 Winterwald mit Tierspuren",
+    "en": "🦌 Winter forest with animal tracks",
+    "it": "🦌 Bosco d'inverno con orme di animali"
+  },
+  "wallpaper.market": {
+    "de": "🎄 Weihnachtsmarkt",
+    "en": "🎄 Christmas market",
+    "it": "🎄 Mercatino di Natale"
+  },
+  "wallpaper.train": {
+    "de": "🚂 Winterbahn durchs Gebirge",
+    "en": "🚂 Winter railway through the mountains",
+    "it": "🚂 Treno d'inverno tra le montagne"
+  },
+  "wallpaper.antarctic": {
+    "de": "🐧 Antarktis mit Pinguinen",
+    "en": "🐧 Antarctica with penguins",
+    "it": "🐧 Antartide con pinguini"
+  },
+  "wallpaper.aurora": {
+    "de": "🌌 Polarlicht mit Iglu und Huskys",
+    "en": "🌌 Northern lights with igloo and huskies",
+    "it": "🌌 Aurora boreale con igloo e husky"
+  },
+  "wallpaper.workshop": {
+    "de": "🎅 Werkstatt am Nordpol",
+    "en": "🎅 Santa's workshop at the North Pole",
+    "it": "🎅 Laboratorio di Babbo Natale al Polo Nord"
+  },
+  "wallpaper.icestock": {
+    "de": "🥌 Eisstockschießen und Eisfischen",
+    "en": "🥌 Ice stock sport and ice fishing",
+    "it": "🥌 Eisstock e pesca nel ghiaccio"
   },
   "set.wallpaperTime": {
     "de": "Tageszeit",
