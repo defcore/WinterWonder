@@ -483,9 +483,9 @@
     "it": "Sostituisce lo sfondo del desktop. Dove ci sono cartelle e collegamenti crescono alberi (o coralli), e la scena si adatta quando li sposti."
   },
   "wallpaper.permission.mac": {
-    "de": "Um die Symbole auf dem Schreibtisch zu finden, braucht WinterWunder die Freigabe unter Bedienungshilfen.",
-    "en": "To find the icons on the desktop, WinterWunder needs Accessibility access.",
-    "it": "Per trovare le icone sulla scrivania, WinterWunder ha bisogno dell'accesso in Accessibilità."
+    "de": "Um die Symbole auf dem Schreibtisch zu finden, braucht WinterWunder die Freigabe unter Bedienungshilfen. Ist sie nach einem Update schon an, entferne WinterWunder dort mit „–“ und füge es wieder hinzu.",
+    "en": "To find the icons on the desktop, WinterWunder needs Accessibility access. If it is already on after an update, remove WinterWunder there with “–” and add it again.",
+    "it": "Per trovare le icone sulla scrivania, WinterWunder ha bisogno dell'accesso in Accessibilità. Se dopo un aggiornamento è già attivo, rimuovi WinterWunder con “–” e aggiungilo di nuovo."
   },
   "action.grantAccess": {
     "de": "Freigeben …",

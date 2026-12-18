@@ -67,6 +67,9 @@ PLIST
 if [[ -n "${SIGN_IDENTITY:-}" ]]; then
   codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
 else
-  codesign --force --sign - "$APP"
+  # Ad-hoc signatures change with every build, and macOS keys the Accessibility permission to the
+  # signature's designated requirement. Pin that requirement to the bundle identifier so an update
+  # keeps the permission instead of silently losing it.
+  codesign --force --sign - -r="designated => identifier \"eu.infominds.winterwunder\"" "$APP"
 fi
 echo "Built $APP ($VERSION)"
