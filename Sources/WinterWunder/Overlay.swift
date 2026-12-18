@@ -12,6 +12,10 @@ final class OverlayWindow: NSWindow {
 final class OverlayManager {
     static let shared = OverlayManager()
 
+    /// Above the menu bar so snow also falls over it and piles on maximized windows stay visible.
+    /// Our own panels (settings popover, decoration toolbar) go one level higher.
+    static let overlayLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 2)
+
     private var windows: [OverlayWindow] = []
     private var toolbar: NSPanel?
     private var screenObserver: NSObjectProtocol?
@@ -46,8 +50,7 @@ final class OverlayManager {
             w.orderOut(nil)
         }
         windows.removeAll()
-        // Above the menu bar so snow also falls over it and piles on maximized windows stay visible.
-        let level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 2)
+        let level = Self.overlayLevel
         for screen in NSScreen.screens {
             let w = OverlayWindow(contentRect: screen.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             w.setFrame(screen.frame, display: false)
@@ -104,7 +107,7 @@ final class OverlayManager {
             panel.isOpaque = false
             panel.backgroundColor = .clear
             panel.hasShadow = true
-            panel.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 3)
+            panel.level = NSWindow.Level(rawValue: Self.overlayLevel.rawValue + 1)
             panel.isMovableByWindowBackground = true
             panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             panel.becomesKeyOnlyIfNeeded = true

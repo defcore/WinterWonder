@@ -75,8 +75,22 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         } else if let button = item.button {
             NSApp.activate(ignoringOtherApps: true)
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            raisePopover()
             popover.contentViewController?.view.window?.makeKey()
         }
+    }
+
+    func popoverDidShow(_ notification: Notification) {
+        raisePopover()
+    }
+
+    /// The snow overlay sits above the menu bar, higher than the popover's own window, so falling
+    /// snow and the snow piled on the windows below would show through the settings. Lift the
+    /// popover above the overlay, at the level of the decoration toolbar.
+    private func raisePopover() {
+        guard let window = popover.contentViewController?.view.window else { return }
+        let level = NSWindow.Level(rawValue: OverlayManager.overlayLevel.rawValue + 1)
+        if window.level != level { window.level = level }
     }
 }
 
