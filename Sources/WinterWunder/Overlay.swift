@@ -8,16 +8,6 @@ final class OverlayWindow: NSWindow {
     override var canBecomeMain: Bool { false }
 }
 
-final class OverlaySKView: SKView {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-
-    override func resetCursorRects() {
-        if MainActor.assumeIsolated({ AppState.shared.decoMode }) {
-            addCursorRect(bounds, cursor: .crosshair)
-        }
-    }
-}
-
 @MainActor
 final class OverlayManager {
     static let shared = OverlayManager()
@@ -51,7 +41,10 @@ final class OverlayManager {
 
     func rebuild() {
         builtLayout = Self.layout()
-        for w in windows { w.orderOut(nil) }
+        for w in windows {
+            (w.contentView as? OverlayView)?.stop()
+            w.orderOut(nil)
+        }
         windows.removeAll()
         // Above the menu bar so snow also falls over it and piles on maximized windows stay visible.
         let level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.mainMenuWindow)) + 2)
@@ -67,24 +60,22 @@ final class OverlayManager {
             w.isReleasedWhenClosed = false
             w.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
 
-            let view = OverlaySKView(frame: CGRect(origin: .zero, size: screen.frame.size))
-            view.allowsTransparency = true
-            view.ignoresSiblingOrder = true
+            let view = OverlayView(frame: CGRect(origin: .zero, size: screen.frame.size),
+                                   scene: OverlayScene(screenFrame: screen.frame))
             view.preferredFramesPerSecond = AppSettings.shared.highFrameRate ? 60 : 30
             w.contentView = view
-            view.presentScene(OverlayScene(screenFrame: screen.frame))
             w.orderFrontRegardless()
             windows.append(w)
         }
     }
 
-    func view(for screen: NSScreen) -> SKView? {
-        windows.first { $0.frame == screen.frame }?.contentView as? SKView
+    func view(for screen: NSScreen) -> OverlayView? {
+        windows.first { $0.frame == screen.frame }?.contentView as? OverlayView
     }
 
     func applyFrameRate() {
         let fps = AppSettings.shared.highFrameRate ? 60 : 30
-        for w in windows { (w.contentView as? SKView)?.preferredFramesPerSecond = fps }
+        for w in windows { (w.contentView as? OverlayView)?.preferredFramesPerSecond = fps }
     }
 
     func setDecoMode(_ on: Bool) {
@@ -97,6 +88,7 @@ final class OverlayManager {
             let mouse = NSEvent.mouseLocation
             let target = windows.first { $0.frame.contains(mouse) } ?? windows.first
             target?.makeKeyAndOrderFront(nil)
+            target?.makeFirstResponder(target?.contentView)
             showToolbar(near: mouse)
         } else {
             SnowWorld.shared.decoShovel = false

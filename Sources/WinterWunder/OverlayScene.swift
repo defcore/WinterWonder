@@ -78,7 +78,7 @@ final class OverlayScene: SKScene {
 
     private var spawnAcc: CGFloat = 0
     private var emojiAcc: CGFloat = 0
-    private var lastTime: TimeInterval = 0
+    private var lastFrameTime: TimeInterval = 0
 
     private let shovelCursor = SKSpriteNode(texture: Tex.emoji("🪏"), size: CGSize(width: 40, height: 40))
     private let ghost = SKSpriteNode()
@@ -126,8 +126,10 @@ final class OverlayScene: SKScene {
     override func update(_ currentTime: TimeInterval) {
         world.tickIfNeeded()
         let now = CACurrentMediaTime()
-        let dt = CGFloat(lastTime == 0 ? 1.0 / 60 : min(0.1, now - lastTime))
-        lastTime = now
+        // Step by the display's frame timestamps, which are evenly spaced, so flakes move the same
+        // distance every frame even when the main thread runs this callback a little late.
+        let dt = CGFloat(lastFrameTime == 0 ? 1.0 / 60 : max(0, min(0.1, currentTime - lastFrameTime)))
+        lastFrameTime = currentTime
 
         spawnFlakes(dt: dt)
         spawnAdventExtras(dt: dt)
@@ -884,9 +886,11 @@ final class OverlayScene: SKScene {
 
     // MARK: Mouse (decoration mode only)
 
+    /// The scene is drawn by SKRenderer without an SKView, so `event.location(in:)` has no view to
+    /// convert through; the overlay window covers its screen, so the window gives global coordinates.
     private func globalPoint(_ event: NSEvent) -> CGPoint {
-        let p = event.location(in: self)
-        return CGPoint(x: p.x + origin.x, y: p.y + origin.y)
+        guard let window = event.window else { return NSEvent.mouseLocation }
+        return window.convertPoint(toScreen: event.locationInWindow)
     }
 
     override func mouseDown(with event: NSEvent) {
