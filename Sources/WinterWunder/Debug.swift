@@ -115,8 +115,8 @@ enum DebugTools {
         }
         try? report.write(toFile: dir + "/report\(suffix).txt", atomically: true, encoding: .utf8)
         for (i, screen) in NSScreen.screens.enumerated() {
-            guard let view = OverlayManager.shared.view(for: screen), let scene = view.scene,
-                  let overlay = view.texture(from: scene)?.cgImage() else { continue }
+            guard let view = OverlayManager.shared.view(for: screen),
+                  let overlay = SKView(frame: view.bounds).texture(from: view.scene)?.cgImage() else { continue }
             let f = screen.frame
             let w = overlay.width, h = overlay.height
             guard let ctx = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0,
