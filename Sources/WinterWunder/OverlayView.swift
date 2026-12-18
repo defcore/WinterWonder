@@ -36,7 +36,6 @@ final class OverlayView: NSView {
         let l = CAMetalLayer()
         l.device = Self.device
         l.pixelFormat = .bgra8Unorm
-        l.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         l.isOpaque = false
         l.framebufferOnly = true
         return l

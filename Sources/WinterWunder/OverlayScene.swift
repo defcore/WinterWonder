@@ -95,7 +95,8 @@ final class OverlayScene: SKScene {
         super.init(size: screenFrame.size)
         backgroundColor = .clear
         anchorPoint = .zero
-        scaleMode = .resizeFill
+        // Drawn by SKRenderer into a pixel viewport: keep the size in points and scale uniformly.
+        scaleMode = .fill
 
         decoLayer.zPosition = 9
         snowLayer.zPosition = 10
