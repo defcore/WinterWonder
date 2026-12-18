@@ -98,7 +98,7 @@ let wwStrings: [String: [String]] = [
     "wallpaper.farm": ["🐄 Bauernhof", "🐄 Farm", "🐄 Fattoria"],
     "wallpaper.underwater": ["🐠 Unterwasserwelt", "🐠 Underwater world", "🐠 Mondo sottomarino"],
     "wallpaper.note": ["Ersetzt den Desktop-Hintergrund. Wo Ordner und Verknüpfungen liegen, wachsen Bäume (oder Korallen), und die Szene passt sich an, wenn du sie verschiebst.", "Replaces the desktop wallpaper. Trees (or corals) grow where your folders and shortcuts are, and the scene adapts when you move them.", "Sostituisce lo sfondo del desktop. Dove ci sono cartelle e collegamenti crescono alberi (o coralli), e la scena si adatta quando li sposti."],
-    "wallpaper.permission.mac": ["Um die Symbole auf dem Schreibtisch zu finden, braucht WinterWunder die Freigabe unter Bedienungshilfen.", "To find the icons on the desktop, WinterWunder needs Accessibility access.", "Per trovare le icone sulla scrivania, WinterWunder ha bisogno dell'accesso in Accessibilità."],
+    "wallpaper.permission.mac": ["Um die Symbole auf dem Schreibtisch zu finden, braucht WinterWunder die Freigabe unter Bedienungshilfen. Ist sie nach einem Update schon an, entferne WinterWunder dort mit „–“ und füge es wieder hinzu.", "To find the icons on the desktop, WinterWunder needs Accessibility access. If it is already on after an update, remove WinterWunder there with “–” and add it again.", "Per trovare le icone sulla scrivania, WinterWunder ha bisogno dell'accesso in Accessibilità. Se dopo un aggiornamento è già attivo, rimuovi WinterWunder con “–” e aggiungilo di nuovo."],
     "action.grantAccess": ["Freigeben …", "Allow…", "Consenti…"],
     "section.system": ["⚙️ System", "⚙️ System", "⚙️ Sistema"],
     "set.snowEnabled": ["Schneefall", "Snowfall", "Nevicata"],
