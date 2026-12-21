@@ -138,6 +138,20 @@ final class AppSettings: ObservableObject {
             WallpaperManager.shared.apply()
         }
     }
+    /// Size of the scenery around the desktop icons (1 = as before, 0.5...2).
+    @Published var wallpaperScale: Double {
+        didSet {
+            d.set(wallpaperScale, forKey: "wallpaperScale")
+            WallpaperManager.shared.apply()
+        }
+    }
+    /// Icons close to each other share one connected patch of scenery.
+    @Published var wallpaperMerge: Bool {
+        didSet {
+            d.set(wallpaperMerge, forKey: "wallpaperMerge")
+            WallpaperManager.shared.apply()
+        }
+    }
     @Published var language: String {
         didSet {
             d.set(language, forKey: "language")
@@ -172,6 +186,7 @@ final class AppSettings: ObservableObject {
             "loadSnow": false, "loadSource": LoadSource.cpu.rawValue, "loadMin": 0.05, "loadMax": 1.0, "loadBlizzard": true,
             "usageMin": 0.05, "usageMax": 1.0, "usageBlizzard": true,
             "wallpaper": WallpaperScene.off.rawValue, "wallpaperTime": WallpaperTime.auto.rawValue,
+            "wallpaperScale": 1.0, "wallpaperMerge": true,
         ])
         snowEnabled = d.bool(forKey: "snowEnabled")
         intensity = d.double(forKey: "intensity")
@@ -211,6 +226,8 @@ final class AppSettings: ObservableObject {
         highFrameRate = d.bool(forKey: "highFrameRate")
         wallpaper = WallpaperScene(rawValue: d.string(forKey: "wallpaper") ?? "") ?? .off
         wallpaperTime = WallpaperTime(rawValue: d.string(forKey: "wallpaperTime") ?? "") ?? .auto
+        wallpaperScale = d.double(forKey: "wallpaperScale")
+        wallpaperMerge = d.bool(forKey: "wallpaperMerge")
         let lang = d.string(forKey: "language") ?? "auto"
         language = lang
         L10n.apply(setting: lang)

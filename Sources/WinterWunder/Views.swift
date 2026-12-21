@@ -183,6 +183,8 @@ struct SettingsView: View {
                         Picker(L("set.wallpaperTime"), selection: $settings.wallpaperTime) {
                             ForEach(WallpaperTime.allCases) { Text($0.label).tag($0) }
                         }
+                        slider(L("set.wallpaperScale"), $settings.wallpaperScale, 0.5...2)
+                        Toggle(L("set.wallpaperMerge"), isOn: $settings.wallpaperMerge)
                         Text(L("wallpaper.note")).font(.caption).foregroundStyle(.secondary)
                         if settings.wallpaper != .off && !WallpaperManager.shared.hasAccess {
                             HStack {

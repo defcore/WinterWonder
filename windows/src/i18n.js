@@ -452,6 +452,16 @@
     "en": "Always night",
     "it": "Sempre notte"
   },
+  "set.wallpaperScale": {
+    "de": "Größe um die Symbole",
+    "en": "Size around the icons",
+    "it": "Dimensione intorno alle icone"
+  },
+  "set.wallpaperMerge": {
+    "de": "Nahe Symbole verbinden",
+    "en": "Join nearby icons",
+    "it": "Unisci le icone vicine"
+  },
   "wallpaper.beach": {
     "de": "🏖️ Meer und Strand",
     "en": "🏖️ Sea and beach",
