@@ -444,6 +444,8 @@
     }
 
     return {
+      ground: () => bg,
+
       resize(w, h) {
         W = w; H = h;
         paintBackground();

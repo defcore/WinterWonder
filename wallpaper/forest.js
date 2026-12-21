@@ -405,7 +405,12 @@
       /** Areas skiers, skaters and others keep away from. */
       blockers(margin = 14) {
         const out = [];
-        for (const g of groups.values()) if (!g.dying) out.push(WW.inflate(g.rect, o.pad + margin, o.pad * 0.6 + margin));
+        for (const g of groups.values()) {
+          if (g.dying) continue;
+          out.push(WW.inflate(g.rect, o.pad + margin, o.pad * 0.6 + margin));
+          // A cleared icon name (clearLabels) is kept free as well.
+          if (g.rect.label) out.push(WW.inflate(g.rect.label, margin));
+        }
         return out;
       },
 

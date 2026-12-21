@@ -5,13 +5,17 @@
  * The page fills one display. Coordinates are local to that display, in points/DIP, y down.
  * The host app reports the desktop icons of the display as rectangles through
  * WWWallpaper.setIcons([{ x, y, w, h }]) and picks the scene with WWWallpaper.setScene(id).
- * WWWallpaper.setIconShape({ scale, merge }) sets how far the scenery around the icons reaches and
- * whether icons close to each other share one connected patch of it.
+ * WWWallpaper.setIconShape({ scale, merge, clearLabels }) sets how far the scenery around the icons
+ * reaches, whether icons close to each other share one connected patch of it, and whether the area
+ * of the icon names is kept free of scenery so that the names stay readable. An icon may carry the
+ * rectangle of its name as `label: { x, y, w, h }`; without it the name is assumed below the icon.
  *
  * A scene is registered with WW.scene(id, factory). factory(env) returns an object with
  *   resize(w, h)   the display size changed (also called once at start)
  *   icons(list)    the icon rectangles changed
  *   frame(dt, t)   draw one frame on env.ctx (dt and t in seconds)
+ *   ground()       optional: the layer with the plain background (no scenery), shown under the
+ *                  icon names when clearLabels is on
  */
 (function (root) {
   const WW = {};
@@ -92,6 +96,28 @@
   /** Rectangle scaled by k around its centre. */
   WW.scaleRect = (r, k) => ({ x: r.x + (r.w * (1 - k)) / 2, y: r.y + (r.h * (1 - k)) / 2, w: r.w * k, h: r.h * k });
 
+  // Size of an icon name below the icon when the host does not report it (macOS reports only the
+  // picture): two lines of the default Finder text, a little wider than the icon.
+  const LABEL_H = 34;
+  const LABEL_GAP = 2;
+
+  /** Rectangle of an icon's name: as reported by the host, or estimated below the icon. */
+  WW.labelOf = function (r) {
+    if (r.label) return r.label;
+    const w = Math.max(r.w * 1.75, r.w + 48);
+    return { x: r.x + (r.w - w) / 2, y: r.y + r.h + LABEL_GAP, w, h: LABEL_H };
+  };
+
+  /**
+   * The icon without its name: when the host reports bounds that include the name (Windows), the
+   * part from the top of the name down is cut off, so that scenery grows only under the picture.
+   */
+  WW.pictureOf = function (r) {
+    const l = r.label;
+    if (!l || l.y <= r.y || l.y >= r.y + r.h) return { x: r.x, y: r.y, w: r.w, h: r.h };
+    return { x: r.x, y: r.y, w: r.w, h: l.y - r.y };
+  };
+
   /**
    * The areas the scenes build on: every icon scaled by `scale` around its centre and, with
    * `merge`, a bridge over the gap between neighbours so that their scenery grows together.
@@ -99,9 +125,15 @@
    * fills the middle of a 2 x 2 block). They reach the scenes in the same list, marked with
    * `bridge: true`: scenery that covers an area (trees, icebergs, reefs) takes them like icons,
    * while things that stand for one icon (houses, stalls) skip them via WW.iconsOnly.
+   * With `clearLabels` the scenery grows only around the picture of each icon, and every icon
+   * rectangle carries the area of its name as `label`, which scenes keep clear of (WW.Forest
+   * blockers).
    */
-  WW.shapeIcons = function (list, { scale = 1, merge = true } = {}) {
-    const rects = list.map((r) => WW.scaleRect(r, scale));
+  WW.shapeIcons = function (list, { scale = 1, merge = true, clearLabels = false } = {}) {
+    const rects = list.map((r) => {
+      if (!clearLabels) return WW.scaleRect(r, scale);
+      return { ...WW.scaleRect(WW.pictureOf(r), scale), label: WW.labelOf(r) };
+    });
     if (!merge) return rects;
     const bridges = [];
     // A bridge that crosses a third icon would only pile more scenery onto it.
@@ -151,7 +183,10 @@
   let currentId = null;
   let icons = []; // as reported by the host
   let shaped = []; // what the scenes get: scaled and joined (WW.shapeIcons)
-  let iconShape = { scale: 1, merge: true };
+  let iconShape = { scale: 1, merge: true, clearLabels: false };
+  // Plain background under the icon names (clearLabels): rebuilt when the names, the size or the
+  // scene's ground layer change.
+  let labelPatch = null;
   let last = 0;
   let t0 = 0;
   let fps = 30;
@@ -223,9 +258,51 @@
     const time = (now - t0) / 1000;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     current.scene.frame(dt, time);
+    if (iconShape.clearLabels) drawLabelPatch();
     WW.applyLighting(ctx, W, H, light);
     // Lamps, windows and fairy lights are drawn on top of the darkened picture so they glow.
     if (current.scene.lights && light.level > 0.01) current.scene.lights(time, light.level);
+  }
+
+  // Soft edge of the cleared name areas, in points.
+  const LABEL_FEATHER = 6;
+  const LABEL_MARGIN = 4;
+
+  /**
+   * Covers the icon names with the scene's plain background, so that no scenery and nothing that
+   * walks or drifts by lies under them. The mask has soft edges; it is combined with the ground
+   * layer once and then drawn every frame.
+   */
+  function drawLabelPatch() {
+    const ground = current.scene.ground && current.scene.ground();
+    if (!ground || !icons.length) return;
+    if (!labelPatch || labelPatch.ground !== ground.canvas || labelPatch.w !== W || labelPatch.h !== H || labelPatch.dpr !== dpr) {
+      const layer = WW.layer(W, H, dpr);
+      const c = layer.ctx;
+      // The rectangles are drawn far off the canvas and only their blurred shadow is moved onto it:
+      // a soft mask that works without canvas filters (older WKWebView).
+      const off = W + H + 100;
+      c.save();
+      c.shadowColor = '#000';
+      c.shadowBlur = LABEL_FEATHER * dpr;
+      c.shadowOffsetX = off * dpr;
+      c.fillStyle = '#000';
+      for (const r of icons) {
+        const l = WW.inflate(WW.labelOf(r), LABEL_MARGIN);
+        c.beginPath();
+        if (c.roundRect) c.roundRect(l.x - off, l.y, l.w, l.h, 8);
+        else c.rect(l.x - off, l.y, l.w, l.h);
+        c.fill();
+      }
+      c.restore();
+      c.save();
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'source-in';
+      c.drawImage(ground.canvas, 0, 0, layer.canvas.width, layer.canvas.height);
+      c.restore();
+      labelPatch = { canvas: layer.canvas, ground: ground.canvas, w: W, h: H, dpr };
+    }
+    ctx.drawImage(labelPatch.canvas, 0, 0, W, H);
   }
 
   function setScene(id) {
@@ -246,21 +323,31 @@
 
   /** Icons as reported by the host; tiny or off-screen rectangles are dropped. */
   function setIcons(list) {
+    const rect = (r) => ({ x: +r.x, y: +r.y, w: +r.w || +r.width, h: +r.h || +r.height });
     icons = (Array.isArray(list) ? list : [])
-      .map((r) => ({ x: +r.x, y: +r.y, w: +r.w || +r.width, h: +r.h || +r.height }))
+      .map((r) => {
+        const out = rect(r);
+        // The name's rectangle, when the host knows it (Windows reports icon and name together).
+        if (r.label && r.label.w > 0 && r.label.h > 0) out.label = rect(r.label);
+        return out;
+      })
       .filter((r) => r.w > 4 && r.h > 4 && r.x + r.w > 0 && r.y + r.h > 0 && r.x < W + 1 && r.y < H + 1);
     reshape();
   }
 
   function reshape() {
+    labelPatch = null;
     shaped = WW.shapeIcons(icons, iconShape);
     if (current) current.scene.icons(shaped);
   }
 
-  /** scale: size of the scenery around each icon (1 = as before, 0.5...2); merge: join close icons. */
-  function setIconShape({ scale = iconShape.scale, merge = iconShape.merge } = {}) {
-    const next = { scale: WW.clamp(+scale || 1, 0.5, 2), merge: !!merge };
-    if (next.scale === iconShape.scale && next.merge === iconShape.merge) return;
+  /**
+   * scale: size of the scenery around each icon (1 = as before, 0.5...2); merge: join close icons;
+   * clearLabels: keep the icon names free of scenery.
+   */
+  function setIconShape({ scale = iconShape.scale, merge = iconShape.merge, clearLabels = iconShape.clearLabels } = {}) {
+    const next = { scale: WW.clamp(+scale || 1, 0.5, 2), merge: !!merge, clearLabels: !!clearLabels };
+    if (next.scale === iconShape.scale && next.merge === iconShape.merge && next.clearLabels === iconShape.clearLabels) return;
     iconShape = next;
     reshape();
   }

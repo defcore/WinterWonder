@@ -49,6 +49,7 @@ const SPAWN_WORKERW = 0x052c; // undocumented Progman message that creates the w
 const LVM_GETITEMCOUNT = 0x1004;
 const LVM_GETITEMRECT = 0x100e;
 const LVIR_BOUNDS = 0;
+const LVIR_LABEL = 2;
 const PROCESS_VM_OPERATION = 0x8, PROCESS_VM_READ = 0x10, PROCESS_VM_WRITE = 0x20;
 const MEM_COMMIT_RESERVE = 0x3000, MEM_RELEASE = 0x8000, PAGE_READWRITE = 0x4;
 const SPI_GETDESKWALLPAPER = 0x73, SPI_SETDESKWALLPAPER = 0x14;
@@ -129,7 +130,8 @@ function isAttached(hwnd) {
 const rectBuf = Buffer.alloc(16);
 
 /**
- * Bounds (icon and label) of every desktop icon, in physical pixels on the virtual screen.
+ * Bounds (icon and label) of every desktop icon, in physical pixels on the virtual screen, with the
+ * rectangle of the label alone as `label` (when it can be read).
  * The icon list view belongs to Explorer, so the rectangles are read through its memory.
  * Returns [] when the icons are hidden or cannot be read.
  */
@@ -150,15 +152,24 @@ function desktopIcons() {
     if (!remote) return [];
     const origin = { x: 0, y: 0 };
     ClientToScreen(list, origin);
-    for (let i = 0; i < count; i++) {
+    // One rectangle of item i (LVIR_BOUNDS, LVIR_LABEL), or null; false when Explorer's memory cannot be used.
+    const itemRect = (i, part) => {
       rectBuf.fill(0);
-      rectBuf.writeInt32LE(LVIR_BOUNDS, 0);
-      if (!WriteProcessMemory(proc, remote, rectBuf, 16, null)) break;
-      if (send(list, LVM_GETITEMRECT, i, remote, 200) <= 0) continue;
-      if (!ReadProcessMemory(proc, remote, rectBuf, 16, null)) break;
+      rectBuf.writeInt32LE(part, 0);
+      if (!WriteProcessMemory(proc, remote, rectBuf, 16, null)) return false;
+      if (send(list, LVM_GETITEMRECT, i, remote, 200) <= 0) return null;
+      if (!ReadProcessMemory(proc, remote, rectBuf, 16, null)) return false;
       const l = rectBuf.readInt32LE(0), t = rectBuf.readInt32LE(4), r = rectBuf.readInt32LE(8), b = rectBuf.readInt32LE(12);
-      if (r <= l || b <= t) continue;
-      out.push({ x: l + origin.x, y: t + origin.y, width: r - l, height: b - t });
+      if (r <= l || b <= t) return null;
+      return { x: l + origin.x, y: t + origin.y, width: r - l, height: b - t };
+    };
+    for (let i = 0; i < count; i++) {
+      const bounds = itemRect(i, LVIR_BOUNDS);
+      if (bounds === false) break;
+      if (!bounds) continue;
+      const label = itemRect(i, LVIR_LABEL);
+      if (label === false) break;
+      out.push(label ? { ...bounds, label } : bounds);
     }
   } finally {
     if (remote) VirtualFreeEx(proc, remote, 0, MEM_RELEASE);

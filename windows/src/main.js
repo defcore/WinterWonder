@@ -38,7 +38,7 @@ const DEFAULTS = {
   windowHats: false, santa: 'rare', plow: 'rare', sounds: false, launchAtLogin: false, language: 'auto', autoUpdate: true,
   loadSnow: false, loadSource: 'cpu', loadMin: 0.05, loadMax: 1, loadBlizzard: true,
   usageSnow: false, usageWindow: 'fiveHour', usageMode: 'used', usageMin: 0.05, usageMax: 1, usageBlizzard: true,
-  wallpaper: 'off', wallpaperTime: 'auto', wallpaperScale: 1, wallpaperMerge: true,
+  wallpaper: 'off', wallpaperTime: 'auto', wallpaperScale: 1, wallpaperMerge: true, wallpaperClearLabels: false,
   // Scene the quick panel's wallpaper tile turns back on.
   lastWallpaper: 'daily',
 };
@@ -119,7 +119,7 @@ function setSetting(key, value) {
   if (key === 'wallpaperTime') {
     for (const win of wallpapers.values()) if (!win.isDestroyed()) win.webContents.send('wallpaper:time', value);
   }
-  if (key === 'wallpaperScale' || key === 'wallpaperMerge') {
+  if (key === 'wallpaperScale' || key === 'wallpaperMerge' || key === 'wallpaperClearLabels') {
     for (const win of wallpapers.values()) if (!win.isDestroyed()) win.webContents.send('wallpaper:shape', wallpaperShape());
   }
   broadcast('settings', publicSettings());
@@ -247,7 +247,7 @@ function applyWallpaper() {
     });
     win.setIgnoreMouseEvents(true);
     win.loadFile(path.join(__dirname, 'wallpaper.html'), {
-      query: { scene, time: settings.wallpaperTime, scale: String(settings.wallpaperScale), merge: settings.wallpaperMerge ? '1' : '0', display: String(d.id) },
+      query: { scene, time: settings.wallpaperTime, scale: String(settings.wallpaperScale), merge: settings.wallpaperMerge ? '1' : '0', labels: settings.wallpaperClearLabels ? '1' : '0', display: String(d.id) },
     });
     win.once('ready-to-show', () => {
       if (win.isDestroyed()) return;
@@ -258,8 +258,11 @@ function applyWallpaper() {
   }
 }
 
-/** Size of the scenery around the icons and whether close icons are joined (WWWallpaper.setIconShape). */
-const wallpaperShape = () => ({ scale: settings.wallpaperScale, merge: settings.wallpaperMerge });
+/**
+ * Size of the scenery around the icons, whether close icons are joined and whether the icon names
+ * are kept clear (WWWallpaper.setIconShape).
+ */
+const wallpaperShape = () => ({ scale: settings.wallpaperScale, merge: settings.wallpaperMerge, clearLabels: settings.wallpaperClearLabels });
 
 function attachWallpaper(win, d) {
   try {
@@ -274,7 +277,10 @@ function pollDesktopIcons() {
   if (!desktop || wallpapers.size === 0) return;
   let icons = [];
   try {
-    icons = desktop.desktopIcons().map((r) => screen.screenToDipRect(null, r));
+    icons = desktop.desktopIcons().map((r) => {
+      const dip = screen.screenToDipRect(null, r);
+      return r.label ? { ...dip, label: screen.screenToDipRect(null, r.label) } : dip;
+    });
   } catch (e) {
     console.error('WinterWunder: desktop icons failed', e);
   }
@@ -285,9 +291,10 @@ function pollDesktopIcons() {
       if (!desktop.isAttached(desktop.handleOf(win))) attachWallpaper(win, d);
     } catch (_) { /* window closing */ }
     const b = d.bounds;
+    const local = (r) => ({ x: Math.round(r.x - b.x), y: Math.round(r.y - b.y), w: Math.round(r.width), h: Math.round(r.height) });
     const mine = icons
       .filter((r) => inside(b, r.x + r.width / 2, r.y + r.height / 2))
-      .map((r) => ({ x: Math.round(r.x - b.x), y: Math.round(r.y - b.y), w: Math.round(r.width), h: Math.round(r.height) }));
+      .map((r) => (r.label ? { ...local(r), label: local(r.label) } : local(r)));
     const json = JSON.stringify(mine);
     if (lastIcons.get(d.id) === json) continue;
     lastIcons.set(d.id, json);

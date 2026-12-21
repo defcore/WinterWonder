@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>WinterWunder wallpaper preview</title>
-<!-- Development preview: open in a browser. ?scene=<scene id>&time=auto|day|dawn|dusk|night, fake desktop icons. -->
+<!-- Development preview: open in a browser. ?scene=<scene id>&time=auto|day|dawn|dusk|night, fake desktop icons.
+     labels=1 keeps the icon names clear; the default layout reports the names like Windows, the grid layout like macOS (picture only). -->
 <style>
   html, body { margin: 0; overflow: hidden; width: 100%; height: 100%; }
   canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; }
@@ -50,6 +51,8 @@
     icons.push({ x: 420, y: innerHeight - 260, w: 76, h: 84 });
     icons.push({ x: 500, y: innerHeight - 220, w: 76, h: 84 });
   }
+  // Like Windows, the default layout reports icon and name together and the name separately.
+  if (q.get('layout') !== 'grid') for (const r of icons) r.label = { x: r.x, y: r.y + 48, w: r.w, h: r.h - 48 };
   if (q.get('icons') !== '0') {
     for (const r of icons) {
       const d = document.createElement('div');
@@ -60,7 +63,7 @@
       document.body.appendChild(d);
     }
   }
-  const shape = { scale: +(q.get('scale') || 1), merge: q.get('merge') !== '0' };
+  const shape = { scale: +(q.get('scale') || 1), merge: q.get('merge') !== '0', clearLabels: q.get('labels') === '1' };
   WWWallpaper.start(document.getElementById('c'), { scene: q.get('scene') || 'ski', icons, time: q.get('time') || 'auto', shape });
 </script>
 </body>

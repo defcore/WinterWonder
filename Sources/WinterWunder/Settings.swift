@@ -162,6 +162,13 @@ final class AppSettings: ObservableObject {
             WallpaperManager.shared.apply()
         }
     }
+    /// The icon names stay free of scenery: it grows only under the icon pictures.
+    @Published var wallpaperClearLabels: Bool {
+        didSet {
+            d.set(wallpaperClearLabels, forKey: "wallpaperClearLabels")
+            WallpaperManager.shared.apply()
+        }
+    }
     @Published var language: String {
         didSet {
             d.set(language, forKey: "language")
@@ -196,7 +203,7 @@ final class AppSettings: ObservableObject {
             "loadSnow": false, "loadSource": LoadSource.cpu.rawValue, "loadMin": 0.05, "loadMax": 1.0, "loadBlizzard": true,
             "usageMin": 0.05, "usageMax": 1.0, "usageBlizzard": true,
             "wallpaper": WallpaperScene.off.rawValue, "wallpaperTime": WallpaperTime.auto.rawValue,
-            "wallpaperScale": 1.0, "wallpaperMerge": true,
+            "wallpaperScale": 1.0, "wallpaperMerge": true, "wallpaperClearLabels": false,
         ])
         snowEnabled = d.bool(forKey: "snowEnabled")
         intensity = d.double(forKey: "intensity")
@@ -238,6 +245,7 @@ final class AppSettings: ObservableObject {
         wallpaperTime = WallpaperTime(rawValue: d.string(forKey: "wallpaperTime") ?? "") ?? .auto
         wallpaperScale = d.double(forKey: "wallpaperScale")
         wallpaperMerge = d.bool(forKey: "wallpaperMerge")
+        wallpaperClearLabels = d.bool(forKey: "wallpaperClearLabels")
         let lang = d.string(forKey: "language") ?? "auto"
         language = lang
         L10n.apply(setting: lang)

@@ -447,6 +447,11 @@
     "en": "Join nearby icons",
     "it": "Unisci le icone vicine"
   },
+  "set.wallpaperClearLabels": {
+    "de": "Symbolnamen freihalten",
+    "en": "Keep icon names clear",
+    "it": "Lascia liberi i nomi delle icone"
+  },
   "wallpaper.beach": {
     "de": "🏖️ Meer und Strand",
     "en": "🏖️ Sea and beach",
