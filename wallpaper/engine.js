@@ -84,7 +84,10 @@
   // Two icons are joined when the gap between them is at most this many times their size.
   WW.MERGE_REACH = 1.8;
   // Smaller gaps are left alone: the scenery of both icons already touches there.
-  const MIN_GAP = 4;
+  const MIN_GAP = 12;
+
+  /** The icons of a shaped list without the bridges between them. */
+  WW.iconsOnly = (list) => list.filter((r) => !r.bridge);
 
   /** Rectangle scaled by k around its centre. */
   WW.scaleRect = (r, k) => ({ x: r.x + (r.w * (1 - k)) / 2, y: r.y + (r.h * (1 - k)) / 2, w: r.w * k, h: r.h * k });
@@ -92,8 +95,10 @@
   /**
    * The areas the scenes build on: every icon scaled by `scale` around its centre and, with
    * `merge`, a bridge over the gap between neighbours so that their scenery grows together.
-   * Bridges join icons side by side, one above the other and diagonally (which fills the middle
-   * of a 2 x 2 block). They are passed to the scenes like icons.
+   * Bridges join icons side by side, one above the other and diagonally or staggered (which also
+   * fills the middle of a 2 x 2 block). They reach the scenes in the same list, marked with
+   * `bridge: true`: scenery that covers an area (trees, icebergs, reefs) takes them like icons,
+   * while things that stand for one icon (houses, stalls) skip them via WW.iconsOnly.
    */
   WW.shapeIcons = function (list, { scale = 1, merge = true } = {}) {
     const rects = list.map((r) => WW.scaleRect(r, scale));
@@ -101,7 +106,7 @@
     const bridges = [];
     // A bridge that crosses a third icon would only pile more scenery onto it.
     const add = (br, i, j) => {
-      if (!rects.some((c, k) => k !== i && k !== j && WW.overlap(c, br))) bridges.push(br);
+      if (!rects.some((c, k) => k !== i && k !== j && WW.overlap(c, br))) bridges.push({ ...br, bridge: true });
     };
     for (let i = 0; i < rects.length; i++) {
       for (let j = i + 1; j < rects.length; j++) {
@@ -116,8 +121,13 @@
           add({ x: l.x + l.w, y: top, w: gx, h: bottom - top }, i, j);
         } else if (gy >= MIN_GAP && gy <= reachY && right - left > Math.min(a.w, b.w) * 0.4) {
           add({ x: left, y: t.y + t.h, w: right - left, h: gy }, i, j);
-        } else if (gx >= MIN_GAP && gy >= MIN_GAP && gx <= reachX && gy <= reachY) {
-          add({ x: l.x + l.w, y: t.y + t.h, w: gx, h: gy }, i, j);
+        } else if (Math.max(gx, gy) >= MIN_GAP && gx <= reachX && gy <= reachY) {
+          // Diagonal or staggered: the area between the facing corners, at least half an icon
+          // thick so that it reaches into both icons' scenery.
+          const x1 = Math.min(l.x + l.w, r.x), x2 = Math.max(l.x + l.w, r.x);
+          const y1 = Math.min(t.y + t.h, u.y), y2 = Math.max(t.y + t.h, u.y);
+          const w = Math.max(x2 - x1, Math.min(a.w, b.w) / 2), h = Math.max(y2 - y1, Math.min(a.h, b.h) / 2);
+          add({ x: (x1 + x2 - w) / 2, y: (y1 + y2 - h) / 2, w, h }, i, j);
         }
       }
     }

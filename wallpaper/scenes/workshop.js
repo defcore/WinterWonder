@@ -402,7 +402,7 @@
 
       icons(list) {
         forest.setIcons(list);
-        makeHouses(list);
+        makeHouses(WW.iconsOnly(list));
         findBlockers();
         // Keep the yard, the paddock and the sleigh while they are still free of the new icons.
         const yardArea = { x: yard.x - 240, y: yard.y - 130, w: 480, h: 260 };

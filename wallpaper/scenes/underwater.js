@@ -133,7 +133,7 @@
 
     function placeKelp() {
       kelp = [];
-      for (const r of iconsNow) {
+      for (const r of WW.iconsOnly(iconsNow)) {
         const n = 2 + Math.floor(rand() * 3);
         for (let i = 0; i < n; i++) kelp.push({ x: r.x + rand() * r.w, y: r.y + r.h + 10, len: 40 + rand() * 50, ph: rand() * 6 });
       }

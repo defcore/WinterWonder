@@ -31,7 +31,7 @@
 
     function chooseSide() {
       let left = 0, right = 0;
-      for (const r of iconsNow) {
+      for (const r of WW.iconsOnly(iconsNow)) {
         if (r.x + r.w / 2 < W / 2) left++; else right++;
       }
       return right <= left ? 1 : -1;
