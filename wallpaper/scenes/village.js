@@ -369,7 +369,7 @@
       icons(list) {
         forest.setIcons(list);
         blockers = forest.blockers(10);
-        makeHouses(list);
+        makeHouses(WW.iconsOnly(list));
         const next = chooseRoad();
         if (!road || Math.abs(next.y - road.y) > 40) {
           road = next;

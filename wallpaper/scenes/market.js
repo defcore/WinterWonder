@@ -326,7 +326,7 @@
       },
 
       icons(list) {
-        makeStalls(list);
+        makeStalls(WW.iconsOnly(list));
         // Visitors keep strolling unless the square has to move.
         if (!WW.sameEllipse(findSquare(), square)) layout();
       },
