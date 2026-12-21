@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<title>WinterWunder</title>
+<style>
+  :root {
+    --bg: #18191d; --tile: rgba(255,255,255,0.09); --tile-hover: rgba(255,255,255,0.14);
+    --text: #f2f3f5; --muted: #b5b9c2; --red: #c9343a; --green: #237a4b; --blue: #3b6fd8; --gold: #f5c542;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; color: var(--text); font: 13px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; user-select: none; }
+  #panel { width: 360px; padding: 16px; background: var(--bg); border: 1px solid rgba(255,255,255,0.12); border-radius: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .head { display: flex; align-items: center; justify-content: space-between; padding: 2px 2px 4px; }
+  .head b { font-size: 15px; }
+  .pill { font-size: 11.5px; font-weight: 600; color: #18191d; background: var(--gold); border-radius: 10px; padding: 3px 9px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tile { border: 0; border-radius: 16px; background: var(--tile); display: flex; align-items: center; gap: 10px; padding: 10px 12px; text-align: left; min-height: 64px; }
+  .tile:hover { background: var(--tile-hover); }
+  .tile b { display: block; font-size: 13px; }
+  .tile small { display: block; font-size: 11px; color: var(--muted); }
+  .tile.red { background: var(--red); } .tile.red:hover { background: #d63e44; } .tile.red small { color: #ffe1e2; }
+  .dot { width: 32px; height: 32px; flex: 0 0 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; }
+  .dot.light { background: #fff; color: #18191d; } .dot.dim { background: rgba(255,255,255,0.15); color: var(--text); }
+  .dot.green { background: var(--green); } .dot.blue { background: var(--blue); } .dot.glass { background: rgba(255,255,255,0.2); }
+  #adventSub.waiting { color: var(--gold); }
+  svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .sliders { background: var(--tile); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .sliders span { font-size: 12px; color: #c9ccd4; }
+  input[type=range] { width: 100%; margin: 0 0 4px; accent-color: #fff; }
+  .rounds { display: flex; justify-content: space-between; padding: 4px 6px; }
+  .round { border: 0; background: none; display: flex; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; color: #c9ccd4; padding: 0; }
+  .round i { width: 46px; height: 46px; border-radius: 50%; background: var(--tile); display: flex; align-items: center; justify-content: center; color: var(--text); }
+  .round:hover i { background: var(--tile-hover); }
+  .chip { min-height: 50px; padding: 8px 10px; gap: 8px; }
+  .chip .led { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #6b6e78; }
+  .chip.on { background: #f2f3f5; color: #18191d; } .chip.on:hover { background: #fff; }
+  .chip.on .led { background: #30a46c; } .chip.on small { color: #4a4d55; }
+  .chip b { font-size: 12.5px; }
+  .chip small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 120px; }
+  .update { border: 0; border-radius: 12px; background: #e08a1e; color: #1b1205; font-weight: 600; min-height: 40px; }
+  .update[hidden] { display: none; }
+  .foot { display: flex; gap: 10px; margin-top: 4px; }
+  .foot button { border: 0; border-radius: 12px; background: var(--tile); min-height: 40px; display: flex; align-items: center; justify-content: center; gap: 7px; }
+  .foot button:hover { background: var(--tile-hover); }
+  .foot svg { width: 15px; height: 15px; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <div class="head"><b>WinterWunder</b><span class="pill" id="pill"></span></div>
+  <button class="update" id="updateInstall" hidden></button>
+
+  <div class="grid">
+    <button class="tile" id="snow" aria-pressed="true">
+      <span class="dot light" id="snowDot"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.3 17M9 4l3 2 3-2M9 20l3-2 3 2"/></svg></span>
+      <span><b data-i18n="quick.snowfall"></b><small id="snowSub"></small></span>
+    </button>
+    <button class="tile red" data-action="deco">
+      <span class="dot glass"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4 2.6a2 2 0 0 1 3 3L10 17l-4-4zM6 13c-2 0-3 1.5-3 3.5S2 20 2 21c2 0 5 0 6.5-1.5S10 17 10 17"/></svg></span>
+      <span><b data-i18n="action.decorate"></b><small data-i18n="quick.decorateSub"></small></span>
+    </button>
+    <button class="tile" data-action="advent">
+      <span class="dot green"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+      <span><b data-i18n="quick.advent"></b><small id="adventSub"></small></span>
+    </button>
+    <button class="tile" data-action="blizzard">
+      <span class="dot blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 15.2A4.5 4.5 0 0 0 17.5 7h-1.3A7 7 0 1 0 4 13.3M8 16h.01M8 20h.01M12 18h.01M12 22h.01M16 16h.01M16 20h.01"/></svg></span>
+      <span><b data-i18n="quick.blizzard"></b><small data-i18n="quick.blizzardSub"></small></span>
+    </button>
+  </div>
+
+  <div class="sliders">
+    <label><span data-i18n="set.intensity"></span><input type="range" min="0" max="1" step="0.01" data-key="intensity"></label>
+    <label><span data-i18n="set.wind"></span><input type="range" min="-1" max="1" step="0.01" data-key="wind"></label>
+  </div>
+
+  <div class="rounds">
+    <button class="round" data-action="clearSnow"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21l8-8M13 3l8 8-5 5-8-8z"/></svg></i><span data-i18n="quick.clearSnow"></span></button>
+    <button class="round" data-action="clearDeco"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg></i><span data-i18n="quick.clearDeco"></span></button>
+    <button class="round" data-action="santa"><i><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="4"/><path d="M12 8v13M19 12v9H5v-9M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></i><span data-i18n="quick.santa"></span></button>
+    <button class="round" data-action="plow"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 4h14v12H1zM15 8h4l4 4v4h-8z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/></svg></i><span data-i18n="quick.plow"></span></button>
+  </div>
+
+  <div class="grid">
+    <button class="tile chip" id="hats"><span class="led"></span><span><b data-i18n="quick.hats"></b><small></small></span></button>
+    <button class="tile chip on" id="lights"><span class="led"></span><span><b data-i18n="quick.lights"></b><small></small></span></button>
+    <button class="tile chip" id="wallpaper"><span class="led"></span><span><b data-i18n="quick.wallpaper"></b><small></small></span></button>
+    <button class="tile chip" id="sounds"><span class="led"></span><span><b data-i18n="quick.sounds"></b><small></small></span></button>
+  </div>
+
+  <div class="foot">
+    <button style="flex: 1" data-action="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span data-i18n="quick.allSettings"></span></button>
+    <button style="width: 40px" data-action="quit" id="quit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0"/></svg></button>
+  </div>
+</div>
+<script src="i18n.js"></script>
+<script src="quick.js"></script>
+</body>
+</html>

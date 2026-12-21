@@ -39,13 +39,18 @@ const DEFAULTS = {
   loadSnow: false, loadSource: 'cpu', loadMin: 0.05, loadMax: 1, loadBlizzard: true,
   usageSnow: false, usageWindow: 'fiveHour', usageMode: 'used', usageMin: 0.05, usageMax: 1, usageBlizzard: true,
   wallpaper: 'off', wallpaperTime: 'auto', wallpaperScale: 1, wallpaperMerge: true,
+  // Scene the quick panel's wallpaper tile turns back on.
+  lastWallpaper: 'daily',
 };
+// Same order as the light mode list in settings.html and the patterns in overlay.js.
+const LIGHT_MODES = ['steady', 'twinkle', 'chase', 'pulse', 'disco', 'broken'];
 
 const lang = () => i18n.resolveLang(settings.language, app.getLocale());
 const tr = (key, ...args) => i18n.t(lang(), key, ...args);
 /** Settings as sent to renderers, including the resolved UI language and advent calendar state. */
 const publicSettings = () => ({
   ...settings, lang: lang(), unlockedStickers: unlockedStickers(), adventPending: adventPending(),
+  daysToEve: daysUntilChristmasEve(),
   // Claude usage in percent per window (for the settings window).
   usage,
 });
@@ -63,7 +68,7 @@ function driveIntensity() {
 function pollLoad() {
   if (systemLoad.sample(settings)) action('blizzard');
   broadcast('drive', driveIntensity());
-  settingsWindow?.webContents.send('load', systemLoad.state);
+  sendToPanels('load', systemLoad.state);
 }
 
 let usage = { fiveHour: null, sevenDay: null };
@@ -76,7 +81,7 @@ function pollUsage() {
   usage = next;
   if (changed) {
     broadcast('settings', publicSettings());
-    settingsWindow?.webContents.send('settings', publicSettings());
+    sendToPanels('settings', publicSettings());
   }
   const above = (claudeUsage.used(usage, settings) ?? 0) >= claudeUsage.BLIZZARD_THRESHOLD;
   if (above && !usageWasAbove && settings.usageSnow && settings.usageBlizzard) action('blizzard');
@@ -107,6 +112,7 @@ function saveSettings() {
 function setSetting(key, value) {
   if (!(key in DEFAULTS)) return;
   settings[key] = value;
+  if (key === 'wallpaper' && value !== 'off') settings.lastWallpaper = value;
   saveSettings();
   if (key === 'launchAtLogin') app.setLoginItemSettings({ openAtLogin: !!value });
   if (key === 'wallpaper') applyWallpaper();
@@ -117,8 +123,8 @@ function setSetting(key, value) {
     for (const win of wallpapers.values()) if (!win.isDestroyed()) win.webContents.send('wallpaper:shape', wallpaperShape());
   }
   broadcast('settings', publicSettings());
-  settingsWindow?.webContents.send('settings', publicSettings());
-  settingsWindow?.webContents.send('update', updateInfo());
+  sendToPanels('settings', publicSettings());
+  sendToPanels('update', updateInfo());
   updateTray();
 }
 
@@ -450,6 +456,14 @@ function tick() {
 
 let tray = null;
 let settingsWindow = null;
+let quickWindow = null;
+
+/** Sends a message to the windows that show settings: the settings window and the quick panel. */
+function sendToPanels(channel, data) {
+  for (const win of [settingsWindow, quickWindow]) {
+    if (win && !win.isDestroyed()) win.webContents.send(channel, data);
+  }
+}
 
 function daysUntilChristmasEve() {
   const today = new Date();
@@ -483,6 +497,62 @@ function openSettings() {
   settingsWindow.loadFile(path.join(__dirname, 'settings.html'));
   settingsWindow.once('ready-to-show', () => settingsWindow.show());
   settingsWindow.on('closed', () => { settingsWindow = null; });
+}
+
+const QUICK_WIDTH = 360;
+
+/** Places the quick panel next to the tray icon, inside the work area of the tray's screen. */
+function placeQuick(height) {
+  const icon = tray ? tray.getBounds() : { x: 0, y: 0, width: 0, height: 0 };
+  const area = screen.getDisplayMatching(icon).workArea;
+  const gap = 8;
+  let x = Math.round(icon.x + icon.width / 2 - QUICK_WIDTH / 2);
+  // Taskbar at the bottom (usual) puts the panel above the icon, otherwise below it.
+  let y = icon.y > area.y + area.height / 2 ? icon.y - height - gap : icon.y + icon.height + gap;
+  x = Math.min(Math.max(x, area.x + gap), area.x + area.width - QUICK_WIDTH - gap);
+  y = Math.min(Math.max(y, area.y + gap), area.y + area.height - height - gap);
+  quickWindow.setBounds({ x, y, width: QUICK_WIDTH, height });
+}
+
+function showQuick() {
+  if (!quickWindow || quickWindow.isDestroyed()) {
+    quickWindow = new BrowserWindow({
+      width: QUICK_WIDTH, height: 600, frame: false, transparent: true, resizable: false, movable: false,
+      minimizable: false, maximizable: false, fullscreenable: false, skipTaskbar: true, show: false,
+      title: 'WinterWunder', backgroundColor: '#00000000',
+      webPreferences: { preload: PRELOAD },
+    });
+    // Above the snow overlays, which sit at the 'screen-saver' level.
+    quickWindow.setAlwaysOnTop(true, 'screen-saver', 1);
+    quickWindow.loadFile(path.join(__dirname, 'quick.html'));
+    quickWindow.on('blur', hideQuick);
+    quickWindow.on('closed', () => { quickWindow = null; });
+    quickWindow.once('ready-to-show', () => {
+      placeQuick(quickWindow.getBounds().height);
+      quickWindow.show();
+      quickWindow.focus();
+    });
+    return;
+  }
+  placeQuick(quickWindow.getBounds().height);
+  quickWindow.show();
+  quickWindow.focus();
+}
+
+// A click on the tray icon while the panel is open blurs it first, which already hides it; remember
+// that moment so the same click does not open it again.
+let quickHiddenAt = 0;
+
+function hideQuick() {
+  if (!quickWindow || quickWindow.isDestroyed() || !quickWindow.isVisible()) return;
+  quickWindow.hide();
+  quickHiddenAt = Date.now();
+}
+
+function toggleQuick() {
+  if (Date.now() - quickHiddenAt < 300) return;
+  if (quickWindow && !quickWindow.isDestroyed() && quickWindow.isVisible()) hideQuick();
+  else showQuick();
 }
 
 function action(name) {
@@ -537,7 +607,7 @@ const updateInfo = () => ({ ...updater.getState(), offer: updateOffer() });
 let announcedUpdate = null;
 function onUpdateState(u) {
   updateTray();
-  settingsWindow?.webContents.send('update', updateInfo());
+  sendToPanels('update', updateInfo());
   if (u.status === 'ready' && announcedUpdate !== u.version) {
     announcedUpdate = u.version;
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
@@ -549,7 +619,7 @@ function createTray() {
   let img = nativeImage.createFromPath(path.join(ASSETS, 'tray.png'));
   if (process.platform === 'darwin') img = img.resize({ width: 18, height: 18 });
   tray = new Tray(img);
-  tray.on('click', openSettings);
+  tray.on('click', toggleQuick);
   updateTray();
   setInterval(updateTray, 30 * 60 * 1000);
 }
@@ -599,7 +669,7 @@ function openAdventDoor(day) {
       broadcast('deco', deco);
     }
     broadcast('settings', publicSettings());
-    settingsWindow?.webContents.send('settings', publicSettings());
+    sendToPanels('settings', publicSettings());
     updateTray();
   }
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
@@ -656,6 +726,19 @@ ipcMain.on('action', (_e, name) => {
   else if (name === 'usageSetup') shell.openExternal(claudeUsage.SETUP_URL);
   else action(name);
 });
+ipcMain.on('settings:open', () => openSettings());
+ipcMain.on('quick:hide', () => hideQuick());
+ipcMain.on('quick:size', (_e, height) => {
+  if (!quickWindow || quickWindow.isDestroyed() || !(height > 0)) return;
+  if (quickWindow.getBounds().height !== height) placeQuick(height);
+});
+ipcMain.on('lights:next', () => {
+  const next = LIGHT_MODES[(LIGHT_MODES.indexOf(settings.lightMode) + 1) % LIGHT_MODES.length];
+  setSetting('lightMode', next);
+});
+ipcMain.on('wallpaper:toggle', () => {
+  setSetting('wallpaper', settings.wallpaper === 'off' ? settings.lastWallpaper || 'daily' : 'off');
+});
 ipcMain.handle('advent:get', () => adventState());
 ipcMain.handle('update:get', () => updateInfo());
 ipcMain.on('update:check', () => updater.check(true));
@@ -684,6 +767,7 @@ function scheduleDebug() {
   if (ARGS.includes('--ww-plow-test')) setTimeout(() => broadcast('plowTest', {}), 2000);
   if (ARGS.includes('--ww-deco')) setTimeout(() => setDeco(true), 2000);
   if (ARGS.includes('--ww-advent')) setTimeout(openAdvent, 1000);
+  if (ARGS.includes('--ww-quick')) setTimeout(showQuick, 1000);
   const openList = (ARGS.find((a) => a.startsWith('--ww-advent-open=')) || '').split('=')[1];
   if (openList) setTimeout(() => openList.split(',').forEach((d) => openAdventDoor(Number(d))), 3000);
   if (SNAPSHOT_DIR) {
@@ -697,6 +781,10 @@ function scheduleDebug() {
       if (settingsWindow) {
         const img = await settingsWindow.webContents.capturePage();
         fs.writeFileSync(path.join(SNAPSHOT_DIR, 'win-settings.png'), img.toPNG());
+      }
+      if (quickWindow) {
+        const img = await quickWindow.webContents.capturePage();
+        fs.writeFileSync(path.join(SNAPSHOT_DIR, 'win-quick.png'), img.toPNG());
       }
       if (adventWindow) {
         const img = await adventWindow.webContents.capturePage();

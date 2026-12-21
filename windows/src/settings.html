@@ -22,17 +22,11 @@
   header p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
   main { flex: 1; overflow-y: auto; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
   .actions { display: flex; flex-direction: column; gap: 8px; }
-  .actions .row { display: flex; gap: 8px; }
   button {
     flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
     background: rgba(255,255,255,0.08); color: var(--text); font: inherit; cursor: pointer;
   }
   button:hover { background: rgba(255,255,255,0.14); }
-  button.primary { background: var(--accent); border-color: transparent; font-weight: 600; padding: 10px; font-size: 14px; }
-  button.primary:hover { background: #f04848; }
-  button.advent { background: rgba(47, 174, 98, 0.25); border-color: rgba(47, 174, 98, 0.7); padding: 9px; font-size: 13.5px; }
-  button.advent:hover { background: rgba(47, 174, 98, 0.4); }
-  #adventBadge { color: #ffd15a; }
   button.update { background: rgba(245, 158, 40, 0.3); border-color: rgba(245, 158, 40, 0.8); padding: 9px; font-size: 13.5px; }
   button.update:hover { background: rgba(245, 158, 40, 0.45); }
   button.update[hidden] { display: none; }
@@ -65,14 +59,7 @@
 </header>
 <main>
   <div class="actions">
-    <button class="primary" data-action="deco">🎨 <span data-i18n="action.decorate"></span></button>
     <button class="update" id="updateInstall" hidden></button>
-    <button class="advent" data-action="advent"><span data-i18n="action.advent"></span> <span id="adventBadge"></span></button>
-    <div class="row">
-      <button data-action="blizzard" data-i18n="action.blizzard"></button>
-      <button data-action="clearSnow" data-i18n="action.clearSnow"></button>
-      <button data-action="clearDeco" data-i18n="action.clearDeco"></button>
-    </div>
   </div>
 
   <section><h2 data-i18n="section.snow"></h2><div class="card">

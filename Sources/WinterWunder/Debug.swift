@@ -89,6 +89,7 @@ enum DebugTools {
         for (i, code) in L10n.codes.enumerated() {
             L10n.index = i
             let views: [(String, AnyView)] = [
+                ("quick", AnyView(QuickPanelView())),
                 ("settings", AnyView(SettingsView(scrollable: false))),
                 ("toolbar", AnyView(DecoToolbar())),
                 ("advent", AnyView(AdventCalendarView())),

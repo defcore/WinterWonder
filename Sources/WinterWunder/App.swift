@@ -16,7 +16,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate {
         super.init()
         popover.behavior = .transient
         popover.delegate = self
-        let view = SettingsView(close: { [weak self] in self?.popover.performClose(nil) })
+        let view = QuickPanelView(close: { [weak self] in self?.popover.performClose(nil) },
+                                  openSettings: { SettingsWindow.shared.show() })
         popover.contentViewController = NSHostingController(rootView: view)
 
         if let button = item.button {
