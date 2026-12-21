@@ -92,6 +92,8 @@ let wwStrings: [String: [String]] = [
     "wallpaperTime.dawn": ["Immer Morgenrot", "Always sunrise", "Sempre alba"],
     "wallpaperTime.dusk": ["Immer Abendrot", "Always sunset", "Sempre tramonto"],
     "wallpaperTime.night": ["Immer Nacht", "Always night", "Sempre notte"],
+    "set.wallpaperScale": ["Größe um die Symbole", "Size around the icons", "Dimensione intorno alle icone"],
+    "set.wallpaperMerge": ["Nahe Symbole verbinden", "Join nearby icons", "Unisci le icone vicine"],
     "wallpaper.beach": ["🏖️ Meer und Strand", "🏖️ Sea and beach", "🏖️ Mare e spiaggia"],
     "wallpaper.forest": ["🌲 Wald mit Lichtung", "🌲 Forest with a clearing", "🌲 Bosco con radura"],
     "wallpaper.meadow": ["🌼 Blumenwiese", "🌼 Flower meadow", "🌼 Prato fiorito"],

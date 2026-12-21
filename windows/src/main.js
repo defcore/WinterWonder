@@ -38,7 +38,7 @@ const DEFAULTS = {
   windowHats: false, santa: 'rare', plow: 'rare', sounds: false, launchAtLogin: false, language: 'auto', autoUpdate: true,
   loadSnow: false, loadSource: 'cpu', loadMin: 0.05, loadMax: 1, loadBlizzard: true,
   usageSnow: false, usageWindow: 'fiveHour', usageMode: 'used', usageMin: 0.05, usageMax: 1, usageBlizzard: true,
-  wallpaper: 'off', wallpaperTime: 'auto',
+  wallpaper: 'off', wallpaperTime: 'auto', wallpaperScale: 1, wallpaperMerge: true,
 };
 
 const lang = () => i18n.resolveLang(settings.language, app.getLocale());
@@ -112,6 +112,9 @@ function setSetting(key, value) {
   if (key === 'wallpaper') applyWallpaper();
   if (key === 'wallpaperTime') {
     for (const win of wallpapers.values()) if (!win.isDestroyed()) win.webContents.send('wallpaper:time', value);
+  }
+  if (key === 'wallpaperScale' || key === 'wallpaperMerge') {
+    for (const win of wallpapers.values()) if (!win.isDestroyed()) win.webContents.send('wallpaper:shape', wallpaperShape());
   }
   broadcast('settings', publicSettings());
   settingsWindow?.webContents.send('settings', publicSettings());
@@ -237,7 +240,9 @@ function applyWallpaper() {
       webPreferences: { preload: PRELOAD, backgroundThrottling: false },
     });
     win.setIgnoreMouseEvents(true);
-    win.loadFile(path.join(__dirname, 'wallpaper.html'), { query: { scene, time: settings.wallpaperTime, display: String(d.id) } });
+    win.loadFile(path.join(__dirname, 'wallpaper.html'), {
+      query: { scene, time: settings.wallpaperTime, scale: String(settings.wallpaperScale), merge: settings.wallpaperMerge ? '1' : '0', display: String(d.id) },
+    });
     win.once('ready-to-show', () => {
       if (win.isDestroyed()) return;
       win.showInactive();
@@ -246,6 +251,9 @@ function applyWallpaper() {
     wallpapers.set(d.id, win);
   }
 }
+
+/** Size of the scenery around the icons and whether close icons are joined (WWWallpaper.setIconShape). */
+const wallpaperShape = () => ({ scale: settings.wallpaperScale, merge: settings.wallpaperMerge });
 
 function attachWallpaper(win, d) {
   try {

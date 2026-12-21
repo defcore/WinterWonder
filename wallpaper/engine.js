@@ -5,6 +5,8 @@
  * The page fills one display. Coordinates are local to that display, in points/DIP, y down.
  * The host app reports the desktop icons of the display as rectangles through
  * WWWallpaper.setIcons([{ x, y, w, h }]) and picks the scene with WWWallpaper.setScene(id).
+ * WWWallpaper.setIconShape({ scale, merge }) sets how far the scenery around the icons reaches and
+ * whether icons close to each other share one connected patch of it.
  *
  * A scene is registered with WW.scene(id, factory). factory(env) returns an object with
  *   resize(w, h)   the display size changed (also called once at start)
@@ -77,6 +79,51 @@
     return g;
   };
 
+  // ------------------------------------------------------------------ icon shape
+
+  // Two icons are joined when the gap between them is at most this many times their size.
+  WW.MERGE_REACH = 1.8;
+  // Smaller gaps are left alone: the scenery of both icons already touches there.
+  const MIN_GAP = 4;
+
+  /** Rectangle scaled by k around its centre. */
+  WW.scaleRect = (r, k) => ({ x: r.x + (r.w * (1 - k)) / 2, y: r.y + (r.h * (1 - k)) / 2, w: r.w * k, h: r.h * k });
+
+  /**
+   * The areas the scenes build on: every icon scaled by `scale` around its centre and, with
+   * `merge`, a bridge over the gap between neighbours so that their scenery grows together.
+   * Bridges join icons side by side, one above the other and diagonally (which fills the middle
+   * of a 2 x 2 block). They are passed to the scenes like icons.
+   */
+  WW.shapeIcons = function (list, { scale = 1, merge = true } = {}) {
+    const rects = list.map((r) => WW.scaleRect(r, scale));
+    if (!merge) return rects;
+    const bridges = [];
+    // A bridge that crosses a third icon would only pile more scenery onto it.
+    const add = (br, i, j) => {
+      if (!rects.some((c, k) => k !== i && k !== j && WW.overlap(c, br))) bridges.push(br);
+    };
+    for (let i = 0; i < rects.length; i++) {
+      for (let j = i + 1; j < rects.length; j++) {
+        const a = rects[i], b = rects[j];
+        const [l, r] = a.x <= b.x ? [a, b] : [b, a];
+        const [t, u] = a.y <= b.y ? [a, b] : [b, a];
+        const gx = r.x - (l.x + l.w), gy = u.y - (t.y + t.h);
+        const reachX = ((a.w + b.w) / 2) * WW.MERGE_REACH, reachY = ((a.h + b.h) / 2) * WW.MERGE_REACH;
+        const top = Math.max(a.y, b.y), bottom = Math.min(a.y + a.h, b.y + b.h);
+        const left = Math.max(a.x, b.x), right = Math.min(a.x + a.w, b.x + b.w);
+        if (gx >= MIN_GAP && gx <= reachX && bottom - top > Math.min(a.h, b.h) * 0.4) {
+          add({ x: l.x + l.w, y: top, w: gx, h: bottom - top }, i, j);
+        } else if (gy >= MIN_GAP && gy <= reachY && right - left > Math.min(a.w, b.w) * 0.4) {
+          add({ x: left, y: t.y + t.h, w: right - left, h: gy }, i, j);
+        } else if (gx >= MIN_GAP && gy >= MIN_GAP && gx <= reachX && gy <= reachY) {
+          add({ x: l.x + l.w, y: t.y + t.h, w: gx, h: gy }, i, j);
+        }
+      }
+    }
+    return rects.concat(bridges);
+  };
+
   // ------------------------------------------------------------------ scenes
 
   const factories = new Map();
@@ -92,7 +139,9 @@
   let H = 0;
   let current = null;
   let currentId = null;
-  let icons = [];
+  let icons = []; // as reported by the host
+  let shaped = []; // what the scenes get: scaled and joined (WW.shapeIcons)
+  let iconShape = { scale: 1, merge: true };
   let last = 0;
   let t0 = 0;
   let fps = 30;
@@ -149,7 +198,7 @@
     if (current) {
       current.env.dpr = dpr;
       current.scene.resize(W, H);
-      current.scene.icons(icons);
+      current.scene.icons(shaped);
     }
   }
 
@@ -182,7 +231,7 @@
     const scene = factories.get(id)(env);
     current = { env, scene };
     scene.resize(W, H);
-    scene.icons(icons);
+    scene.icons(shaped);
   }
 
   /** Icons as reported by the host; tiny or off-screen rectangles are dropped. */
@@ -190,7 +239,20 @@
     icons = (Array.isArray(list) ? list : [])
       .map((r) => ({ x: +r.x, y: +r.y, w: +r.w || +r.width, h: +r.h || +r.height }))
       .filter((r) => r.w > 4 && r.h > 4 && r.x + r.w > 0 && r.y + r.h > 0 && r.x < W + 1 && r.y < H + 1);
-    if (current) current.scene.icons(icons);
+    reshape();
+  }
+
+  function reshape() {
+    shaped = WW.shapeIcons(icons, iconShape);
+    if (current) current.scene.icons(shaped);
+  }
+
+  /** scale: size of the scenery around each icon (1 = as before, 0.5...2); merge: join close icons. */
+  function setIconShape({ scale = iconShape.scale, merge = iconShape.merge } = {}) {
+    const next = { scale: WW.clamp(+scale || 1, 0.5, 2), merge: !!merge };
+    if (next.scale === iconShape.scale && next.merge === iconShape.merge) return;
+    iconShape = next;
+    reshape();
   }
 
   root.WWWallpaper = {
@@ -204,6 +266,7 @@
       else window.addEventListener('resize', resize);
       resize();
       if (opts.time) timeMode = opts.time;
+      if (opts.shape) setIconShape(opts.shape);
       updateLight(performance.now());
       setScene(opts.scene || 'ski');
       if (opts.icons) setIcons(opts.icons);
@@ -212,6 +275,7 @@
     /** A scene id, or 'daily' for a random scene that changes every day. */
     setScene,
     setIcons,
+    setIconShape,
     setFps(v) { fps = WW.clamp(+v || 30, 5, 60); },
     /** 'auto' (follows the clock) or a fixed 'day', 'dawn', 'dusk', 'night'. */
     setTimeMode(mode) {

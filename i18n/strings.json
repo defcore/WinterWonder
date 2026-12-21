@@ -94,6 +94,8 @@
     "wallpaperTime.dawn": { "de": "Immer Morgenrot", "en": "Always sunrise", "it": "Sempre alba" },
     "wallpaperTime.dusk": { "de": "Immer Abendrot", "en": "Always sunset", "it": "Sempre tramonto" },
     "wallpaperTime.night": { "de": "Immer Nacht", "en": "Always night", "it": "Sempre notte" },
+    "set.wallpaperScale": { "de": "Größe um die Symbole", "en": "Size around the icons", "it": "Dimensione intorno alle icone" },
+    "set.wallpaperMerge": { "de": "Nahe Symbole verbinden", "en": "Join nearby icons", "it": "Unisci le icone vicine" },
     "wallpaper.beach": { "de": "🏖️ Meer und Strand", "en": "🏖️ Sea and beach", "it": "🏖️ Mare e spiaggia" },
     "wallpaper.forest": { "de": "🌲 Wald mit Lichtung", "en": "🌲 Forest with a clearing", "it": "🌲 Bosco con radura" },
     "wallpaper.meadow": { "de": "🌼 Blumenwiese", "en": "🌼 Flower meadow", "it": "🌼 Prato fiorito" },

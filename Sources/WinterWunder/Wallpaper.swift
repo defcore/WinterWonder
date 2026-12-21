@@ -117,10 +117,11 @@ final class WallpaperManager: NSObject, WKNavigationDelegate {
         pollIcons()
     }
 
-    /// Sends the scene and the time-of-day mode from the settings.
+    /// Sends the scene, the time-of-day mode and the icon shape from the settings.
     private func configure(_ view: WKWebView) {
         let s = AppSettings.shared
-        run(view, "WWWallpaper.setTimeMode('\(s.wallpaperTime.rawValue)'); WWWallpaper.setScene('\(s.wallpaper.rawValue)')")
+        let shape = "{scale:\(s.wallpaperScale),merge:\(s.wallpaperMerge)}"
+        run(view, "WWWallpaper.setTimeMode('\(s.wallpaperTime.rawValue)'); WWWallpaper.setIconShape(\(shape)); WWWallpaper.setScene('\(s.wallpaper.rawValue)')")
     }
 
     private func run(_ view: WKWebView, _ js: String) {

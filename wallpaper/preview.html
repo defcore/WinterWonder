@@ -36,12 +36,20 @@
   const q = new URLSearchParams(location.search);
   // Two icon columns on the left, a group on the right and a few loose ones, like a real desktop.
   const icons = [];
-  for (let i = 0; i < 6; i++) icons.push({ x: 12, y: 10 + i * 92, w: 76, h: 84 });
-  for (let i = 0; i < 4; i++) icons.push({ x: 92, y: 10 + i * 92, w: 76, h: 84 });
-  for (let i = 0; i < 5; i++) icons.push({ x: innerWidth - 90, y: 10 + i * 92, w: 76, h: 84 });
-  icons.push({ x: innerWidth - 172, y: 10, w: 76, h: 84 });
-  icons.push({ x: 420, y: innerHeight - 260, w: 76, h: 84 });
-  icons.push({ x: 500, y: innerHeight - 220, w: 76, h: 84 });
+  if (q.get('layout') === 'grid') {
+    // Large icons on a wide grid as Finder lays them out: the gaps are bigger than the icons.
+    for (let i = 0; i < 4; i++) icons.push({ x: innerWidth - 130, y: 40 + i * 120, w: 64, h: 64 });
+    for (let i = 0; i < 3; i++) icons.push({ x: innerWidth - 250, y: 40 + i * 120, w: 64, h: 64 });
+    icons.push({ x: innerWidth - 370, y: 160, w: 64, h: 64 });
+    icons.push({ x: 300, y: 300, w: 64, h: 64 });
+  } else {
+    for (let i = 0; i < 6; i++) icons.push({ x: 12, y: 10 + i * 92, w: 76, h: 84 });
+    for (let i = 0; i < 4; i++) icons.push({ x: 92, y: 10 + i * 92, w: 76, h: 84 });
+    for (let i = 0; i < 5; i++) icons.push({ x: innerWidth - 90, y: 10 + i * 92, w: 76, h: 84 });
+    icons.push({ x: innerWidth - 172, y: 10, w: 76, h: 84 });
+    icons.push({ x: 420, y: innerHeight - 260, w: 76, h: 84 });
+    icons.push({ x: 500, y: innerHeight - 220, w: 76, h: 84 });
+  }
   if (q.get('icons') !== '0') {
     for (const r of icons) {
       const d = document.createElement('div');
@@ -52,7 +60,8 @@
       document.body.appendChild(d);
     }
   }
-  WWWallpaper.start(document.getElementById('c'), { scene: q.get('scene') || 'ski', icons, time: q.get('time') || 'auto' });
+  const shape = { scale: +(q.get('scale') || 1), merge: q.get('merge') !== '0' };
+  WWWallpaper.start(document.getElementById('c'), { scene: q.get('scene') || 'ski', icons, time: q.get('time') || 'auto', shape });
 </script>
 </body>
 </html>
