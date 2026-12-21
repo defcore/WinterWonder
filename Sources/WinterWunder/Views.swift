@@ -84,7 +84,7 @@ struct DecoToolbar: View {
     }
 }
 
-// MARK: - Settings popover
+// MARK: - Settings window content
 
 struct SettingsView: View {
     @ObservedObject var settings = AppSettings.shared
@@ -93,7 +93,6 @@ struct SettingsView: View {
     @ObservedObject var updater = Updater.shared
     @ObservedObject var usage = ClaudeUsage.shared
     @ObservedObject var load = SystemLoad.shared
-    var close: () -> Void = {}
     /// Debug rendering uses `false` because ImageRenderer cannot draw ScrollView contents.
     var scrollable = true
 
@@ -114,7 +113,6 @@ struct SettingsView: View {
 
     private var content: some View {
                 VStack(alignment: .leading, spacing: 14) {
-                    actions
                     section(L("section.snow")) {
                         Toggle(L("set.snowEnabled"), isOn: $settings.snowEnabled)
                         slider(L("set.intensity"), $settings.intensity, 0...1)
@@ -264,68 +262,6 @@ struct SettingsView: View {
         case .failed: return L("update.failed")
         case .downloading(let v): return L("update.downloading", text: v)
         case .ready(let v), .available(let v): return L("update.current", text: current) + " → " + v
-        }
-    }
-
-    /// Label of the update button while a newer version waits.
-    private var updateOffer: String? {
-        switch updater.state {
-        case .ready(let v): return L("update.install", text: v)
-        case .available(let v): return L("update.download", text: v)
-        default: return nil
-        }
-    }
-
-    private var actions: some View {
-        VStack(spacing: 8) {
-            if let offer = updateOffer {
-                Button {
-                    close()
-                    updater.install()
-                } label: {
-                    Text(offer).frame(maxWidth: .infinity)
-                }
-                .controlSize(.large)
-                .buttonStyle(.borderedProminent)
-                .tint(.orange)
-            }
-            Button {
-                close()
-                state.decoMode = true
-            } label: {
-                Label(L("action.decorate"), systemImage: "paintbrush.pointed.fill")
-                    .frame(maxWidth: .infinity)
-            }
-            .controlSize(.large)
-            .buttonStyle(.borderedProminent)
-            .tint(.red)
-            Button {
-                close()
-                AdventWindow.shared.show()
-            } label: {
-                HStack(spacing: 6) {
-                    Text(L("action.advent"))
-                    if let p = advent.pending {
-                        Text("· " + L("advent.badge", p)).foregroundStyle(.yellow)
-                    }
-                }
-                .frame(maxWidth: .infinity)
-            }
-            .controlSize(.large)
-            .buttonStyle(.bordered)
-            .tint(.green)
-            HStack(spacing: 8) {
-                Button { SnowWorld.shared.startBlizzard() } label: {
-                    Text(L("action.blizzard")).frame(maxWidth: .infinity)
-                }
-                Button { SnowWorld.shared.clearAllSnow() } label: {
-                    Text(L("action.clearSnow")).frame(maxWidth: .infinity)
-                }
-                Button { DecorationStore.shared.removeAll() } label: {
-                    Text(L("action.clearDeco")).frame(maxWidth: .infinity)
-                }
-            }
-            .controlSize(.regular)
         }
     }
 

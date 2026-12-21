@@ -852,6 +852,131 @@
     "en": "Ho ho ho! Merry Christmas!",
     "it": "Oh oh oh! Buon Natale!"
   },
+  "quick.days": {
+    "de": "Noch %d Tage",
+    "en": "%d days to go",
+    "it": "Ancora %d giorni"
+  },
+  "quick.tomorrow": {
+    "de": "Morgen!",
+    "en": "Tomorrow!",
+    "it": "Domani!"
+  },
+  "quick.after": {
+    "de": "Frohe Weihnachten",
+    "en": "Merry Christmas",
+    "it": "Buon Natale"
+  },
+  "quick.snowfall": {
+    "de": "Schneefall",
+    "en": "Snowfall",
+    "it": "Nevicata"
+  },
+  "quick.on": {
+    "de": "An",
+    "en": "On",
+    "it": "Attiva"
+  },
+  "quick.off": {
+    "de": "Aus",
+    "en": "Off",
+    "it": "Spenta"
+  },
+  "quick.decorateSub": {
+    "de": "Kugeln, Lichter, Sticker",
+    "en": "Baubles, lights, stickers",
+    "it": "Palline, luci, adesivi"
+  },
+  "quick.advent": {
+    "de": "Advent",
+    "en": "Advent",
+    "it": "Avvento"
+  },
+  "quick.adventDoor": {
+    "de": "Türchen %d wartet",
+    "en": "Door %d is waiting",
+    "it": "La casella %d aspetta"
+  },
+  "quick.adventOpen": {
+    "de": "Kalender öffnen",
+    "en": "Open calendar",
+    "it": "Apri il calendario"
+  },
+  "quick.blizzard": {
+    "de": "Schneesturm",
+    "en": "Blizzard",
+    "it": "Bufera"
+  },
+  "quick.blizzardSub": {
+    "de": "Jetzt starten",
+    "en": "Start now",
+    "it": "Avvia ora"
+  },
+  "quick.clearSnow": {
+    "de": "Wegräumen",
+    "en": "Clear snow",
+    "it": "Spala"
+  },
+  "quick.clearDeco": {
+    "de": "Deko weg",
+    "en": "Clear deco",
+    "it": "Togli deco"
+  },
+  "quick.santa": {
+    "de": "Santa",
+    "en": "Santa",
+    "it": "Babbo"
+  },
+  "quick.plow": {
+    "de": "Pflug",
+    "en": "Plow",
+    "it": "Spazzaneve"
+  },
+  "quick.hats": {
+    "de": "Mützen",
+    "en": "Hats",
+    "it": "Cappelli"
+  },
+  "quick.hatsOn": {
+    "de": "Auf allen Fenstern",
+    "en": "On every window",
+    "it": "Su ogni finestra"
+  },
+  "quick.lights": {
+    "de": "Lichterketten",
+    "en": "Fairy lights",
+    "it": "Luci"
+  },
+  "quick.wallpaper": {
+    "de": "Hintergrund",
+    "en": "Wallpaper",
+    "it": "Sfondo"
+  },
+  "quick.wallpaperDaily": {
+    "de": "Jeden Tag neu",
+    "en": "New every day",
+    "it": "Nuovo ogni giorno"
+  },
+  "quick.sounds": {
+    "de": "Töne",
+    "en": "Sounds",
+    "it": "Suoni"
+  },
+  "quick.soundsOn": {
+    "de": "Ho-ho-ho an",
+    "en": "Ho-ho-ho on",
+    "it": "Oh-oh-oh attivo"
+  },
+  "quick.muted": {
+    "de": "Stumm",
+    "en": "Muted",
+    "it": "Muto"
+  },
+  "quick.allSettings": {
+    "de": "Alle Einstellungen …",
+    "en": "All settings …",
+    "it": "Tutte le impostazioni …"
+  },
   "tray.settings": {
     "de": "Einstellungen…",
     "en": "Settings…",

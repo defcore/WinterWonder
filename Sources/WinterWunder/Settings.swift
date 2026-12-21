@@ -129,7 +129,17 @@ final class AppSettings: ObservableObject {
     @Published var wallpaper: WallpaperScene {
         didSet {
             d.set(wallpaper.rawValue, forKey: "wallpaper")
+            if wallpaper != .off { d.set(wallpaper.rawValue, forKey: "lastWallpaper") }
             WallpaperManager.shared.apply()
+        }
+    }
+
+    /// Turns the live wallpaper off, or back on with the scene used last (daily random at first).
+    func toggleWallpaper() {
+        if wallpaper != .off {
+            wallpaper = .off
+        } else {
+            wallpaper = d.string(forKey: "lastWallpaper").flatMap(WallpaperScene.init(rawValue:)) ?? .daily
         }
     }
     @Published var wallpaperTime: WallpaperTime {

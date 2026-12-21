@@ -12,8 +12,6 @@ async function translate(lang) {
 
 function apply(settings) {
   translate(settings.lang || 'en');
-  const p = settings.adventPending;
-  document.getElementById('adventBadge').textContent = p ? `· ${window.WWI18N.t(settings.lang || 'en', 'advent.badge', p)}` : '';
   // Claude usage status line; the setup button shows while there is no data.
   const t = (key) => window.WWI18N.t(settings.lang || 'en', key);
   const u = settings.usage || {};
@@ -45,8 +43,7 @@ for (const el of document.querySelectorAll('[data-action]')) {
   el.addEventListener('click', (e) => {
     e.preventDefault();
     const a = el.dataset.action;
-    if (a === 'deco') window.ww.send('deco:set', true);
-    else if (a === 'quit') window.ww.send('action', 'quit');
+    if (a === 'quit') window.ww.send('action', 'quit');
     else window.ww.send('action', a);
   });
 }
