@@ -12,7 +12,7 @@ The UI is available in German, English and Italian (system language by default, 
 | `WinterWunder-Setup-<version>-arm64.exe` | Windows on ARM (e.g. Snapdragon laptops) |
 | `WinterWunder-<version>-<arch>-portable.zip` | No installation: unzip and run `WinterWunder.exe` |
 
-The installer is not code-signed, so SmartScreen shows "Windows protected your PC": click **More info → Run anyway**. The app installs per user (no admin rights) and appears in the system tray (bottom right, possibly under the ^ arrow).
+The installer is not code-signed, so SmartScreen shows "Windows protected your PC": click **More info → Run anyway**. The app installs per user (no admin rights) and appears in the system tray (bottom right, possibly under the ^ arrow). A click on the tray icon opens the quick panel with tiles for the everyday actions and "All settings …"; a right-click opens the tray menu.
 
 Requires Windows 10 or 11.
 
@@ -44,11 +44,11 @@ Debug flags: `--ww-demo`, `--ww-settings` (open settings on start), `--ww-fake-w
 
 ## Automatic updates
 
-The app reads the release feed `latest.json` from the project page (see "Publishing a version" in the main README) 15 seconds after start and every 6 hours. An installed copy downloads the setup for its architecture in the background, verifies its SHA-256 against the feed and then offers "Install version … and restart" in the tray menu and the settings; the setup runs silently and starts the new version. A portable copy cannot replace itself and gets a link to the download page. "Download updates automatically" in the settings switches the background download off, "Check for updates" checks at once. The code is in `src/updater.js`.
+The app reads the release feed `latest.json` from the project page (see "Publishing a version" in the main README) 15 seconds after start and every 6 hours. An installed copy downloads the setup for its architecture in the background, verifies its SHA-256 against the feed and then offers "Install version … and restart" in the tray menu, the quick panel and the settings; the setup runs silently and starts the new version. A portable copy cannot replace itself and gets a link to the download page. "Download updates automatically" in the settings switches the background download off, "Check for updates" checks at once. The code is in `src/updater.js`.
 
 ## How it works
 
-- `src/main.js` – one transparent, click-through, always-on-top window per display; tray, settings window, global shortcuts, settings persistence (`%APPDATA%/WinterWunder/settings.json`).
+- `src/main.js` – one transparent, click-through, always-on-top window per display; tray, quick panel (`src/quick.html`), settings window, global shortcuts, settings persistence (`%APPDATA%/WinterWunder/settings.json`).
 - `src/win32.js` – Win32 calls via [koffi](https://koffi.dev): `EnumWindows` (front-to-back order), `DwmGetWindowAttribute` for the visible frame and cloaking (other virtual desktops), `GetAsyncKeyState` for the shovel keys. No extra permissions are needed.
 - `src/decostore.js` – saves placed decorations and light strings to `%APPDATA%/WinterWunder/decorations.json` and puts them back after a restart (also when the overlays are rebuilt after a display change). Window handles survive a restart of WinterWunder; after a reboot, decorations go to the window of the same app (executable and window class) whose size and position fit best as soon as one appears, and wait up to two weeks for it. `npm test` runs its tests. Demo mode neither reads nor writes the file.
 - `src/overlay.js` – canvas renderer and simulation per display (snow height maps per window edge and for the taskbar, particles, decorations, light strings, Santa).

@@ -42,6 +42,7 @@ const DEFAULTS = {
   // Scene the quick panel's wallpaper tile turns back on.
   lastWallpaper: 'daily',
 };
+// Same order as the light mode list in settings.html and the patterns in overlay.js.
 const LIGHT_MODES = ['steady', 'twinkle', 'chase', 'pulse', 'disco', 'broken'];
 
 const lang = () => i18n.resolveLang(settings.language, app.getLocale());
@@ -111,12 +112,10 @@ function saveSettings() {
 function setSetting(key, value) {
   if (!(key in DEFAULTS)) return;
   settings[key] = value;
+  if (key === 'wallpaper' && value !== 'off') settings.lastWallpaper = value;
   saveSettings();
   if (key === 'launchAtLogin') app.setLoginItemSettings({ openAtLogin: !!value });
-  if (key === 'wallpaper') {
-    if (value !== 'off') settings.lastWallpaper = value;
-    applyWallpaper();
-  }
+  if (key === 'wallpaper') applyWallpaper();
   if (key === 'wallpaperTime') {
     for (const win of wallpapers.values()) if (!win.isDestroyed()) win.webContents.send('wallpaper:time', value);
   }
@@ -531,6 +530,7 @@ function showQuick() {
     quickWindow.once('ready-to-show', () => {
       placeQuick(quickWindow.getBounds().height);
       quickWindow.show();
+      quickWindow.focus();
     });
     return;
   }

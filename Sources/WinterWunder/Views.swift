@@ -88,8 +88,6 @@ struct DecoToolbar: View {
 
 struct SettingsView: View {
     @ObservedObject var settings = AppSettings.shared
-    @ObservedObject var state = AppState.shared
-    @ObservedObject var advent = AdventStore.shared
     @ObservedObject var updater = Updater.shared
     @ObservedObject var usage = ClaudeUsage.shared
     @ObservedObject var load = SystemLoad.shared

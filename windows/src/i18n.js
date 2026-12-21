@@ -172,21 +172,6 @@
     "en": "Decorate",
     "it": "Decora"
   },
-  "action.blizzard": {
-    "de": "🌨️ Schneesturm",
-    "en": "🌨️ Blizzard",
-    "it": "🌨️ Bufera"
-  },
-  "action.clearSnow": {
-    "de": "🧹 Wegräumen",
-    "en": "🧹 Clear snow",
-    "it": "🧹 Sgombra"
-  },
-  "action.clearDeco": {
-    "de": "🗑️ Deko weg",
-    "en": "🗑️ Remove decor",
-    "it": "🗑️ Togli addobbi"
-  },
   "action.callSanta": {
     "de": "Jetzt rufen 🛷",
     "en": "Call now 🛷",
@@ -617,11 +602,6 @@
     "en": "Santa",
     "it": "Babbo Natale"
   },
-  "action.advent": {
-    "de": "🗓️ Adventskalender",
-    "en": "🗓️ Advent calendar",
-    "it": "🗓️ Calendario dell'Avvento"
-  },
   "advent.title": {
     "de": "Adventskalender",
     "en": "Advent calendar",
@@ -875,12 +855,12 @@
   "quick.on": {
     "de": "An",
     "en": "On",
-    "it": "Attiva"
+    "it": "On"
   },
   "quick.off": {
     "de": "Aus",
     "en": "Off",
-    "it": "Spenta"
+    "it": "Off"
   },
   "quick.decorateSub": {
     "de": "Kugeln, Lichter, Sticker",

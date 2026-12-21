@@ -11,7 +11,7 @@ Requirements: macOS 14+, Xcode command line tools (Swift 5.9+).
 open build/WinterWunder.app
 ```
 
-The app lives in the menu bar (🎄 with a countdown to Christmas Eve). Click it to open the settings.
+The app lives in the menu bar (🎄 with a countdown to Christmas Eve). Click it to open the quick panel (tiles for snowfall, decorating, the advent calendar, blizzard, Santa, the plow and more); "All settings …" there opens the window with every option.
 
 ## Release
 
@@ -44,7 +44,7 @@ scripts/publish.sh 1.5.0 notes.md                                       # notes 
 
 ### Automatic updates
 
-The app checks the feed 15 seconds after launch and every 6 hours. With "Download updates automatically" on (default) a newer version is downloaded in the background, verified against the SHA-256 from the feed and unpacked; a bubble, a ⬆️ in the menu bar and an orange button in the settings then offer "Install version … and restart". One click swaps the app bundle and relaunches. With the setting off, the same button appears and downloads first. "Check for updates" in the settings checks at once.
+The app checks the feed 15 seconds after launch and every 6 hours. With "Download updates automatically" on (default) a newer version is downloaded in the background, verified against the SHA-256 from the feed and unpacked; a bubble, a ⬆️ in the menu bar and an orange button in the quick panel then offer "Install version … and restart". One click swaps the app bundle and relaunches. With the setting off, the same button appears and downloads first. "Check for updates" in the settings checks at once.
 
 A copy that cannot replace itself (opened from the disk image, or in a folder the user may not write to) gets a button that opens the download page instead. Versions before 1.5.0 have no update check and must be updated by hand once.
 
@@ -98,7 +98,7 @@ With both drivers on (Claude usage and system load), the one asking for more sno
 - **Light modes** – steady, twinkle, chase, pulse, disco and "loose connection", with palettes and brightness/speed.
 - **Santa** – flies across the screen now and then with Rudolph, says something silly and drops presents that land on windows. Open them in decoration mode for a surprise.
 - **Snowplow** – now and then (when the ground has snow) a snowplow with a flashing beacon drives along the bottom of a screen, scrapes the ground clean, pushes a berm of snow off the screen and spreads salt. The driver changes every time. Frequency in the settings, or call it with ⌃⌥P.
-- **Advent calendar** – 24 doors (settings → 🗓️ Advent calendar), one per December day: new stickers for decoration mode, jokes and effects (golden snow, cookie rain, shooting stars, giant flakes, a light garland in disco mode, confetti, Santa, the snowplow) and a finale on the 24th. Missed doors can be opened later, opened ones replayed. A 🚪 in the menu bar and a daily bubble remind you while today's door is closed. The doors are defined in `i18n/strings.json` (`advent`).
+- **Advent calendar** – 24 doors (Advent tile in the quick panel), one per December day: new stickers for decoration mode, jokes and effects (golden snow, cookie rain, shooting stars, giant flakes, a light garland in disco mode, confetti, Santa, the snowplow) and a finale on the 24th. Missed doors can be opened later, opened ones replayed. A 🚪 in the menu bar and a daily bubble remind you while today's door is closed. The doors are defined in `i18n/strings.json` (`advent`).
 - **Claude usage (experimental)** – optionally the snowfall follows how much of your Claude subscription limit is used or left (see "Claude usage" above).
 - **System load** – optionally the snowfall follows the processor or memory load: the busier the computer, the more snow (see "System load" above).
 - **Live wallpaper** (settings → 🏔️ Live wallpaper, off by default) – replaces the desktop picture with an animated scene that adapts to the desktop icons: trees (corals underwater) grow where folders and shortcuts are, grow or sink back when icons are added, moved or removed, and everything else keeps clear of them. Winter: ski slope with skiers and a chairlift (built where there are the fewest icons), skating on a frozen lake, Christmas village, sledding hill with snowmen and a snowball fight, winter forest where deer, foxes and hares leave tracks, Christmas market with a carousel, steam railway with tunnels under the forests, Antarctic floe with penguins, northern lights over an igloo with a husky team (seen from the side), Santa's workshop with elves and a sleigh that takes off (most often on Christmas Eve), ice stock sport and ice fishing. Summer: sea and beach (the sea lies on the side with fewer icons), forest with a clearing, flower meadow, farm with pasture and tractor, underwater world. "Size around the icons" makes the scenery around each icon smaller or larger (default as is), and "Join nearby icons" (on by default) lets the scenery of icons close to each other grow into one patch. The option "A different scene every day" picks a random scene at local midnight (the same one on every screen, never yesterday's). The light follows the time of day (sun position from the clock and time zone): sunrise, day, sunset, night with glowing lamps, windows and fireflies, or a fixed time of day. See "Live wallpaper" below.
