@@ -181,6 +181,7 @@ struct SettingsView: View {
                         }
                         slider(L("set.wallpaperScale"), $settings.wallpaperScale, 0.5...2)
                         Toggle(L("set.wallpaperMerge"), isOn: $settings.wallpaperMerge)
+                        Toggle(L("set.wallpaperClearLabels"), isOn: $settings.wallpaperClearLabels)
                         Text(L("wallpaper.note")).font(.caption).foregroundStyle(.secondary)
                         if settings.wallpaper != .off && !WallpaperManager.shared.hasAccess {
                             HStack {

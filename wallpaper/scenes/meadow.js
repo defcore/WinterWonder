@@ -114,6 +114,8 @@
     const free = (x, y) => !blockers.some((b) => WW.inside(b, x, y));
 
     return {
+      ground: () => bg,
+
       resize(w, h) {
         W = w; H = h;
         paintBackground();

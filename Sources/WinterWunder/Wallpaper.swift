@@ -118,9 +118,10 @@ final class WallpaperManager: NSObject, WKNavigationDelegate {
     }
 
     /// Sends the scene, the time-of-day mode and the icon shape from the settings.
+    /// Finder reports only the icon pictures; the engine assumes the names below them.
     private func configure(_ view: WKWebView) {
         let s = AppSettings.shared
-        let shape = "{scale:\(s.wallpaperScale),merge:\(s.wallpaperMerge)}"
+        let shape = "{scale:\(s.wallpaperScale),merge:\(s.wallpaperMerge),clearLabels:\(s.wallpaperClearLabels)}"
         run(view, "WWWallpaper.setTimeMode('\(s.wallpaperTime.rawValue)'); WWWallpaper.setIconShape(\(shape)); WWWallpaper.setScene('\(s.wallpaper.rawValue)')")
     }
 

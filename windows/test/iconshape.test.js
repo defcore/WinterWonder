@@ -66,3 +66,28 @@ test('iconsOnly leaves out the bridges', () => {
   const list = [icon(0, 0), icon(120, 0)];
   assert.deepStrictEqual(WW.iconsOnly(WW.shapeIcons(list)), list);
 });
+
+test('with clearLabels a reported name is cut off the icon and kept as its label', () => {
+  // Windows: bounds of picture and name together, the name reported separately.
+  const label = { x: 0, y: 48, w: 76, h: 36 };
+  const [r] = WW.shapeIcons([{ x: 0, y: 0, w: 76, h: 84, label }], { merge: false, clearLabels: true });
+  assert.deepStrictEqual(r, { x: 0, y: 0, w: 76, h: 48, label });
+});
+
+test('with clearLabels a name that is not reported is assumed below the picture', () => {
+  // macOS: Finder reports the picture only.
+  const [r] = WW.shapeIcons([icon(100, 100)], { merge: false, clearLabels: true });
+  assert.deepStrictEqual({ x: r.x, y: r.y, w: r.w, h: r.h }, { x: 100, y: 100, w: 64, h: 64 });
+  assert.ok(r.label.y >= 164 && r.label.w > 64 && r.label.x < 100);
+});
+
+test('with clearLabels close icons are still joined', () => {
+  const out = WW.shapeIcons([icon(0, 0), icon(120, 0)], { clearLabels: true });
+  assert.strictEqual(out.length, 3);
+  assert.ok(out[2].bridge);
+});
+
+test('without clearLabels a reported name changes nothing', () => {
+  const list = [{ x: 0, y: 0, w: 76, h: 84, label: { x: 0, y: 48, w: 76, h: 36 } }];
+  assert.deepStrictEqual(WW.shapeIcons(list, { merge: false }), [{ x: 0, y: 0, w: 76, h: 84 }]);
+});

@@ -356,6 +356,8 @@
     }
 
     return {
+      ground: () => bg,
+
       resize(w, h) {
         W = w; H = h;
         blockers = forest.blockers(10);
