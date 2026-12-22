@@ -27,7 +27,7 @@
     const half = (s) => (2.5 + 125 * Math.pow(s, 1.45)) * u;
     const yAt = (s) => horizon + (H - horizon) * s;
     const xAt = (s, r = road) => WW.lerp(r.far, r.near, Math.pow(s, 1.25))
-      + Math.sin(Math.pow(s, 0.62) * Math.PI * 2.1) * r.bend * Math.pow(Math.max(0, 1 - s), 0.6) * (0.35 + s);
+      + Math.sin(Math.pow(s, 0.62) * Math.PI * 2.1) * r.bend * Math.max(0, 1 - s * s) * (0.35 + s);
 
     function chooseRoad() {
       let best = null;
@@ -315,8 +315,8 @@
         for (const m of [-1, 1]) WW.glow(c, x + m * 16 * k, y - 13 * k, 14 * k, [255, 50, 25], 0.8 * level);
       } else {
         for (const m of [-1, 1]) {
-          WW.glow(c, x + m * 16 * k, y - 12 * k, (30 + 10 * S) * k, [255, 236, 190], 0.75 * level);
-          WW.glow(c, x + m * 16 * k, y - 12 * k, 7 * k, [255, 255, 240], level);
+          WW.glow(c, x + m * 16 * k, y - 12 * k, 26 * k, [255, 236, 190], (0.75 - 0.35 * S) * level);
+          WW.glow(c, x + m * 16 * k, y - 12 * k, 6 * k, [255, 255, 240], (1 - 0.3 * S) * level);
         }
       }
       // Reflectors flash while the headlights reach them.
