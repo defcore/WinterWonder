@@ -6,192 +6,199 @@
 <title>WinterWunder</title>
 <style>
   :root {
-    --bg: #10182c; --card: rgba(255,255,255,0.06); --line: rgba(255,255,255,0.1);
-    --text: #eef2fa; --muted: #9aa6bf; --accent: #e23a3a; --accent2: #2fae62;
+    color-scheme: light dark;
+    --bg: #f3f5f8; --side: #e4e9f0; --card: #fff; --line: rgba(28,36,48,.1); --field: #fff;
+    --text: #1c2430; --muted: #5a6474; --accent: #2f62c9; --on-accent: #fff; --on: #24864b; --off: #a9b2bf;
+    --hover: rgba(28,36,48,.06); --button: #e6eaf0; --track: #e6eaf0; --picked: #fff; --on-picked: #1c2430;
+    --update: #ffd9a0; --on-update: #3d2600;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #23262e; --side: #1b1e25; --card: rgba(255,255,255,.07); --line: rgba(255,255,255,.09); --field: rgba(255,255,255,.08);
+      --text: #f2f4f8; --muted: #adb5c3; --accent: #4d7fe0; --on-accent: #fff; --on: #35a862; --off: rgba(255,255,255,.28);
+      --hover: rgba(255,255,255,.08); --button: rgba(255,255,255,.13); --track: rgba(0,0,0,.28); --picked: rgba(255,255,255,.92); --on-picked: #1b1e25;
+      --update: #8a5a12; --on-update: #fff;
+    }
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--text); font: 13px "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
-  body { display: flex; flex-direction: column; height: 100vh; }
-  header {
-    display: flex; gap: 12px; align-items: center; padding: 16px 18px;
-    background: linear-gradient(90deg, rgba(226,58,58,0.32), rgba(47,174,98,0.22));
-    border-bottom: 1px solid var(--line);
-  }
-  header .logo { font-size: 34px; font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif; }
-  header h1 { margin: 0; font-size: 18px; font-weight: 700; }
-  header p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
-  main { flex: 1; overflow-y: auto; padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 14px; }
-  .actions { display: flex; flex-direction: column; gap: 8px; }
-  button {
-    flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line);
-    background: rgba(255,255,255,0.08); color: var(--text); font: inherit; cursor: pointer;
-  }
-  button:hover { background: rgba(255,255,255,0.14); }
-  button.update { background: rgba(245, 158, 40, 0.3); border-color: rgba(245, 158, 40, 0.8); padding: 9px; font-size: 13.5px; }
-  button.update:hover { background: rgba(245, 158, 40, 0.45); }
-  button.update[hidden] { display: none; }
-  h2 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 9px; }
-  label.line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  label.line span { flex: 0 0 150px; }
-  input[type=range] { flex: 1; accent-color: var(--accent); }
-  select { flex: 1; background: #1c2742; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; }
-  .switch { position: relative; width: 36px; height: 20px; flex: 0 0 36px; }
-  .switch input { opacity: 0; width: 0; height: 0; }
-  .switch i { position: absolute; inset: 0; background: rgba(255,255,255,0.2); border-radius: 20px; transition: .15s; cursor: pointer; }
-  .switch i::before { content: ""; position: absolute; width: 16px; height: 16px; left: 2px; top: 2px; background: #fff; border-radius: 50%; transition: .15s; }
-  .switch input:checked + i { background: var(--accent2); }
-  .switch input:checked + i::before { transform: translateX(16px); }
-  .note { color: var(--muted); font-size: 11.5px; }
-  div.line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  div.line button[hidden] { display: none; }
-  footer { display: flex; justify-content: flex-end; }
-  footer button { flex: 0 0 auto; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13.5px/1.35 "Segoe UI Variable", "Segoe UI", system-ui, sans-serif; }
+  body { display: flex; }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  nav { flex: 0 0 224px; background: var(--side); border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 3px; overflow-y: auto; }
+  #search { width: 100%; height: 34px; margin-bottom: 10px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); }
+  #search::placeholder { color: var(--muted); }
+  .tab { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border: 0; border-radius: 9px; background: none; text-align: left; cursor: pointer; }
+  .tab:hover { background: var(--hover); }
+  .tab[aria-current=page] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+  .tab i { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 7px; color: #fff; }
+  .tab svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .tint-snow { background: #3b70d9; } .tint-pile { background: #4c7f9c; } .tint-lights { background: #b06a00; } .tint-wallpaper { background: #24864b; }
+  .tint-fun { background: #c9333b; } .tint-auto { background: #7650b8; } .tint-general { background: #657082; }
+  .foot { margin-top: auto; padding: 14px 0 0 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12.5px; }
+
+  main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  header { padding: 20px 26px 14px; }
+  h1 { margin: 0; font-size: 22px; font-weight: 700; }
+  header p { margin: 2px 0 0; min-height: 1.35em; color: var(--muted); }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 26px 26px; }
+  section { margin-bottom: 18px; }
+  h2 { margin: 0 2px 7px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .card { padding: 4px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 44px; padding: 8px 0; }
+  .row > span:first-child { flex: 1 1 150px; min-width: 0; }
+  .row small { display: block; margin-top: 1px; font-size: 12px; color: var(--muted); }
+  .row.range { flex-wrap: nowrap; }
+  .row.range > span:first-child { flex: 0 0 170px; }
+  .row.range input { flex: 1; min-width: 0; accent-color: var(--accent); }
+  .row.range output { flex: 0 0 52px; text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .row.unusable { opacity: .5; }
+  .note { padding: 11px 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+  input[role=switch] { appearance: none; position: relative; width: 42px; height: 25px; flex: none; margin: 0; border-radius: 13px; background: var(--off); cursor: pointer; transition: background .15s; }
+  input[role=switch]::after { content: ""; position: absolute; left: 2px; top: 2px; width: 21px; height: 21px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
+  input[role=switch]:checked { background: var(--on); }
+  input[role=switch]:checked::after { transform: translateX(17px); }
+  select { max-width: 280px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--button); }
+  select option { background: var(--bg); color: var(--text); }
+  .button { padding: 6px 12px; border: 0; border-radius: 8px; background: var(--button); font-weight: 500; cursor: pointer; }
+  nav .button { background: var(--field); color: var(--text); }
+  .button:hover { filter: brightness(.95); }
+  .button:disabled { opacity: .5; cursor: default; }
+  nav .button.update { margin: 10px 0 0; padding: 9px 12px; background: var(--update); color: var(--on-update); }
+  .choice { display: grid; gap: 2px; padding: 2px; border-radius: 9px; background: var(--track); font-size: 12.5px; }
+  .choice.wide { flex: 1; }
+  .choice button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 30px; padding: 5px 12px; border: 0; border-radius: 7px; background: none; cursor: pointer; }
+  .choice button:hover { background: var(--hover); }
+  .choice button[aria-pressed=true] { background: var(--picked); color: var(--on-picked); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+  .dots { display: flex; gap: 3px; }
+  .dots i { width: 9px; height: 9px; border: 1px solid rgba(0,0,0,.25); border-radius: 50%; }
+  .scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; padding: 12px 0; }
+  .scene { display: flex; flex-direction: column; gap: 7px; padding: 0; border: 0; background: none; font-size: 12.5px; text-align: left; cursor: pointer; }
+  .scene img { display: block; width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 9px; outline: 1px solid var(--line); outline-offset: -1px; }
+  .scene[aria-pressed=true] { font-weight: 600; }
+  .scene[aria-pressed=true] img { outline: 3px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <div class="logo">☃️</div>
-  <div>
-    <h1>WinterWunder</h1>
-    <p id="countdown"></p>
-  </div>
-</header>
-<main>
-  <div class="actions">
-    <button class="update" id="updateInstall" hidden></button>
-  </div>
+<nav>
+  <input type="search" id="search">
+  <button class="tab" data-tab="snow"><i class="tint-snow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M4 7l16 10M20 7L4 17M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5"/></svg></i><span data-i18n="pane.snow"></span></button>
+  <button class="tab" data-tab="pile"><i class="tint-pile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19h20M4 19c0-4 3-5 5-5 1-4 7-5 9-1 2 0 3 2 3 6M8 6v.01M13 4v.01M18 7v.01"/></svg></i><span data-i18n="pane.pile"></span></button>
+  <button class="tab" data-tab="lights"><i class="tint-lights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.5.4.7 1 .7 1.6h5.6c0-.6.2-1.2.7-1.6A6 6 0 0 0 12 3"/></svg></i><span data-i18n="pane.lights"></span></button>
+  <button class="tab" data-tab="wallpaper"><i class="tint-wallpaper"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M16 9v.01"/></svg></i><span data-i18n="pane.wallpaper"></span></button>
+  <button class="tab" data-tab="fun"><i class="tint-fun"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v11H4zM2 6h20v4H2zM12 6v15M12 6C9 6 7 5 7 3.5S10 1.5 12 6c2-4.5 5-4 5-2.5S15 6 12 6"/></svg></i><span data-i18n="pane.fun"></span></button>
+  <button class="tab" data-tab="auto"><i class="tint-auto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg></i><span data-i18n="pane.auto"></span></button>
+  <button class="tab" data-tab="general"><i class="tint-general"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/></svg></i><span data-i18n="pane.general"></span></button>
+  <button class="button update" id="updateInstall" hidden></button>
+  <div class="foot"><span id="countdown"></span><button class="button" data-action="quit" data-i18n="settings.quit"></button></div>
+</nav>
 
-  <section><h2 data-i18n="section.snow"></h2><div class="card">
-    <label class="line"><span data-i18n="set.snowEnabled"></span><label class="switch"><input type="checkbox" data-key="snowEnabled"><i></i></label></label>
-    <label class="line"><span data-i18n="set.intensity"></span><input type="range" min="0" max="1" step="0.01" data-key="intensity"></label>
-    <label class="line"><span data-i18n="set.flakeSize"></span><input type="range" min="0.5" max="2" step="0.01" data-key="flakeSize"></label>
-    <label class="line"><span data-i18n="set.wind"></span><input type="range" min="-1" max="1" step="0.01" data-key="wind"></label>
-    <label class="line"><span data-i18n="set.gusts"></span><label class="switch"><input type="checkbox" data-key="gusts"><i></i></label></label>
-    <label class="line"><span data-i18n="set.mouseWind"></span><label class="switch"><input type="checkbox" data-key="mouseWind"><i></i></label></label>
-    <label class="line"><span data-i18n="set.outsideWindows"></span><label class="switch"><input type="checkbox" data-key="outsideWindows"><i></i></label></label>
+<!-- A row with data-needs="<setting>" is shown only while that setting is on; the search finds it anyway, greyed out. -->
+<main>
+  <header><h1 id="title"></h1><p id="status"></p></header>
+  <div class="scroll" id="scroll">
+
+  <section data-pane="snow"><h2 data-i18n="group.snowfall"></h2><div class="card">
+    <label class="row"><span data-i18n="set.snowEnabled"></span><input type="checkbox" role="switch" data-key="snowEnabled"></label>
+    <label class="row range" data-needs="snowEnabled"><span data-i18n="set.intensity"></span><input type="range" min="0" max="1" step="0.01" data-key="intensity"><output></output></label>
+    <label class="row range" data-needs="snowEnabled"><span data-i18n="set.flakeSize"></span><input type="range" min="0.5" max="2" step="0.01" data-key="flakeSize" data-format="factor"><output></output></label>
+  </div></section>
+  <section data-pane="snow"><h2 data-i18n="group.wind"></h2><div class="card">
+    <label class="row range"><span data-i18n="set.wind"></span><input type="range" min="-1" max="1" step="0.01" data-key="wind" data-format="wind"><output></output></label>
+    <label class="row"><span data-i18n="set.gusts"></span><input type="checkbox" role="switch" data-key="gusts"></label>
+    <label class="row"><span data-i18n="set.mouseWind"></span><input type="checkbox" role="switch" data-key="mouseWind"></label>
+    <label class="row"><span data-i18n="set.outsideWindows"></span><input type="checkbox" role="switch" data-key="outsideWindows"></label>
   </div></section>
 
-  <section><h2 data-i18n="section.load"></h2><div class="card">
-    <label class="line"><span data-i18n="set.loadSnow"></span><label class="switch"><input type="checkbox" data-key="loadSnow"><i></i></label></label>
-    <label class="line"><span data-i18n="set.loadSource"></span>
+  <section data-pane="pile"><h2 data-i18n="group.pile"></h2><div class="card">
+    <label class="row"><span data-i18n="set.pileOnWindows"></span><input type="checkbox" role="switch" data-key="pileOnWindows"></label>
+    <label class="row"><span data-i18n="set.pileOnGround.win"></span><input type="checkbox" role="switch" data-key="pileOnGround"></label>
+    <label class="row range"><span data-i18n="set.maxPile"></span><input type="range" min="8" max="90" step="1" data-key="maxPile" data-format="pixels"><output></output></label>
+    <label class="row range"><span data-i18n="set.accumulation"></span><input type="range" min="0.2" max="4" step="0.01" data-key="accumulation" data-format="factor"><output></output></label>
+    <label class="row range"><span data-i18n="set.melt"></span><input type="range" min="0" max="1" step="0.01" data-key="melt"><output></output></label>
+  </div></section>
+  <section data-pane="pile"><h2 data-i18n="group.clear"></h2><div class="card">
+    <label class="row"><span data-i18n="set.shakeOff"></span><input type="checkbox" role="switch" data-key="shakeOff"></label>
+    <div class="row"><span><span data-i18n="set.shovelKey"></span><small data-i18n="set.shovelNote"></small></span><div class="choice" data-key="shovelModifier" data-options="ctrlShift ctrl alt" data-prefix="shovel." data-label="set.shovelKey"></div></div>
+  </div></section>
+
+  <section data-pane="lights"><h2 data-i18n="group.lightMode"></h2><div class="card">
+    <div class="row"><div class="choice wide" data-key="lightMode" data-options="steady twinkle chase pulse disco broken" data-prefix="light." data-columns="3" data-label="group.lightMode"></div></div>
+  </div></section>
+  <section data-pane="lights"><h2 data-i18n="group.lightLook"></h2><div class="card">
+    <div class="row"><div class="choice wide" data-key="lightPalette" data-options="classic warm rainbow ice" data-prefix="palette." data-columns="2" data-label="set.lightPalette"></div></div>
+    <label class="row range"><span data-i18n="set.lightBrightness"></span><input type="range" min="0.1" max="1" step="0.01" data-key="lightBrightness"><output></output></label>
+    <label class="row range"><span data-i18n="set.lightSpeed"></span><input type="range" min="0" max="1" step="0.01" data-key="lightSpeed"><output></output></label>
+  </div></section>
+
+  <section data-pane="wallpaper"><h2 data-i18n="group.wallpaper"></h2><div class="card">
+    <label class="row"><span><span data-i18n="set.wallpaperOn"></span><small data-i18n="wallpaper.note"></small></span><input type="checkbox" role="switch" id="wallpaperOn"></label>
+    <label class="row" data-needs="wallpaper"><span data-i18n="set.wallpaperDaily"></span><input type="checkbox" role="switch" id="wallpaperDaily"></label>
+  </div></section>
+  <section data-pane="wallpaper"><h2 data-i18n="group.scenesWinter"></h2><div class="card">
+    <div class="scenes" data-needs="wallpaper" data-scenes="ski lake village sledding wildlife market train antarctic aurora workshop icestock"></div>
+  </div></section>
+  <section data-pane="wallpaper"><h2 data-i18n="group.scenesOther"></h2><div class="card">
+    <div class="scenes" data-needs="wallpaper" data-scenes="beach forest meadow farm underwater"></div>
+  </div></section>
+  <section data-pane="wallpaper"><h2 data-i18n="set.wallpaperTime"></h2><div class="card">
+    <div class="row" data-needs="wallpaper"><div class="choice wide" data-key="wallpaperTime" data-options="auto day dawn dusk night" data-prefix="wallpaperTime." data-label="set.wallpaperTime"></div></div>
+  </div></section>
+  <section data-pane="wallpaper"><h2 data-i18n="group.wallpaperShape"></h2><div class="card">
+    <label class="row range" data-needs="wallpaper"><span data-i18n="set.wallpaperScale"></span><input type="range" min="0.5" max="2" step="0.05" data-key="wallpaperScale" data-format="factor"><output></output></label>
+    <label class="row" data-needs="wallpaper"><span data-i18n="set.wallpaperMerge"></span><input type="checkbox" role="switch" data-key="wallpaperMerge"></label>
+    <label class="row" data-needs="wallpaper"><span data-i18n="set.wallpaperClearLabels"></span><input type="checkbox" role="switch" data-key="wallpaperClearLabels"></label>
+  </div></section>
+
+  <section data-pane="fun"><h2 data-i18n="group.visitors"></h2><div class="card">
+    <div class="row"><span data-i18n="set.santa"></span><div class="choice" data-key="santa" data-options="off rare often" data-prefix="santa." data-label="set.santa"></div><button class="button" data-action="santa" data-i18n="action.callSanta"></button></div>
+    <div class="row"><span data-i18n="set.plow"></span><div class="choice" data-key="plow" data-options="off rare often" data-prefix="santa." data-label="set.plow"></div><button class="button" data-action="plow" data-i18n="action.callPlow"></button></div>
+  </div></section>
+  <section data-pane="fun"><h2 data-i18n="group.mood"></h2><div class="card">
+    <label class="row"><span data-i18n="set.windowHats"></span><input type="checkbox" role="switch" data-key="windowHats"></label>
+    <label class="row"><span data-i18n="set.sounds"></span><input type="checkbox" role="switch" data-key="sounds"></label>
+  </div></section>
+
+  <section data-pane="auto"><h2 data-i18n="group.load"></h2><div class="card">
+    <label class="row"><span><span data-i18n="set.loadSnow"></span><small id="loadStatus">CPU: – · RAM: –</small></span><input type="checkbox" role="switch" data-key="loadSnow"></label>
+    <label class="row" data-needs="loadSnow"><span data-i18n="set.loadSource"></span>
       <select data-key="loadSource">
         <option value="cpu" data-i18n="load.source.cpu"></option>
         <option value="memory" data-i18n="load.source.memory"></option>
         <option value="max" data-i18n="load.source.max"></option>
       </select>
     </label>
-    <label class="line"><span data-i18n="set.usageMin"></span><input type="range" min="0" max="1" step="0.01" data-key="loadMin"></label>
-    <label class="line"><span data-i18n="set.usageMax"></span><input type="range" min="0" max="1" step="0.01" data-key="loadMax"></label>
-    <label class="line"><span data-i18n="set.loadBlizzard"></span><label class="switch"><input type="checkbox" data-key="loadBlizzard"><i></i></label></label>
-    <div class="note" id="loadStatus">CPU: – · RAM: –</div>
+    <label class="row range" data-needs="loadSnow"><span data-i18n="set.usageMin"></span><input type="range" min="0" max="1" step="0.01" data-key="loadMin"><output></output></label>
+    <label class="row range" data-needs="loadSnow"><span data-i18n="set.usageMax"></span><input type="range" min="0" max="1" step="0.01" data-key="loadMax"><output></output></label>
+    <label class="row" data-needs="loadSnow"><span data-i18n="set.loadBlizzard"></span><input type="checkbox" role="switch" data-key="loadBlizzard"></label>
+  </div></section>
+  <section data-pane="auto"><h2 data-i18n="group.usage"></h2><div class="card">
+    <label class="row"><span><span data-i18n="set.usageSnow"></span><small data-i18n="experimental.note"></small></span><input type="checkbox" role="switch" data-key="usageSnow"></label>
+    <label class="row" data-needs="usageSnow"><span data-i18n="set.usageWindow"></span>
+      <select data-key="usageWindow">
+        <option value="fiveHour" data-i18n="usage.window.fiveHour"></option>
+        <option value="sevenDay" data-i18n="usage.window.sevenDay"></option>
+        <option value="max" data-i18n="usage.window.max"></option>
+      </select>
+    </label>
+    <label class="row" data-needs="usageSnow"><span data-i18n="set.usageMode"></span>
+      <select data-key="usageMode">
+        <option value="used" data-i18n="usage.mode.used"></option>
+        <option value="left" data-i18n="usage.mode.left"></option>
+      </select>
+    </label>
+    <label class="row range" data-needs="usageSnow"><span data-i18n="set.usageMin"></span><input type="range" min="0" max="1" step="0.01" data-key="usageMin"><output></output></label>
+    <label class="row range" data-needs="usageSnow"><span data-i18n="set.usageMax"></span><input type="range" min="0" max="1" step="0.01" data-key="usageMax"><output></output></label>
+    <label class="row" data-needs="usageSnow"><span data-i18n="set.usageBlizzard"></span><input type="checkbox" role="switch" data-key="usageBlizzard"></label>
+    <div class="row"><span><small id="usageStatus"></small></span><button class="button" id="usageSetup" data-action="usageSetup" data-i18n="action.usageSetup" hidden></button></div>
   </div></section>
 
-  <section><h2 data-i18n="section.pile"></h2><div class="card">
-    <label class="line"><span data-i18n="set.pileOnWindows"></span><label class="switch"><input type="checkbox" data-key="pileOnWindows"><i></i></label></label>
-    <label class="line"><span data-i18n="set.pileOnGround.win"></span><label class="switch"><input type="checkbox" data-key="pileOnGround"><i></i></label></label>
-    <label class="line"><span data-i18n="set.accumulation"></span><input type="range" min="0.2" max="4" step="0.01" data-key="accumulation"></label>
-    <label class="line"><span data-i18n="set.maxPile"></span><input type="range" min="8" max="90" step="1" data-key="maxPile"></label>
-    <label class="line"><span data-i18n="set.melt"></span><input type="range" min="0" max="1" step="0.01" data-key="melt"></label>
-    <label class="line"><span data-i18n="set.shakeOff"></span><label class="switch"><input type="checkbox" data-key="shakeOff"><i></i></label></label>
-  </div></section>
-
-  <section><h2 data-i18n="section.shovel"></h2><div class="card">
-    <label class="line"><span data-i18n="set.shovelKey"></span>
-      <select data-key="shovelModifier">
-        <option value="ctrlShift" data-i18n="shovel.ctrlShift"></option>
-        <option value="ctrl" data-i18n="shovel.ctrl"></option>
-        <option value="alt" data-i18n="shovel.alt"></option>
-      </select>
-    </label>
-    <div class="note" data-i18n="set.shovelNote"></div>
-  </div></section>
-
-  <section><h2 data-i18n="section.lights"></h2><div class="card">
-    <label class="line"><span data-i18n="set.lightMode"></span>
-      <select data-key="lightMode">
-        <option value="steady" data-i18n="light.steady"></option>
-        <option value="twinkle" data-i18n="light.twinkle"></option>
-        <option value="chase" data-i18n="light.chase"></option>
-        <option value="pulse" data-i18n="light.pulse"></option>
-        <option value="disco" data-i18n="light.disco"></option>
-        <option value="broken" data-i18n="light.broken"></option>
-      </select>
-    </label>
-    <label class="line"><span data-i18n="set.lightPalette"></span>
-      <select data-key="lightPalette">
-        <option value="classic" data-i18n="palette.classic"></option>
-        <option value="warm" data-i18n="palette.warm"></option>
-        <option value="rainbow" data-i18n="palette.rainbow"></option>
-        <option value="ice" data-i18n="palette.ice"></option>
-      </select>
-    </label>
-    <label class="line"><span data-i18n="set.lightBrightness"></span><input type="range" min="0.1" max="1" step="0.01" data-key="lightBrightness"></label>
-    <label class="line"><span data-i18n="set.lightSpeed"></span><input type="range" min="0" max="1" step="0.01" data-key="lightSpeed"></label>
-  </div></section>
-
-  <section><h2 data-i18n="section.fun"></h2><div class="card">
-    <label class="line"><span data-i18n="set.windowHats"></span><label class="switch"><input type="checkbox" data-key="windowHats"><i></i></label></label>
-    <label class="line"><span data-i18n="set.santa"></span>
-      <select data-key="santa">
-        <option value="off" data-i18n="santa.off"></option>
-        <option value="rare" data-i18n="santa.rare"></option>
-        <option value="often" data-i18n="santa.often"></option>
-      </select>
-      <button data-action="santa" style="flex:0 0 auto" data-i18n="action.callSanta"></button>
-    </label>
-    <label class="line"><span data-i18n="set.plow"></span>
-      <select data-key="plow">
-        <option value="off" data-i18n="santa.off"></option>
-        <option value="rare" data-i18n="santa.rare"></option>
-        <option value="often" data-i18n="santa.often"></option>
-      </select>
-      <button data-action="plow" style="flex:0 0 auto" data-i18n="action.callPlow"></button>
-    </label>
-    <label class="line"><span data-i18n="set.sounds"></span><label class="switch"><input type="checkbox" data-key="sounds"><i></i></label></label>
-  </div></section>
-
-  <section><h2 data-i18n="section.wallpaper"></h2><div class="card">
-    <label class="line"><span data-i18n="set.wallpaper"></span>
-      <select data-key="wallpaper">
-        <option value="off" data-i18n="wallpaper.off"></option>
-        <option value="daily" data-i18n="wallpaper.daily"></option>
-        <option value="ski" data-i18n="wallpaper.ski"></option>
-        <option value="lake" data-i18n="wallpaper.lake"></option>
-        <option value="village" data-i18n="wallpaper.village"></option>
-        <option value="sledding" data-i18n="wallpaper.sledding"></option>
-        <option value="wildlife" data-i18n="wallpaper.wildlife"></option>
-        <option value="market" data-i18n="wallpaper.market"></option>
-        <option value="train" data-i18n="wallpaper.train"></option>
-        <option value="antarctic" data-i18n="wallpaper.antarctic"></option>
-        <option value="aurora" data-i18n="wallpaper.aurora"></option>
-        <option value="workshop" data-i18n="wallpaper.workshop"></option>
-        <option value="icestock" data-i18n="wallpaper.icestock"></option>
-        <option value="beach" data-i18n="wallpaper.beach"></option>
-        <option value="forest" data-i18n="wallpaper.forest"></option>
-        <option value="meadow" data-i18n="wallpaper.meadow"></option>
-        <option value="farm" data-i18n="wallpaper.farm"></option>
-        <option value="underwater" data-i18n="wallpaper.underwater"></option>
-      </select>
-    </label>
-    <label class="line"><span data-i18n="set.wallpaperTime"></span>
-      <select data-key="wallpaperTime">
-        <option value="auto" data-i18n="wallpaperTime.auto"></option>
-        <option value="day" data-i18n="wallpaperTime.day"></option>
-        <option value="dawn" data-i18n="wallpaperTime.dawn"></option>
-        <option value="dusk" data-i18n="wallpaperTime.dusk"></option>
-        <option value="night" data-i18n="wallpaperTime.night"></option>
-      </select>
-    </label>
-    <label class="line"><span data-i18n="set.wallpaperScale"></span><input type="range" min="0.5" max="2" step="0.05" data-key="wallpaperScale"></label>
-    <label class="line"><span data-i18n="set.wallpaperMerge"></span><label class="switch"><input type="checkbox" data-key="wallpaperMerge"><i></i></label></label>
-    <label class="line"><span data-i18n="set.wallpaperClearLabels"></span><label class="switch"><input type="checkbox" data-key="wallpaperClearLabels"><i></i></label></label>
-    <div class="note" data-i18n="wallpaper.note"></div>
-  </div></section>
-
-  <section><h2 data-i18n="section.system"></h2><div class="card">
-    <label class="line"><span data-i18n="set.launchAtLogin.win"></span><label class="switch"><input type="checkbox" data-key="launchAtLogin"><i></i></label></label>
-    <label class="line"><span data-i18n="lang.label"></span>
+  <section data-pane="general"><h2 data-i18n="group.app"></h2><div class="card">
+    <label class="row"><span data-i18n="set.launchAtLogin.win"></span><input type="checkbox" role="switch" data-key="launchAtLogin"></label>
+    <label class="row"><span data-i18n="lang.label"></span>
       <select data-key="language">
         <option value="auto" data-i18n="lang.auto"></option>
         <option value="de">Deutsch</option>
@@ -199,34 +206,16 @@
         <option value="it">Italiano</option>
       </select>
     </label>
+  </div></section>
+  <section data-pane="general"><h2 data-i18n="group.updates"></h2><div class="card">
+    <label class="row"><span data-i18n="set.autoUpdate"></span><input type="checkbox" role="switch" data-key="autoUpdate"></label>
+    <div class="row"><span id="updateStatus"></span><button class="button" id="updateCheck" data-i18n="action.checkUpdate"></button></div>
+  </div></section>
+  <section data-pane="general"><h2 data-i18n="group.shortcuts"></h2><div class="card">
     <div class="note" data-i18n="set.shortcuts.win"></div>
-    <label class="line"><span data-i18n="set.autoUpdate"></span><label class="switch"><input type="checkbox" data-key="autoUpdate"><i></i></label></label>
-    <div class="line"><span class="note" id="updateStatus"></span><button id="updateCheck" style="flex:0 0 auto" data-i18n="action.checkUpdate"></button></div>
   </div></section>
 
-  <section><h2 data-i18n="section.experimental"></h2><div class="card">
-    <div class="note" data-i18n="experimental.note"></div>
-    <label class="line"><span data-i18n="set.usageSnow"></span><label class="switch"><input type="checkbox" data-key="usageSnow"><i></i></label></label>
-    <label class="line"><span data-i18n="set.usageWindow"></span>
-      <select data-key="usageWindow">
-        <option value="fiveHour" data-i18n="usage.window.fiveHour"></option>
-        <option value="sevenDay" data-i18n="usage.window.sevenDay"></option>
-        <option value="max" data-i18n="usage.window.max"></option>
-      </select>
-    </label>
-    <label class="line"><span data-i18n="set.usageMode"></span>
-      <select data-key="usageMode">
-        <option value="used" data-i18n="usage.mode.used"></option>
-        <option value="left" data-i18n="usage.mode.left"></option>
-      </select>
-    </label>
-    <label class="line"><span data-i18n="set.usageMin"></span><input type="range" min="0" max="1" step="0.01" data-key="usageMin"></label>
-    <label class="line"><span data-i18n="set.usageMax"></span><input type="range" min="0" max="1" step="0.01" data-key="usageMax"></label>
-    <label class="line"><span data-i18n="set.usageBlizzard"></span><label class="switch"><input type="checkbox" data-key="usageBlizzard"><i></i></label></label>
-    <div class="line"><span class="note" id="usageStatus"></span><button id="usageSetup" data-action="usageSetup" style="flex:0 0 auto" data-i18n="action.usageSetup" hidden></button></div>
-  </div></section>
-
-  <footer><button data-action="quit" data-i18n="action.quit"></button></footer>
+  </div>
 </main>
 <script src="i18n.js"></script>
 <script src="settings.js"></script>

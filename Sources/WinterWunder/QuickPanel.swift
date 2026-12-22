@@ -118,13 +118,11 @@ struct QuickPanelView: View {
         HStack {
             Text("WinterWunder").font(.system(size: 15, weight: .bold))
             Spacer()
-            if let pill = countdownPill {
-                Text(pill)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Color.black.opacity(0.85))
-                    .padding(.horizontal, 9).padding(.vertical, 3)
-                    .background(gold, in: Capsule())
-            }
+            Text(Countdown.pillText)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Color.black.opacity(0.85))
+                .padding(.horizontal, 9).padding(.vertical, 3)
+                .background(gold, in: Capsule())
         }
         .padding(.horizontal, 2)
     }
@@ -139,16 +137,6 @@ struct QuickPanelView: View {
         .tint(.primary)
         .padding(.horizontal, 14).padding(.vertical, 12)
         .background(Color.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    private var countdownPill: String? {
-        let d = Countdown.daysUntilChristmasEve
-        switch d {
-        case 2...: return L("quick.days", d)
-        case 1: return L("quick.tomorrow")
-        case 0: return L("countdown.short.today")
-        default: return L("quick.after")
-        }
     }
 
     private var wallpaperText: String {
@@ -246,11 +234,18 @@ final class SettingsWindow {
 
     func show() {
         if window == nil {
-            let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 360, height: 620),
-                             styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+            let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 900, height: 640),
+                             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                             backing: .buffered, defer: false)
             w.isReleasedWhenClosed = false
             w.level = .floating
-            w.contentView = NSHostingView(rootView: SettingsView())
+            // The sidebar reaches up behind the window buttons.
+            w.titlebarAppearsTransparent = true
+            w.titleVisibility = .hidden
+            let content = NSHostingView(rootView: SettingsView())
+            content.sizingOptions = [.minSize]
+            w.contentView = content
+            w.setContentSize(CGSize(width: 900, height: 640))
             window = w
             w.center()
         }

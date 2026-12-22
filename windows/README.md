@@ -36,7 +36,7 @@ Debug flags: `--ww-demo`, `--ww-settings` (open settings on start), `--ww-fake-w
 
 ## Claude usage
 
-"Snowfall follows Claude usage" (experimental, at the end of the settings) works as on macOS: the app reads `%USERPROFILE%\.claude\winterwunder-usage.json`, which the Claude Code status line has to write (see "Claude usage" in the main README). Debug flag: `--ww-usage-file=<path>`. The code is in `src/usage.js`.
+"Snowfall follows Claude usage" (experimental, under "Automatic" in the settings) works as on macOS: the app reads `%USERPROFILE%\.claude\winterwunder-usage.json`, which the Claude Code status line has to write (see "Claude usage" in the main README). Debug flag: `--ww-usage-file=<path>`. The code is in `src/usage.js`.
 
 ## System load
 
@@ -52,7 +52,7 @@ The app reads the release feed `latest.json` from the project page (see "Publish
 - `src/win32.js` – Win32 calls via [koffi](https://koffi.dev): `EnumWindows` (front-to-back order), `DwmGetWindowAttribute` for the visible frame and cloaking (other virtual desktops), `GetAsyncKeyState` for the shovel keys. No extra permissions are needed.
 - `src/decostore.js` – saves placed decorations and light strings to `%APPDATA%/WinterWunder/decorations.json` and puts them back after a restart (also when the overlays are rebuilt after a display change). Window handles survive a restart of WinterWunder; after a reboot, decorations go to the window of the same app (executable and window class) whose size and position fit best as soon as one appears, and wait up to two weeks for it. `npm test` runs its tests. Demo mode neither reads nor writes the file.
 - `src/overlay.js` – canvas renderer and simulation per display (snow height maps per window edge and for the taskbar, particles, decorations, light strings, Santa).
-- `src/settings.html` – settings UI.
+- `src/settings.html`, `src/settings.js` – settings window: areas in a sidebar, search across all areas, light and dark like Windows.
 - `src/calendar.html` – advent calendar window; opened doors are stored in the settings file.
 
 ## Differences from the macOS version

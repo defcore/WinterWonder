@@ -83,14 +83,14 @@ enum DebugTools {
         if !screens.isEmpty { PlowController.shared.start(on: screens[index].frame) }
     }
 
-    /// Renders the settings content and the decoration toolbar in every language to PNG files.
+    /// Renders the panels and every area of the settings window in every language to PNG files.
     static func renderUI(to dir: String) {
         let previous = L10n.index
         for (i, code) in L10n.codes.enumerated() {
             L10n.index = i
+            renderSettings(to: dir, code: code)
             let views: [(String, AnyView)] = [
                 ("quick", AnyView(QuickPanelView())),
-                ("settings", AnyView(SettingsView(scrollable: false))),
                 ("toolbar", AnyView(DecoToolbar())),
                 ("advent", AnyView(AdventCalendarView())),
             ]
@@ -104,6 +104,32 @@ enum DebugTools {
             }
         }
         L10n.index = previous
+    }
+
+    /// Draws one area of the settings window, light and dark, in an off-screen window:
+    /// ImageRenderer cannot draw scroll views and AppKit controls.
+    private static func renderSettings(to dir: String, code: String) {
+        for (theme, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            for pane in SettingsPane.allCases {
+                let size = CGSize(width: 900, height: 640)
+                let host = NSHostingView(rootView: SettingsView(pane: pane))
+                let window = NSWindow(contentRect: CGRect(origin: CGPoint(x: -4000, y: -4000), size: size),
+                                      styleMask: [.borderless], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.appearance = NSAppearance(named: appearance)
+                window.contentView = host
+                window.setContentSize(size)
+                window.orderFrontRegardless()
+                // Lets SwiftUI build the scroll view's contents.
+                RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+                if let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                    host.cacheDisplay(in: host.bounds, to: rep)
+                    let url = URL(fileURLWithPath: dir).appendingPathComponent("mac-settings-\(pane.rawValue)-\(theme)-\(code).png")
+                    try? rep.representation(using: .png, properties: [:])?.write(to: url)
+                }
+                window.orderOut(nil)
+            }
+        }
     }
 
     static func snapshot(to dir: String, suffix: String = "") {
