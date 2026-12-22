@@ -16,6 +16,7 @@
     let W = 0, H = 0, u = 1, base = 0;
     let icons = [];
     let houses = [];
+    let farRoofs = []; // { x0, x1, top } of the old town in the haze
     let bg = null, lit = null;
     let rooms = null;
     let stars = null;
@@ -97,7 +98,8 @@
 
     const roofAt = (x) => {
       const hs = houses.find((q) => x >= q.x && x <= q.x + q.w);
-      return hs ? hs.top - 12 : base;
+      const far = farRoofs.filter((q) => x >= q.x0 && x <= q.x1).map((q) => q.top);
+      return Math.min(hs ? hs.top - 12 : base, ...far);
     };
 
     /** The Christmas tree stands on the square where it hides no icon. */
@@ -303,6 +305,7 @@
       c.fillRect(0, 0, W, H);
       // Roofs and church towers of the old town in the haze behind.
       const r = WW.rng(31);
+      farRoofs = [];
       for (const [shade, y0] of [['#a9bdd4', 0.36], ['#93a9c4', 0.45]]) {
         c.fillStyle = shade;
         for (let x = -40; x < W;) {
@@ -313,12 +316,14 @@
             c.moveTo(x + w * 0.3 - 4 * u, y - 70 * u);
             c.lineTo(x + w * 0.3 + 17 * u, y - 165 * u);
             c.lineTo(x + w * 0.3 + 38 * u, y - 70 * u);
+            farRoofs.push({ x0: x + w * 0.3 - 4 * u, x1: x + w * 0.3 + 38 * u, top: y - 165 * u });
           } else {
             c.moveTo(x, H);
             c.lineTo(x, y);
             c.lineTo(x + w / 2, y - w * 0.4);
             c.lineTo(x + w, y);
             c.lineTo(x + w, H);
+            farRoofs.push({ x0: x, x1: x + w, top: y - w * 0.4 });
           }
           c.fill();
           x += w * 0.9;
@@ -556,8 +561,6 @@
     // ------------------------------------------------------------ scene
 
     function layout() {
-      u = WW.clamp(H / 900, 0.5, 1.7);
-      base = Math.round(H - 196 * u);
       buildHouses();
       tree = placeTree();
       placeLamps();
@@ -571,8 +574,10 @@
       ground: () => bg,
 
       resize(w, h) {
+        // The engine passes the icons right after the size; the scene is laid out then.
         W = w; H = h;
-        layout();
+        u = WW.clamp(H / 900, 0.5, 1.7);
+        base = Math.round(H - 196 * u);
         cars = [];
         makeWalkers();
         snow = WW.Snowfall(Math.round((W * H) / 8000), W, H);
@@ -591,29 +596,31 @@
         c.globalAlpha = 1;
         rooms.draw(c, time, level);
         for (const l of lamps) WW.glow(c, l.x, l.y - 84 * u, 95 * u, [255, 200, 120], 0.38 * level);
-        c.globalAlpha = level;
-        drawSquare(c, time, NIGHT);
-        c.globalAlpha = 1;
-        if (tree) {
-          WW.glow(c, tree.x, tree.y - tree.size * 0.45, tree.size * 0.75, [255, 200, 110], 0.2 * level);
-          WW.glow(c, tree.x, tree.y - tree.size, 34 * u, [255, 226, 130], 0.7 * level);
-        }
-        for (const q of cars) {
-          const y = laneY(q.lane), x = q.x + q.dir * 48 * u;
-          const g = c.createLinearGradient(x, 0, x + q.dir * 130 * u, 0);
-          g.addColorStop(0, `rgba(255,240,190,${0.5 * level})`);
-          g.addColorStop(1, 'rgba(255,240,190,0)');
-          c.fillStyle = g;
-          c.beginPath();
-          c.moveTo(x, y - 24 * u);
-          c.lineTo(x + q.dir * 130 * u, y - 30 * u);
-          c.lineTo(x + q.dir * 130 * u, y + 12 * u);
-          c.lineTo(x, y - 17 * u);
-          c.fill();
-          WW.glow(c, x, y - 21 * u, 18 * u, [255, 244, 205], 0.9 * level);
-          WW.glow(c, q.x - q.dir * 44 * u, y - 18 * u, 14 * u, [255, 60, 40], 0.7 * level);
-        }
-        snow.draw(c, 0.75 * level);
+        WW.besideLabels(c, W, H, icons, () => {
+          c.globalAlpha = level;
+          drawSquare(c, time, NIGHT);
+          c.globalAlpha = 1;
+          if (tree) {
+            WW.glow(c, tree.x, tree.y - tree.size * 0.45, tree.size * 0.75, [255, 200, 110], 0.2 * level);
+            WW.glow(c, tree.x, tree.y - tree.size, 34 * u, [255, 226, 130], 0.7 * level);
+          }
+          for (const q of cars) {
+            const y = laneY(q.lane), x = q.x + q.dir * 48 * u;
+            const g = c.createLinearGradient(x, 0, x + q.dir * 130 * u, 0);
+            g.addColorStop(0, `rgba(255,240,190,${0.5 * level})`);
+            g.addColorStop(1, 'rgba(255,240,190,0)');
+            c.fillStyle = g;
+            c.beginPath();
+            c.moveTo(x, y - 24 * u);
+            c.lineTo(x + q.dir * 130 * u, y - 30 * u);
+            c.lineTo(x + q.dir * 130 * u, y + 12 * u);
+            c.lineTo(x, y - 17 * u);
+            c.fill();
+            WW.glow(c, x, y - 21 * u, 18 * u, [255, 244, 205], 0.9 * level);
+            WW.glow(c, q.x - q.dir * 44 * u, y - 18 * u, 14 * u, [255, 60, 40], 0.7 * level);
+          }
+          snow.draw(c, 0.75 * level);
+        });
       },
 
       frame(dt, time) {

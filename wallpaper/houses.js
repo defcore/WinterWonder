@@ -35,19 +35,39 @@
     return out;
   };
 
+  /**
+   * Runs draw() without touching the icon names that have to stay clear (rectangles in `label`, set
+   * with clearLabels). For what moves in a lights() pass, which comes after the engine has cleared
+   * the names in the finished frame.
+   */
+  WW.besideLabels = function (c, W, H, icons, draw) {
+    c.save();
+    for (const r of icons) {
+      if (!r.label) continue;
+      const l = WW.inflate(r.label, 4);
+      c.beginPath();
+      c.rect(0, 0, W, H);
+      c.rect(l.x, l.y, l.w, l.h);
+      c.clip('evenodd');
+    }
+    draw();
+    c.restore();
+  };
+
   // ------------------------------------------------------------------ ground
 
   /**
    * Ground line over the width of the screen: base(x), raised into hills under the blockers so that
    * the trees around the icons stand on a slope. Returns the height at x and the outline.
    */
-  WW.Ridge = function (W, base, blockers, { step = 4, steep = 1.6 } = {}) {
+  WW.Ridge = function (W, base, blockers) {
+    const step = 4;
     let tops = [];
     for (let x = -40; x <= W + 40; x += step) {
       let y = base(x);
       for (const b of blockers) {
         const d = Math.max(0, Math.abs(x - b.x - b.w / 2) - b.w * 0.3);
-        y = Math.min(y, b.y + 6 + d * steep + (d * d) / 90);
+        y = Math.min(y, b.y + 6 + d * 1.6 + (d * d) / 90);
       }
       tops.push(y);
     }
@@ -75,6 +95,7 @@
    */
   WW.mountains = function (c, W, bottom, { seed, base, amp, width, rock, snow }) {
     const r = WW.rng(seed);
+    if (W <= 0) return;
     // Summits and saddles in turn, then the line between them broken up twice.
     let line = [];
     for (let x = -width, high = true; x < W + width; x += width * (0.35 + r() * 0.3), high = !high) {
@@ -147,7 +168,7 @@
   };
 
   /** Smoke from chimneys: sources are [{ x, y }]. */
-  WW.Smoke = function (color = [170, 178, 194]) {
+  WW.Smoke = function () {
     let puffs = [];
     return {
       update(dt, sources) {
@@ -162,7 +183,7 @@
       },
       draw(c) {
         for (const p of puffs) {
-          c.fillStyle = `rgba(${color},${0.32 * (1 - p.age / 5)})`;
+          c.fillStyle = `rgba(170,178,194,${0.32 * (1 - p.age / 5)})`;
           c.beginPath();
           c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
           c.fill();
@@ -434,7 +455,8 @@
         if (room.v <= 0) continue;
         c.globalAlpha = room.v;
         paintLit(c, w, room);
-        paintFront(c, w, 0);
+        // A cat moves its tail, so draw() paints it in every frame.
+        if (w.decor !== 'cat') paintFront(c, w, 0);
         c.globalAlpha = 1;
       }
       room.painted = room.v;

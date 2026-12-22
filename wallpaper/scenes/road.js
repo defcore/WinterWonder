@@ -10,9 +10,10 @@
 
   WW.scene('road', (env) => {
     let W = 0, H = 0, u = 1, horizon = 0;
+    let icons = [];
     let blockers = [];
     let ridge = null;
-    let road = null; // { far, near, bend, wave }
+    let road = null; // { far, near, bend }
     let bg = null;
     let stars = null, snow = null;
     let cars = [];
@@ -148,7 +149,7 @@
       for (let s = 0.05; s < 1; s += 0.02 + s * 0.085) {
         for (const side of [-1, 1]) {
           const x = xAt(s) + side * half(s) * 1.24, y = yAt(s);
-          if (!blockers.some((b) => WW.inside(b, x, y - 10))) posts.push({ x, y, s, side, k: (0.12 + s) * u });
+          if (!blockers.some((b) => WW.inside(b, x, y - 10))) posts.push({ x, y, s, k: (0.12 + s) * u });
         }
       }
     }
@@ -181,7 +182,7 @@
     function pose(q) {
       const s = Math.min(q.s, 1.3), lane = q.way === 'up' ? 0.5 : -0.5;
       const x = xAtFar(s) + lane * half(s), y = yAt(s);
-      const ahead = s - 0.04 * (0.3 + s);
+      const ahead = Math.max(0, s - 0.04 * (0.3 + s));
       return { x, y, k: half(s) / 62, lean: WW.clamp((xAtFar(ahead) - xAtFar(s)) / (half(s) * 2.2), -0.5, 0.5) };
     }
 
@@ -344,7 +345,6 @@
     // ------------------------------------------------------------ scene
 
     function layout() {
-      u = WW.clamp(H / 900, 0.5, 1.7);
       horizon = H * 0.5;
       blockers = forest.blockers(8);
       road = chooseRoad();
@@ -362,13 +362,15 @@
       ground: () => bg,
 
       resize(w, h) {
+        // The engine passes the icons right after the size; the scene is laid out then.
         W = w; H = h;
-        layout();
+        u = WW.clamp(H / 900, 0.5, 1.7);
         cars = [];
         snow = WW.Snowfall(Math.round((W * H) / 11000), W, H);
       },
 
       icons(list) {
+        icons = list;
         forest.setIcons(list);
         layout();
       },
@@ -376,8 +378,10 @@
       lights(time, level) {
         const c = env.ctx;
         stars.draw(c, time, level * 0.8);
-        for (const q of cars) drawCarLight(c, q, level);
-        snow.draw(c, 0.35 * level);
+        WW.besideLabels(c, W, H, icons, () => {
+          for (const q of cars) drawCarLight(c, q, level);
+          snow.draw(c, 0.35 * level);
+        });
       },
 
       frame(dt, time) {

@@ -7,13 +7,16 @@
  */
 (function (WW) {
   /**
-   * opts: walls, roofs [[lit, shaded, line]], sky [top, middle, bottom], ground [top, bottom],
-   *       far (colours of the woods behind the town, far to near), palette and types of the trees,
-   *       snow (snow on the roofs), weather(W, H) -> { update(dt, time), draw(ctx, alpha) }.
+   * opts: seed, walls, roofs [[lit, shaded, line]], frame (window frames), sky [top, middle,
+   *       bottom], clouds (WW.speckle colours), mist [r, g, b], ground [top, bottom], stars,
+   *       far (colours of the woods behind the town, far to near), roundTrees (their shape),
+   *       palette and types (weights) of the trees, snow (snow on the roofs), decor (things on the
+   *       window sills), weather(W, H) -> { update(dt, time), draw(ctx, alpha, night) }.
    */
   WW.HillTown = function (env, opts) {
     const o = opts;
     let W = 0, H = 0, u = 1;
+    let icons = [];
     let blockers = [];
     let ridge = null;
     let items = []; // houses and trees, back to front
@@ -23,6 +26,7 @@
     let weather = null;
     const forest = WW.Forest({ palette: o.palette, types: o.types, density: 1.1, size: [34, 72] });
     const smoke = WW.Smoke();
+    const treeTypes = Object.entries(o.types).flatMap(([type, n]) => Array(n).fill(type));
 
     // ------------------------------------------------------------ layout
 
@@ -55,37 +59,45 @@
       return h;
     }
 
+    /** The hill without the rises under the icons: highest in the middle of the screen. */
+    const hillAt = (x) => H * (0.56 - 0.2 * Math.exp(-(((x - W * 0.5) / (W * 0.24)) ** 2))) + Math.sin(x * 0.009) * 8 * u;
+
+    /**
+     * Rows of building plots from the crest down. Size and place of a plot do not depend on the
+     * icons, so moving an icon changes only the houses next to it.
+     */
     function layoutTown() {
-      const r = WW.rng(o.seed);
       items = [];
-      const crest = Math.min(...[0.3, 0.4, 0.5, 0.6, 0.7].map((f) => ridge.at(W * f)));
-      let row = 0;
-      for (let y = crest + 40 * u; y < H + 60 * u; row++) {
+      const crest = hillAt(W * 0.5);
+      for (let y = crest + 40 * u, row = 0; y < H + 60 * u; row++) {
+        const r = WW.rng(o.seed + row * 101);
         const k = u * WW.lerp(0.86, 1.3, WW.clamp((y - crest) / (H - crest), 0, 1));
-        let x = -60 * u - r() * 90 * u;
-        while (x < W + 20) {
+        for (let x = -60 * u - r() * 90 * u; x < W + 20;) {
           const yy = y + (r() - 0.5) * 26 * k;
           const h = makeHouse(r, x, yy, k);
-          const w = h.x1 - h.x0;
+          const w = h.x1 - h.x0, gap = (4 + r() * 20) * k, garden = r() < 0.1;
           const box = { x: x - 4, y: yy - h.wh - h.rh, w: w + 8, h: h.wh + h.rh };
-          const blocked = blockers.some((b) => WW.overlap(box, b));
           const ground = Math.max(ridge.at(x), ridge.at(x + w)) + 12 * u;
-          if (!blocked && yy > ground && r() > 0.1) {
-            items.push(h);
-            x += w + (4 + r() * 20) * k;
-          } else {
-            // Trees fill the gaps.
-            const tx = x + r() * 30 * k, size = (46 + r() * 40) * k;
-            const clear = !blockers.some((b) => WW.overlap(b, { x: tx - size * 0.35, y: yy - size, w: size * 0.7, h: size }));
-            if (clear && yy > ridge.at(tx) + 4) items.push({ kind: 'tree', x: tx, y: yy, size, type: WW.pick(r, Object.keys(o.types)), variant: Math.floor(r() * 6) });
-            x += (blocked ? 26 : 44) * k;
-          }
+          if (!garden && yy > ground && !blockers.some((b) => WW.overlap(box, b))) items.push(h);
+          else plantTrees(h, yy);
+          x += w + gap;
         }
         y += 70 * k;
       }
       // Back to front, so that each house knows which of its windows stay visible.
       items.sort((a, b) => a.y - b.y);
       for (const h of items) if (h.kind === 'house') h.windows = windowsOf(h);
+    }
+
+    /** Trees on a plot without a house, where there is ground and no icon. */
+    function plantTrees(h, y) {
+      const r = WW.rng(h.seed);
+      for (let x = h.x0 + 10 * h.k; x < h.x1; x += (34 + r() * 30) * h.k) {
+        const size = (46 + r() * 40) * h.k;
+        const tree = { kind: 'tree', x, y: y + (r() - 0.5) * 16 * h.k, size, type: WW.pick(r, treeTypes), variant: Math.floor(r() * 6) };
+        const area = { x: x - size * 0.35, y: tree.y - size, w: size * 0.7, h: size };
+        if (tree.y > ridge.at(x) + 4 && !blockers.some((b) => WW.overlap(b, area))) items.push(tree);
+      }
     }
 
     /** Rooms of a house: per floor one on the front and one on the side, plus the attic. */
@@ -282,7 +294,7 @@
     /** Lamp light: painted back to front, each house covers the light of the lamps behind it. */
     function paintLight() {
       const mask = WW.layer(W, H, env.dpr);
-      glow = WW.layer(W, H, env.dpr);
+      glow = WW.layer(W, H, Math.max(1, env.dpr / 2)); // soft anyway
       const c = mask.ctx, gc = glow.ctx;
       const cut = (path, a) => {
         for (const q of [c, gc]) {
@@ -324,15 +336,12 @@
     // ------------------------------------------------------------ scene
 
     function layout() {
-      u = WW.clamp(H / 900, 0.5, 1.7);
       blockers = forest.blockers(4);
-      // A hill in the middle of the screen, falling off to both sides.
-      const base = (x) => H * (0.56 - 0.2 * Math.exp(-(((x - W * 0.5) / (W * 0.24)) ** 2))) + Math.sin(x * 0.009) * 8 * u;
-      ridge = WW.Ridge(W, base, blockers);
+      ridge = WW.Ridge(W, hillAt, blockers);
       layoutTown();
       paintBackground();
       paintLight();
-      const specs = items.flatMap((h) => h.windows || []).filter((s) => s.windows.length);
+      const specs = items.flatMap((h) => h.windows || []);
       rooms = WW.Rooms(specs, { W, H, dpr: env.dpr, previous: rooms, share: 0.6, decor: o.decor });
       stars = o.stars ? WW.Stars(W, H * 0.8, (x) => Math.min(ridge.at(x), H * 0.62) - 150 * u) : null;
     }
@@ -341,12 +350,14 @@
       ground: () => bg,
 
       resize(w, h) {
+        // The engine passes the icons right after the size; the town is laid out then.
         W = w; H = h;
-        layout();
+        u = WW.clamp(H / 900, 0.5, 1.7);
         weather = o.weather(W, H);
       },
 
       icons(list) {
+        icons = list;
         forest.setIcons(list);
         layout();
       },
@@ -360,7 +371,7 @@
         c.drawImage(glow.canvas, 0, 0, W, H);
         c.globalAlpha = 1;
         rooms.draw(c, time, level);
-        weather.draw(c, 0.7 * level, true);
+        WW.besideLabels(c, W, H, icons, () => weather.draw(c, 0.7 * level, true));
       },
 
       frame(dt, time) {

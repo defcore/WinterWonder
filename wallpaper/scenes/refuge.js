@@ -9,6 +9,7 @@
 
   WW.scene('refuge', (env) => {
     let W = 0, H = 0, u = 1;
+    let icons = [];
     let blockers = [];
     let ridge = null;
     let house = null; // { x, y, k } middle of the front wall's foot
@@ -419,7 +420,6 @@
     // ------------------------------------------------------------ scene
 
     function layout() {
-      u = WW.clamp(H / 900, 0.5, 1.7);
       blockers = forest.blockers(6);
       house = placeHouse();
       ridge = WW.Ridge(W, (x) => {
@@ -439,14 +439,16 @@
       ground: () => bg,
 
       resize(w, h) {
+        // The engine passes the icons right after the size; the scene is laid out then.
         W = w; H = h;
-        layout();
+        u = WW.clamp(H / 900, 0.5, 1.7);
         makeClouds();
         snow = WW.Snowfall(Math.round((W * H) / 14000), W, H);
         hiker = { ...newHiker(), t: 0.7, dogT: 0.75 };
       },
 
       icons(list) {
+        icons = list;
         forest.setIcons(list);
         layout();
       },
@@ -462,16 +464,18 @@
         const fl = 0.94 + 0.06 * Math.sin(time * 5) * Math.sin(time * 2.3);
         WW.glow(c, x + 2 * k, y - 58 * k, 60 * k, [255, 190, 100], 0.75 * fl * level);
         WW.glow(c, x + 2 * k, y - 58 * k, 12 * k, [255, 244, 210], 0.95 * level);
-        c.globalAlpha = level;
-        drawHiker(c, time, NIGHT);
-        c.globalAlpha = 1;
-        if (hiker.door > 0) WW.glow(c, x + 2 * k, y - 8 * k, 70 * k, [255, 196, 110], 0.5 * hiker.door * level);
-        if (hiker.state !== 'inside') {
-          const p = pathAt(hiker.t), dx = p.x + (pathAt(hiker.t + 0.01).x < p.x === (hiker.state === 'up') ? 5 : -5) * p.k;
-          WW.glow(c, dx, p.y - 12 * p.k, 62 * p.k, [255, 200, 120], 0.5 * fl * level);
-          WW.glow(c, dx, p.y - 12 * p.k, 8 * p.k, [255, 240, 200], 0.9 * level);
-        }
-        snow.draw(c, 0.55 * level);
+        WW.besideLabels(c, W, H, icons, () => {
+          c.globalAlpha = level;
+          drawHiker(c, time, NIGHT);
+          c.globalAlpha = 1;
+          if (hiker.door > 0) WW.glow(c, x + 2 * k, y - 8 * k, 70 * k, [255, 196, 110], 0.5 * hiker.door * level);
+          if (hiker.state !== 'inside') {
+            const p = pathAt(hiker.t), dx = p.x + (pathAt(hiker.t + 0.01).x < p.x === (hiker.state === 'up') ? 5 : -5) * p.k;
+            WW.glow(c, dx, p.y - 12 * p.k, 62 * p.k, [255, 200, 120], 0.5 * fl * level);
+            WW.glow(c, dx, p.y - 12 * p.k, 8 * p.k, [255, 240, 200], 0.9 * level);
+          }
+          snow.draw(c, 0.55 * level);
+        });
       },
 
       frame(dt, time) {
