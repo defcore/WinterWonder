@@ -28,26 +28,26 @@ struct Clump {
 final class WindowTracker {
     private let ownPID = Int(ProcessInfo.processInfo.processIdentifier)
 
-    /// Strips the window server draws behind the menu bar of every screen that shows a normal desktop,
-    /// in global Cocoa coordinates, as of the last `onScreenWindows()`. A screen showing a native
-    /// full-screen Space has none.
-    private(set) var menuBarBackdrops: [CGRect] = []
+    /// The window server's own windows below normal windows, in global Cocoa coordinates, as of the last
+    /// `onScreenWindows()`. They include a flat strip behind the menu bar of every screen that shows a
+    /// normal desktop; a screen showing a native full-screen Space has no such strip.
+    private(set) var backdrops: [CGRect] = []
 
     func onScreenWindows() -> [TrackedWindow] {
         guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else {
-            menuBarBackdrops = []
+            backdrops = []
             return []
         }
         let primaryH = NSScreen.screens.first?.frame.height ?? 0
         var out: [TrackedWindow] = []
         out.reserveCapacity(list.count)
-        menuBarBackdrops.removeAll(keepingCapacity: true)
+        backdrops.removeAll(keepingCapacity: true)
         for info in list {
             guard let layer = info[kCGWindowLayer as String] as? Int else { continue }
             if layer < 0, info[kCGWindowOwnerName as String] as? String == "Window Server",
                let bd = info[kCGWindowBounds as String] as? NSDictionary,
                let b = CGRect(dictionaryRepresentation: bd) {
-                menuBarBackdrops.append(CGRect(x: b.minX, y: primaryH - b.maxY, width: b.width, height: b.height))
+                backdrops.append(CGRect(x: b.minX, y: primaryH - b.maxY, width: b.width, height: b.height))
             }
             guard layer == 0,
                   let pid = info[kCGWindowOwnerPID as String] as? Int, pid != ownPID,
@@ -232,7 +232,10 @@ final class SnowWorld {
                 && w.frame.maxY >= top - tol && w.frame.maxY <= f.maxY + tol
         }
         guard covered else { return false }
-        return !backdrops.contains { $0.midX > f.minX && $0.midX < f.maxX && abs($0.maxY - f.maxY) <= tol }
+        return !backdrops.contains {
+            // The window server also has a screen-sized window there that stays in full screen.
+            $0.height < f.height / 2 && $0.midX > f.minX && $0.midX < f.maxX && abs($0.maxY - f.maxY) <= tol
+        }
     }
 
     // MARK: Ticking
@@ -315,7 +318,7 @@ final class SnowWorld {
         var seen = Set<Int>()
         let screens = NSScreen.screens
         fullScreenFrames = screens
-            .filter { Self.showsFullScreen($0, windows: list, backdrops: tracker.menuBarBackdrops) }
+            .filter { Self.showsFullScreen($0, windows: list, backdrops: tracker.backdrops) }
             .map(\.frame)
         for (i, w) in list.enumerated() {
             windowIndex[w.id] = i
