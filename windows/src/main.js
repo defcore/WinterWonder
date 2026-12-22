@@ -7,6 +7,7 @@ const updater = require('./updater');
 const { DecorationStore } = require('./decostore');
 const claudeUsage = require('./usage');
 const systemLoad = require('./load');
+const { chooseWallpaper } = require('./lastscene');
 
 const IS_WIN = process.platform === 'win32';
 const ARGS = process.argv;
@@ -113,9 +114,7 @@ function saveSettings() {
 
 function setSetting(key, value) {
   if (!(key in DEFAULTS)) return;
-  if (key === 'wallpaper' && value === 'daily' && !['off', 'daily'].includes(settings.wallpaper)) settings.lastScene = settings.wallpaper;
-  settings[key] = value;
-  if (key === 'wallpaper' && value !== 'off') settings.lastWallpaper = value;
+  settings = key === 'wallpaper' ? chooseWallpaper(settings, value) : { ...settings, [key]: value };
   saveSettings();
   if (key === 'launchAtLogin') app.setLoginItemSettings({ openAtLogin: !!value });
   if (key === 'wallpaper') applyWallpaper();

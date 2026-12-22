@@ -16,7 +16,9 @@ const bundle = files.map((f) => `// ---- wallpaper/${f}\n${fs.readFileSync(path.
 
 fs.writeFileSync(path.join(root, 'windows', 'src', 'wallpaper.generated.js'), header + bundle);
 // Pictures of the scenes for the settings window (the macOS app gets them from build.sh).
-fs.cpSync(path.join(dir, 'thumbs'), path.join(root, 'windows', 'src', 'thumbs'), { recursive: true });
+const thumbs = path.join(root, 'windows', 'src', 'thumbs');
+fs.rmSync(thumbs, { recursive: true, force: true });
+fs.cpSync(path.join(dir, 'thumbs'), thumbs, { recursive: true });
 // The landing page runs the same scenes as a live demo.
 fs.writeFileSync(path.join(root, 'docs', 'wallpaper.js'), header + bundle);
 

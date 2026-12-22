@@ -78,6 +78,7 @@ for (const box of all('[data-scenes]')) {
 function translate() {
   document.documentElement.lang = current.lang;
   for (const el of all('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of all('.choice [data-i18n]')) el.dataset.text = el.textContent;
   for (const el of all('[data-label]')) el.setAttribute('aria-label', t(el.dataset.label));
   for (const el of all('.scene')) el.querySelector('span').textContent = sceneName(el.dataset.scene);
   search.placeholder = t('settings.search');

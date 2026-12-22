@@ -718,14 +718,14 @@
     "it": "Avvia con Windows"
   },
   "set.shortcuts.mac": {
-    "de": "Tastenkürzel: ⌃⌥D Dekorieren · ⌃⌥S Schnee an/aus · ⌃⌥B Schneesturm · ⌃⌥P Schneepflug",
-    "en": "Shortcuts: ⌃⌥D decorate · ⌃⌥S snow on/off · ⌃⌥B blizzard · ⌃⌥P snowplow",
-    "it": "Scorciatoie: ⌃⌥D decora · ⌃⌥S neve on/off · ⌃⌥B bufera · ⌃⌥P spazzaneve"
+    "de": "⌃⌥D Dekorieren · ⌃⌥S Schnee an/aus · ⌃⌥B Schneesturm · ⌃⌥P Schneepflug",
+    "en": "⌃⌥D decorate · ⌃⌥S snow on/off · ⌃⌥B blizzard · ⌃⌥P snowplow",
+    "it": "⌃⌥D decora · ⌃⌥S neve on/off · ⌃⌥B bufera · ⌃⌥P spazzaneve"
   },
   "set.shortcuts.win": {
-    "de": "Tastenkürzel: Strg+Alt+D Dekorieren · Strg+Alt+S Schnee an/aus · Strg+Alt+B Schneesturm · Strg+Alt+P Schneepflug",
-    "en": "Shortcuts: Ctrl+Alt+D decorate · Ctrl+Alt+S snow on/off · Ctrl+Alt+B blizzard · Ctrl+Alt+P snowplow",
-    "it": "Scorciatoie: Ctrl+Alt+D decora · Ctrl+Alt+S neve on/off · Ctrl+Alt+B bufera · Ctrl+Alt+P spazzaneve"
+    "de": "Strg+Alt+D Dekorieren · Strg+Alt+S Schnee an/aus · Strg+Alt+B Schneesturm · Strg+Alt+P Schneepflug",
+    "en": "Ctrl+Alt+D decorate · Ctrl+Alt+S snow on/off · Ctrl+Alt+B blizzard · Ctrl+Alt+P snowplow",
+    "it": "Ctrl+Alt+D decora · Ctrl+Alt+S neve on/off · Ctrl+Alt+B bufera · Ctrl+Alt+P spazzaneve"
   },
   "shovel.ctrlShift": {
     "de": "Strg + Umschalt",
@@ -962,10 +962,10 @@
     "en": "General",
     "it": "Generali"
   },
-  "group.snowfall": {
-    "de": "Schneefall",
-    "en": "Snowfall",
-    "it": "Nevicata"
+  "group.flakes": {
+    "de": "Flocken",
+    "en": "Flakes",
+    "it": "Fiocchi"
   },
   "group.wind": {
     "de": "Wind und Verhalten",
@@ -992,10 +992,10 @@
     "en": "Colors and speed",
     "it": "Colori e velocità"
   },
-  "group.wallpaper": {
-    "de": "Lebendiger Hintergrund",
-    "en": "Live wallpaper",
-    "it": "Sfondo animato"
+  "group.desktop": {
+    "de": "Desktop",
+    "en": "Desktop",
+    "it": "Desktop"
   },
   "group.scenesWinter": {
     "de": "Winterszenen",

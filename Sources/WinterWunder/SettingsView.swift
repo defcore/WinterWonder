@@ -22,6 +22,9 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         }
     }
 
+    /// The mountains are wider than the other symbols.
+    var iconSize: CGFloat { self == .pile ? 10 : 13 }
+
     var tint: Color {
         switch self {
         case .snow: return Color(red: 0.23, green: 0.44, blue: 0.85)
@@ -72,11 +75,16 @@ struct SettingsView: View {
             Divider().ignoresSafeArea()
             VStack(alignment: .leading, spacing: 0) {
                 heading
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
-                        ForEach(visibleGroups) { card($0) }
+                GeometryReader { area in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 18) {
+                            ForEach(visibleGroups) { card($0) }
+                        }
+                        // Fixed width: an always visible scroll bar takes its space from the right margin, not from the cards.
+                        .frame(width: max(0, area.size.width - 52))
+                        .padding(.leading, 26).padding(.top, 4).padding(.bottom, 26)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(.horizontal, 26).padding(.top, 4).padding(.bottom, 26)
                 }
                 // Every area starts at its top.
                 .id(query.isEmpty ? pane.rawValue : "search")
@@ -117,7 +125,7 @@ struct SettingsView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: item.icon)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: item.iconSize, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 28, height: 28)
                     .background(item.tint, in: RoundedRectangle(cornerRadius: 7))
@@ -238,7 +246,7 @@ struct SettingsView: View {
     private var snowGroups: [SettingsGroup] {
         let on = settings.snowEnabled
         return [
-            SettingsGroup(pane: .snow, title: L("group.snowfall"), rows: [
+            SettingsGroup(pane: .snow, title: L("group.flakes"), rows: [
                 toggle("set.snowEnabled", $settings.snowEnabled),
                 slider("set.intensity", $settings.intensity, 0...1, percent, usable: on),
                 slider("set.flakeSize", $settings.flakeSize, 0.5...2, factor, usable: on),
@@ -263,7 +271,7 @@ struct SettingsView: View {
             ]),
             SettingsGroup(pane: .pile, title: L("group.clear"), rows: [
                 toggle("set.shakeOff", $settings.shakeOff),
-                row("set.shovelKey", search: L("set.shovelNote")) {
+                row("set.shovelKey", search: "\(L("set.shovelNote")) \(labels(ShovelModifier.allCases, \.label))") {
                     HStack(spacing: 14) {
                         label(L("set.shovelKey"), hint: L("set.shovelNote"))
                         ChoiceGrid(options: ShovelModifier.allCases, selection: $settings.shovelModifier, title: \.label)
@@ -277,12 +285,12 @@ struct SettingsView: View {
     private var lightGroups: [SettingsGroup] {
         [
             SettingsGroup(pane: .lights, title: L("group.lightMode"), rows: [
-                row("group.lightMode", search: LightMode.allCases.map(\.label).joined(separator: " ")) {
+                row("group.lightMode", search: labels(LightMode.allCases, \.label)) {
                     ChoiceGrid(options: LightMode.allCases, selection: $settings.lightMode, columns: 3, title: \.label)
                 },
             ]),
             SettingsGroup(pane: .lights, title: L("group.lightLook"), rows: [
-                row("set.lightPalette", search: LightPalette.allCases.map(\.label).joined(separator: " ")) {
+                row("set.lightPalette", search: labels(LightPalette.allCases, \.label)) {
                     ChoiceGrid(options: LightPalette.allCases, selection: $settings.lightPalette, columns: 2,
                                title: \.label, dots: { $0.colors.prefix(4).map { Color(nsColor: $0) } })
                 },
@@ -298,7 +306,7 @@ struct SettingsView: View {
         let daily = Binding(get: { settings.wallpaper == .daily }, set: { settings.setDailyWallpaper($0) })
         var general = [toggle("set.wallpaperOn", isOn, hint: L("wallpaper.note"))]
         if on && !WallpaperManager.shared.hasAccess {
-            general.append(row("wallpaper.permission.mac") {
+            general.append(row("wallpaper.permission.mac", search: L("action.grantAccess")) {
                 HStack(spacing: 14) {
                     note(L("wallpaper.permission.mac"))
                     Button(L("action.grantAccess")) { WallpaperManager.shared.openAccessSettings() }
@@ -307,11 +315,11 @@ struct SettingsView: View {
         }
         general.append(toggle("set.wallpaperDaily", daily, usable: on))
         return [
-            SettingsGroup(pane: .wallpaper, title: L("group.wallpaper"), rows: general),
-            SettingsGroup(pane: .wallpaper, title: L("group.scenesWinter"), rows: [scenes("winter", WallpaperScene.winterScenes)]),
-            SettingsGroup(pane: .wallpaper, title: L("group.scenesOther"), rows: [scenes("other", WallpaperScene.otherScenes)]),
+            SettingsGroup(pane: .wallpaper, title: L("group.desktop"), rows: general),
+            SettingsGroup(pane: .wallpaper, title: L("group.scenesWinter"), rows: [scenes("group.scenesWinter", WallpaperScene.winterScenes)]),
+            SettingsGroup(pane: .wallpaper, title: L("group.scenesOther"), rows: [scenes("group.scenesOther", WallpaperScene.otherScenes)]),
             SettingsGroup(pane: .wallpaper, title: L("set.wallpaperTime"), rows: [
-                row("set.wallpaperTime", search: WallpaperTime.allCases.map(\.label).joined(separator: " "), usable: on) {
+                row("set.wallpaperTime", search: labels(WallpaperTime.allCases, \.label), usable: on) {
                     ChoiceGrid(options: WallpaperTime.allCases, selection: $settings.wallpaperTime, title: \.label)
                 },
             ]),
@@ -357,7 +365,7 @@ struct SettingsView: View {
             slider("set.usageMin", $settings.usageMin, 0...1, percent, usable: on),
             slider("set.usageMax", $settings.usageMax, 0...1, percent, usable: on),
             toggle("set.usageBlizzard", $settings.usageBlizzard, usable: on),
-            row("usageStatus", search: usage.statusText) {
+            row("action.usageSetup", search: usage.statusText) {
                 HStack(spacing: 14) {
                     note(usage.statusText)
                     if !usage.hasData {
@@ -377,7 +385,7 @@ struct SettingsView: View {
             SettingsGroup(pane: .general, title: L("group.app"), rows: [
                 toggle("set.launchAtLogin.mac", $settings.launchAtLogin),
                 toggle("set.highFrameRate", frameRate),
-                row("lang.label") {
+                row("lang.label", search: "\(L("lang.auto")) Deutsch English Italiano") {
                     HStack(spacing: 14) {
                         label(L("lang.label"))
                         Picker(L("lang.label"), selection: $settings.language) {
@@ -393,7 +401,7 @@ struct SettingsView: View {
             ]),
             SettingsGroup(pane: .general, title: L("group.updates"), rows: [
                 toggle("set.autoUpdate", $settings.autoUpdate),
-                row("action.checkUpdate") {
+                row("action.checkUpdate", search: updateStatus) {
                     HStack(spacing: 14) {
                         label(updateStatus)
                         Button(L("action.checkUpdate")) { Task { await updater.check(manual: true) } }
@@ -420,6 +428,11 @@ struct SettingsView: View {
     }
 
     // MARK: Rows
+
+    /// The texts of all options, for the search.
+    private func labels<Option>(_ options: [Option], _ title: KeyPath<Option, String>) -> String {
+        options.map { $0[keyPath: title] }.joined(separator: " ")
+    }
 
     /// A row found by its own text (`key`) and by `search`.
     private func row<Content: View>(_ key: String, search: String = "", usable: Bool = true,
@@ -467,7 +480,7 @@ struct SettingsView: View {
 
     private func menu<Option: Hashable & Identifiable>(_ key: String, _ value: Binding<Option>, _ options: [Option],
                                                        title: KeyPath<Option, String>, usable: Bool = true) -> SettingsRow {
-        row(key, search: options.map { $0[keyPath: title] }.joined(separator: " "), usable: usable) {
+        row(key, search: labels(options, title), usable: usable) {
             HStack(spacing: 14) {
                 label(L(key))
                 Picker(L(key), selection: value) {
@@ -481,7 +494,7 @@ struct SettingsView: View {
 
     private func visitor(_ key: String, _ value: Binding<SantaFrequency>, call: String,
                          action: @escaping () -> Void) -> SettingsRow {
-        row(key) {
+        row(key, search: "\(labels(SantaFrequency.allCases, \.label)) \(call)") {
             HStack(spacing: 14) {
                 label(L(key))
                 ChoiceGrid(options: SantaFrequency.allCases, selection: value, title: \.label)
@@ -493,15 +506,16 @@ struct SettingsView: View {
 
     /// Pictures of the scenes; while searching only the ones that match, unless the heading does.
     /// They stay usable while the wallpaper is off: picking one turns it on.
-    private func scenes(_ id: String, _ all: [WallpaperScene]) -> SettingsRow {
-        let found = query.isEmpty ? all : all.filter { matches($0.name) }
+    private func scenes(_ heading: String, _ all: [WallpaperScene]) -> SettingsRow {
+        let showAll = query.isEmpty || matches("\(SettingsPane.wallpaper.title) \(L(heading))")
+        let found = showAll ? all : all.filter { matches($0.name) }
         let content = LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 14, alignment: .top)], spacing: 14) {
-            ForEach(found.isEmpty ? all : found) { scene in
+            ForEach(found) { scene in
                 SceneButton(scene: scene, selected: settings.wallpaper == scene) { settings.wallpaper = scene }
             }
         }
         .padding(.vertical, 5)
-        return SettingsRow(id: id, searchText: all.map(\.name).joined(separator: " "),
+        return SettingsRow(id: heading, searchText: labels(all, \.name),
                            usable: settings.wallpaper != .off || !query.isEmpty, content: AnyView(content))
     }
 
@@ -561,9 +575,13 @@ private struct ChoiceGrid<Option: Hashable & Identifiable>: View {
                         }
                     }
                 }
-                Text(option[keyPath: title])
-                    .font(.system(size: 12.5, weight: picked ? .semibold : .regular))
-                    .lineLimit(1)
+                // The hidden bold text reserves its width, so picking an option does not move the others.
+                ZStack {
+                    Text(option[keyPath: title]).fontWeight(.semibold).hidden()
+                    Text(option[keyPath: title]).fontWeight(picked ? .semibold : .regular)
+                }
+                .font(.system(size: 12.5))
+                .lineLimit(1)
             }
             .foregroundStyle(picked ? Color.black.opacity(0.85) : Color.primary)
             .padding(.horizontal, 12)

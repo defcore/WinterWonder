@@ -43,7 +43,7 @@
   header { padding: 20px 26px 14px; }
   h1 { margin: 0; font-size: 22px; font-weight: 700; }
   header p { margin: 2px 0 0; min-height: 1.35em; color: var(--muted); }
-  .scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 26px 26px; }
+  .scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 4px 11px 26px 26px; }
   section { margin-bottom: 18px; }
   h2 { margin: 0 2px 7px; font-size: 13px; font-weight: 600; color: var(--muted); }
   .card { padding: 4px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
@@ -72,6 +72,8 @@
   .choice button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 30px; padding: 5px 12px; border: 0; border-radius: 7px; background: none; cursor: pointer; }
   .choice button:hover { background: var(--hover); }
   .choice button[aria-pressed=true] { background: var(--picked); color: var(--on-picked); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+  /* Reserves the width of the bold text, so picking an option does not move the others. */
+  .choice [data-text]::after { content: attr(data-text); display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
   .dots { display: flex; gap: 3px; }
   .dots i { width: 9px; height: 9px; border: 1px solid rgba(0,0,0,.25); border-radius: 50%; }
   .scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; padding: 12px 0; }
@@ -101,7 +103,7 @@
   <header><h1 id="title"></h1><p id="status"></p></header>
   <div class="scroll" id="scroll">
 
-  <section data-pane="snow"><h2 data-i18n="group.snowfall"></h2><div class="card">
+  <section data-pane="snow"><h2 data-i18n="group.flakes"></h2><div class="card">
     <label class="row"><span data-i18n="set.snowEnabled"></span><input type="checkbox" role="switch" data-key="snowEnabled"></label>
     <label class="row range" data-needs="snowEnabled"><span data-i18n="set.intensity"></span><input type="range" min="0" max="1" step="0.01" data-key="intensity"><output></output></label>
     <label class="row range" data-needs="snowEnabled"><span data-i18n="set.flakeSize"></span><input type="range" min="0.5" max="2" step="0.01" data-key="flakeSize" data-format="factor"><output></output></label>
@@ -134,7 +136,7 @@
     <label class="row range"><span data-i18n="set.lightSpeed"></span><input type="range" min="0" max="1" step="0.01" data-key="lightSpeed"><output></output></label>
   </div></section>
 
-  <section data-pane="wallpaper"><h2 data-i18n="group.wallpaper"></h2><div class="card">
+  <section data-pane="wallpaper"><h2 data-i18n="group.desktop"></h2><div class="card">
     <label class="row"><span><span data-i18n="set.wallpaperOn"></span><small data-i18n="wallpaper.note"></small></span><input type="checkbox" role="switch" id="wallpaperOn"></label>
     <label class="row" data-needs="wallpaper"><span data-i18n="set.wallpaperDaily"></span><input type="checkbox" role="switch" id="wallpaperDaily"></label>
   </div></section>
