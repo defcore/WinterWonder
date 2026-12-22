@@ -28,15 +28,28 @@ struct Clump {
 final class WindowTracker {
     private let ownPID = Int(ProcessInfo.processInfo.processIdentifier)
 
+    /// The window server's own windows below normal windows, in global Cocoa coordinates, as of the last
+    /// `onScreenWindows()`. They include a flat strip behind the menu bar of every screen that shows a
+    /// normal desktop; a screen showing a native full-screen Space has no such strip.
+    private(set) var backdrops: [CGRect] = []
+
     func onScreenWindows() -> [TrackedWindow] {
-        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+        guard let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] else {
+            backdrops = []
             return []
         }
         let primaryH = NSScreen.screens.first?.frame.height ?? 0
         var out: [TrackedWindow] = []
         out.reserveCapacity(list.count)
+        backdrops.removeAll(keepingCapacity: true)
         for info in list {
-            guard (info[kCGWindowLayer as String] as? Int) == 0,
+            guard let layer = info[kCGWindowLayer as String] as? Int else { continue }
+            if layer < 0, info[kCGWindowOwnerName as String] as? String == "Window Server",
+               let bd = info[kCGWindowBounds as String] as? NSDictionary,
+               let b = CGRect(dictionaryRepresentation: bd) {
+                backdrops.append(CGRect(x: b.minX, y: primaryH - b.maxY, width: b.width, height: b.height))
+            }
+            guard layer == 0,
                   let pid = info[kCGWindowOwnerPID as String] as? Int, pid != ownPID,
                   let num = info[kCGWindowNumber as String] as? Int,
                   let bd = info[kCGWindowBounds as String] as? NSDictionary,
@@ -102,6 +115,8 @@ final class Surface {
     /// The window's top edge reaches the top of a screen (full screen, maximized, or just moved up
     /// to the menu bar). Snow on it would cover the menu bar, so only a thin layer may lie there.
     var touchesTop = false
+    /// The window is at the top of a screen in native full screen, where no snow may lie at all.
+    var inFullScreen = false
 
     /// Snow depth on a window touching the top of a screen; thin enough to leave menu bar text readable.
     static let topEdgePile: CGFloat = 3
@@ -158,6 +173,8 @@ final class SnowWorld {
     private var windowIndex: [CGWindowID: Int] = [:]
     private(set) var surfaces: [Int: Surface] = [:]
     private(set) var activeSurfaces: [Surface] = []
+    /// Frames of the screens that currently show a native full-screen window.
+    private var fullScreenFrames: [CGRect] = []
     private var hiddenWindows: [CGWindowID: TimeInterval] = [:]
     private var lastHiddenCheck: TimeInterval = 0
     private var screensSignature = ""
@@ -178,9 +195,11 @@ final class SnowWorld {
 
     var maxPile: CGFloat { CGFloat(settings.maxPile) }
 
-    /// Highest snow allowed on a surface: deeper on the ground, thin on windows touching the menu bar.
+    /// Highest snow allowed on a surface: deeper on the ground, thin on windows touching the menu bar,
+    /// none on full-screen windows.
     func pileCap(_ s: Surface) -> CGFloat {
         if s.isGround { return maxPile * 1.4 }
+        if s.inFullScreen { return 0 }
         return s.touchesTop ? min(maxPile, Surface.topEdgePile) : maxPile
     }
 
@@ -193,6 +212,29 @@ final class SnowWorld {
             let v = sc.visibleFrame
             return f.maxX > v.minX && f.minX < v.maxX
                 && f.maxY >= v.maxY - tol && f.maxY <= sc.frame.maxY + tol
+        }
+    }
+
+    /// Whether the screen with this frame currently shows a native full-screen window.
+    func isFullScreen(_ screen: CGRect) -> Bool { fullScreenFrames.contains(screen) }
+
+    /// Whether `screen` shows a native full-screen window (or two in Split View). Such a window reaches
+    /// from the bottom of the screen to its top, or to the camera housing on screens that have one.
+    /// A maximized window has the same frame there when the Dock is hidden, so the menu bar backdrop,
+    /// which only exists on a normal desktop, must be missing too.
+    private static func showsFullScreen(_ screen: NSScreen, windows: [TrackedWindow], backdrops: [CGRect]) -> Bool {
+        let tol: CGFloat = 4
+        let f = screen.frame
+        let top = f.maxY - screen.safeAreaInsets.top
+        let covered = windows.contains { w in
+            w.frame.midX > f.minX && w.frame.midX < f.maxX
+                && abs(w.frame.minY - f.minY) <= tol
+                && w.frame.maxY >= top - tol && w.frame.maxY <= f.maxY + tol
+        }
+        guard covered else { return false }
+        return !backdrops.contains {
+            // The window server also has a screen-sized window there that stays in full screen.
+            $0.height < f.height / 2 && $0.midX > f.minX && $0.midX < f.maxX && abs($0.maxY - f.maxY) <= tol
         }
     }
 
@@ -275,6 +317,9 @@ final class SnowWorld {
         windowIndex.removeAll(keepingCapacity: true)
         var seen = Set<Int>()
         let screens = NSScreen.screens
+        fullScreenFrames = screens
+            .filter { Self.showsFullScreen($0, windows: list, backdrops: tracker.backdrops) }
+            .map(\.frame)
         for (i, w) in list.enumerated() {
             windowIndex[w.id] = i
             let key = Int(w.id)
@@ -285,11 +330,13 @@ final class SnowWorld {
                 s.visible = true
                 s.lastSeen = now
                 s.touchesTop = Self.touchesTop(w.frame, screens: screens)
+                s.inFullScreen = s.touchesTop && isInFullScreen(w.frame)
             } else {
                 let s = Surface(key: key, isGround: false, frame: w.frame)
                 s.corner = WindowTracker.cornerRadius
                 s.lastSeen = now
                 s.touchesTop = Self.touchesTop(w.frame, screens: screens)
+                s.inFullScreen = s.touchesTop && isInFullScreen(w.frame)
                 surfaces[key] = s
             }
         }
@@ -314,6 +361,10 @@ final class SnowWorld {
                 }
             }
         }
+    }
+
+    private func isInFullScreen(_ f: CGRect) -> Bool {
+        fullScreenFrames.contains { $0.contains(CGPoint(x: f.midX, y: f.midY)) }
     }
 
     private func update(_ s: Surface, to newFrame: CGRect, dt: CGFloat, now: TimeInterval) {

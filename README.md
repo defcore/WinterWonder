@@ -85,7 +85,7 @@ With both drivers on (Claude usage and system load), the one asking for more sno
 ## Features
 
 - **Snow** – falling flakes (soft dots and crystal flakes), wind and gusts, blizzard mode.
-- **Snow piles** – snow lands on the visible top edges of windows (parts covered by other windows are excluded) and on the bottom of each screen. Piles slide (angle of repose), spill off window edges, melt slowly and move with their window.
+- **Snow piles** – snow lands on the visible top edges of windows (parts covered by other windows are excluded) and on the bottom of each screen. Piles slide (angle of repose), spill off window edges, melt slowly and move with their window. While a window is in native macOS full screen, no snow falls on that screen and none lies on the top edge of the window; snow already on the ground stays (macOS app).
 - **Snow stays outside windows** – windows are solid for snow: flakes blown sideways bounce off window edges and slide down instead of drifting over the content (setting "Keep snow outside windows", on by default).
 - **Shake it off** – shaking a window back and forth throws the snow off; closing a window drops its snow.
 - **Shovel** – hold ⌥ Option (configurable) and move the mouse through the snow. Shoveled snow flies and lands somewhere else.
