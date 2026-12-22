@@ -6,7 +6,8 @@ import WebKit
 /// bundled into `wallpaperHTML` by scripts/gen-wallpaper.js.
 enum WallpaperScene: String, CaseIterable, Identifiable {
     case off, daily, ski, lake, village, sledding, wildlife, market, train, antarctic, aurora, workshop, icestock
-    case beach, forest, meadow, farm, underwater
+    case townhouses, hillside, refuge, road
+    case autumn, beach, forest, meadow, farm, underwater
 
     var id: String { rawValue }
 

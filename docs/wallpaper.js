@@ -551,6 +551,13 @@
       birch: '#efeee6', birchMark: '#333', shadow: 'rgba(30,60,20,0.28)',
       leaves: ['#4f9a3c', '#5aa844', '#3f8a37', '#6bb04a', '#478f3a'], blossom: ['#ffffff', '#ffd1dc', '#fff3a6'],
     },
+    // Autumn: the same trees with turned leaves; the lit side is golden.
+    autumn: {
+      greens: ['#4b5d3a', '#56683e', '#435436', '#606f42'],
+      dark: 'rgba(60,20,10,0.32)', trunk: '#4f3626', snow: '#f0a94a', snowShade: '#c97a2c',
+      birch: '#e9e2d6', birchMark: '#3a322c', shadow: 'rgba(40,25,20,0.28)',
+      leaves: ['#c8511f', '#d9752a', '#a93420', '#e0932f', '#b8431f', '#8f2a22'],
+    },
   };
   WW.PALETTES = PALETTES;
 
@@ -1349,6 +1356,957 @@
           ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
         }
         ctx.fill();
+      },
+    };
+  };
+})(window.WW);
+
+// ---- wallpaper/houses.js
+'use strict';
+/*
+ * Building blocks for scenes seen from the side: windows whose lights go on and off with people
+ * moving behind them, people in the street, ground that rises under the desktop icons, and the
+ * lamp light that falls on walls and snow at night.
+ *
+ * At night the engine darkens the finished frame; a scene's lights() pass then draws on top of it.
+ * Lamp light is made from the daylight picture itself: WW.relight() tints it warm and keeps it only
+ * where a mask says that light falls.
+ */
+(function (WW) {
+  const SKIN = ['#f1c9a5', '#e8c4a2', '#c99a72', '#8d5b3c'];
+  const HAIR = ['#2b1d14', '#5b3a24', '#a8743d', '#d9b36a', '#8c8c94', '#7a2f1d'];
+  const CLOTHES = ['#b23a48', '#33658a', '#4f772d', '#8e5a9b', '#c97b2f', '#2f4858', '#a44a3f', '#5c6b73'];
+
+  /** A hex colour with its channels multiplied by m = [r, g, b]; without m the colour itself. */
+  WW.tone = function (hex, m) {
+    if (!m) return hex;
+    const v = [1, 3, 5].map((i, k) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * m[k])));
+    return `rgb(${v})`;
+  };
+
+  // ------------------------------------------------------------------ light on walls and snow
+
+  /** The picture `base` in warm lamp light, visible only where `mask` is painted. */
+  WW.relight = function (base, mask, dpr, warm = [255, 186, 110]) {
+    const out = WW.layer(base.w, base.h, dpr);
+    const c = out.ctx;
+    c.drawImage(base.canvas, 0, 0, base.w, base.h);
+    c.globalCompositeOperation = 'multiply';
+    c.fillStyle = `rgb(${warm})`;
+    c.fillRect(0, 0, base.w, base.h);
+    c.globalCompositeOperation = 'destination-in';
+    c.drawImage(mask.canvas, 0, 0, base.w, base.h);
+    return out;
+  };
+
+  // ------------------------------------------------------------------ ground
+
+  /**
+   * Ground line over the width of the screen: base(x), raised into hills under the blockers so that
+   * the trees around the icons stand on a slope. Returns the height at x and the outline.
+   */
+  WW.Ridge = function (W, base, blockers, { step = 4, steep = 1.6 } = {}) {
+    let tops = [];
+    for (let x = -40; x <= W + 40; x += step) {
+      let y = base(x);
+      for (const b of blockers) {
+        const d = Math.max(0, Math.abs(x - b.x - b.w / 2) - b.w * 0.3);
+        y = Math.min(y, b.y + 6 + d * steep + (d * d) / 90);
+      }
+      tops.push(y);
+    }
+    for (let k = 0; k < 4; k++) tops = tops.map((y, i) => (i && i < tops.length - 1 ? (tops[i - 1] + y * 2 + tops[i + 1]) / 4 : y));
+    return {
+      at: (x) => tops[WW.clamp(Math.round((x + 40) / step), 0, tops.length - 1)],
+      /** Path of the ground from the ridge down to `bottom`. */
+      path(c, bottom) {
+        c.beginPath();
+        c.moveTo(-40, bottom);
+        tops.forEach((y, i) => c.lineTo(-40 + i * step, y));
+        c.lineTo(W + 40, bottom);
+        c.closePath();
+      },
+      line(c) {
+        c.beginPath();
+        tops.forEach((y, i) => (i ? c.lineTo(-40 + i * step, y) : c.moveTo(-40, y)));
+      },
+    };
+  };
+
+  /**
+   * A mountain range from `base` up to `amp` higher: a rugged ridge, snow on the flanks that face
+   * the light on the left and bare rock with streaks of snow on the others.
+   */
+  WW.mountains = function (c, W, bottom, { seed, base, amp, width, rock, snow }) {
+    const r = WW.rng(seed);
+    // Summits and saddles in turn, then the line between them broken up twice.
+    let line = [];
+    for (let x = -width, high = true; x < W + width; x += width * (0.35 + r() * 0.3), high = !high) {
+      line.push({ x, y: base - amp * (high ? 0.6 + r() * 0.4 : 0.12 + r() * 0.25), summit: high });
+    }
+    for (const rough of [0.16, 0.07, 0.03]) {
+      line = line.flatMap((p, i) => {
+        const q = line[i + 1];
+        if (!q) return [p];
+        return [p, { x: (p.x + q.x) / 2 + (r() - 0.5) * (q.x - p.x) * 0.3, y: (p.y + q.y) / 2 + (r() - 0.5) * amp * rough * 2 }];
+      });
+    }
+    c.fillStyle = snow;
+    c.beginPath();
+    c.moveTo(line[0].x, bottom);
+    for (const p of line) c.lineTo(p.x, p.y);
+    c.lineTo(line[line.length - 1].x, bottom);
+    c.fill();
+    line.forEach((p, i) => {
+      if (!p.summit) return;
+      // The flank in the shade reaches from the summit to the next saddle.
+      const right = [];
+      for (let j = i; j < line.length && (j < i + 9); j++) right.push(line[j]);
+      const end = right[right.length - 1], deep = base + amp * 0.3;
+      c.save();
+      c.beginPath();
+      for (const q of right) c.lineTo(q.x, q.y);
+      c.lineTo(end.x, deep);
+      const n = 9;
+      for (let j = n; j > 0; j--) {
+        const f = j / n;
+        c.lineTo(p.x + (end.x - p.x) * f * 0.35 + (r() - 0.5) * width * 0.09, p.y + (deep - p.y) * f);
+      }
+      c.closePath();
+      c.fillStyle = rock;
+      c.fill();
+      c.clip();
+      c.strokeStyle = snow;
+      for (let k = 0; k < 26; k++) {
+        const x = p.x + (end.x - p.x) * r(), y = p.y + (deep - p.y) * r();
+        c.lineWidth = 0.6 + r() * r() * width * 0.02;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + width * (0.01 + r() * 0.03), y + amp * (0.04 + r() * 0.08));
+        c.lineTo(x + width * (0.01 + r() * 0.05), y + amp * (0.12 + r() * 0.12));
+        c.stroke();
+      }
+      c.restore();
+    });
+  };
+
+  /** Stars above the line top(x); draw(ctx, time, level) lets them twinkle. */
+  WW.Stars = function (W, H, top) {
+    const r = WW.rng(77);
+    const list = [];
+    for (let i = 0; i < (W * H) / 5200; i++) {
+      const x = r() * W, y = r() * H * 0.75;
+      if (y < top(x) - 6) list.push({ x, y, s: 0.6 + r() * 1.5, ph: r() * 6 });
+    }
+    return {
+      draw(c, time, level) {
+        c.fillStyle = '#ffffff';
+        for (const s of list) {
+          c.globalAlpha = Math.min(1, level * 1.1) * (0.6 + 0.4 * Math.sin(time * 1.6 + s.ph));
+          c.fillRect(s.x, s.y, s.s, s.s);
+        }
+        c.globalAlpha = 1;
+      },
+    };
+  };
+
+  /** Smoke from chimneys: sources are [{ x, y }]. */
+  WW.Smoke = function (color = [170, 178, 194]) {
+    let puffs = [];
+    return {
+      update(dt, sources) {
+        for (const s of sources) if (Math.random() < dt * 1.6) puffs.push({ x: s.x, y: s.y, age: 0, r: 2 + Math.random() * 2, vx: 4 + Math.random() * 6 });
+        for (const p of puffs) {
+          p.age += dt;
+          p.x += p.vx * dt;
+          p.y -= 11 * dt;
+          p.r += 2.6 * dt;
+        }
+        puffs = puffs.filter((p) => p.age < 5);
+      },
+      draw(c) {
+        for (const p of puffs) {
+          c.fillStyle = `rgba(${color},${0.32 * (1 - p.age / 5)})`;
+          c.beginPath();
+          c.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          c.fill();
+        }
+      },
+    };
+  };
+
+  // ------------------------------------------------------------------ windows
+
+  function glassPath(c, w) {
+    c.beginPath();
+    if (w.arch) {
+      const ry = Math.min(w.w / 2, w.h * 0.4);
+      c.moveTo(w.x, w.y + w.h);
+      c.lineTo(w.x, w.y + ry);
+      c.ellipse(w.x + w.w / 2, w.y + ry, w.w / 2, ry, 0, Math.PI, 0);
+      c.lineTo(w.x + w.w, w.y + w.h);
+      c.closePath();
+    } else {
+      c.rect(w.x, w.y, w.w, w.h);
+    }
+  }
+
+  function bars(c, w, color) {
+    const t = Math.max(0.8, w.w * 0.055);
+    c.fillStyle = color;
+    for (let i = 1; i < (w.cols || 2); i++) c.fillRect(w.x + (w.w * i) / (w.cols || 2) - t / 2, w.y, t, w.h);
+    for (let i = 1; i < (w.rows || 2); i++) c.fillRect(w.x, w.y + (w.h * i) / (w.rows || 2) * 0.9 - t / 2, w.w, t);
+  }
+
+  /** The unlit window as part of the facade: frame, glass that mirrors the sky, bars and sill. */
+  WW.paintWindow = function (c, w, { frame = '#e9e2d3', sill = '#f4f8fd' } = {}) {
+    const f = Math.max(1, w.w * 0.1);
+    c.save();
+    glassPath(c, { ...w, x: w.x - f, y: w.y - f, w: w.w + 2 * f, h: w.h + 2 * f });
+    c.fillStyle = frame;
+    c.fill();
+    glassPath(c, w);
+    c.clip();
+    const g = c.createLinearGradient(w.x, w.y, w.x + w.w, w.y + w.h);
+    g.addColorStop(0, '#8ea3b8');
+    g.addColorStop(0.5, '#4f6378');
+    g.addColorStop(1, '#3c4c60');
+    c.fillStyle = g;
+    c.fillRect(w.x, w.y, w.w, w.h);
+    bars(c, w, frame);
+    c.restore();
+    c.fillStyle = sill;
+    c.fillRect(w.x - f * 1.8, w.y + w.h + f * 0.6, w.w + f * 3.6, Math.max(1.4, w.h * 0.07));
+  };
+
+  const DECOR = ['none', 'none', 'none', 'none', 'candles', 'candles', 'tree', 'plant', 'plant', 'star', 'star', 'cat'];
+
+  /** The lit room behind a window, without its people. */
+  function paintLit(c, w, room) {
+    c.save();
+    glassPath(c, w);
+    c.clip();
+    const g = c.createLinearGradient(0, w.y, 0, w.y + w.h);
+    g.addColorStop(0, room.light[0]);
+    g.addColorStop(1, room.light[1]);
+    c.fillStyle = g;
+    c.fillRect(w.x, w.y, w.w, w.h);
+    c.fillStyle = WW.radial(c, w.x + w.w * w.lampX, w.y + w.h * 0.12, w.h * 0.6, [255, 252, 226, 0.75]);
+    c.fillRect(w.x, w.y, w.w, w.h);
+    // Curtains.
+    if (w.curtain) {
+      c.fillStyle = w.curtain;
+      c.globalAlpha *= 0.5;
+      for (const s of [0, 1]) {
+        const ex = w.x + s * w.w, q = (s ? -1 : 1) * w.w;
+        c.beginPath();
+        c.moveTo(ex, w.y);
+        c.lineTo(ex + q * 0.36, w.y);
+        c.quadraticCurveTo(ex + q * 0.26, w.y + w.h * 0.6, ex + q * 0.12, w.y + w.h);
+        c.lineTo(ex, w.y + w.h);
+        c.fill();
+      }
+      c.globalAlpha /= 0.5;
+    }
+    c.restore();
+  }
+
+  /** Things on the window sill, in front of the people. */
+  function drawDecor(c, w, time) {
+    const x = w.x + w.w / 2, b = w.y + w.h, s = w.h;
+    const lights = (n, at) => {
+      for (let i = 0; i < n; i++) {
+        const [lx, ly] = at(i);
+        c.fillStyle = ['#ffef9a', '#ff6b5e', '#8fe0ff'][w.decor === 'tree' ? i % 3 : 0];
+        c.fillRect(lx - s * 0.02, ly - s * 0.03, s * 0.045, s * 0.05);
+      }
+    };
+    c.fillStyle = '#3b2418';
+    if (w.decor === 'candles') {
+      // The wooden candle arch of the Christmas season.
+      c.strokeStyle = '#3b2418';
+      c.lineWidth = s * 0.03;
+      c.beginPath();
+      c.ellipse(x, b, w.w * 0.34, s * 0.24, 0, Math.PI, 0);
+      c.stroke();
+      lights(5, (i) => [x + Math.cos(Math.PI * (1 - i / 4)) * w.w * 0.34, b - Math.sin(Math.PI * (i / 4)) * s * 0.24 - s * 0.05]);
+    } else if (w.decor === 'tree') {
+      const tx = w.x + w.w * 0.76;
+      c.fillStyle = '#1f4a34';
+      c.beginPath();
+      c.moveTo(tx, b - s * 0.55);
+      c.lineTo(tx - w.w * 0.22, b);
+      c.lineTo(tx + w.w * 0.22, b);
+      c.fill();
+      lights(6, (i) => [tx + Math.sin(i * 2.4 + 0.5) * w.w * 0.03 * (i + 1) * 0.8, b - s * (0.48 - i * 0.08)]);
+    } else if (w.decor === 'plant') {
+      const px = w.x + w.w * 0.24;
+      c.fillRect(px - w.w * 0.07, b - s * 0.12, w.w * 0.14, s * 0.12);
+      c.fillStyle = '#38593a';
+      c.beginPath();
+      for (const a of [-0.8, -0.3, 0.3, 0.8]) c.ellipse(px + a * w.w * 0.1, b - s * 0.2, w.w * 0.05, s * 0.11, a, 0, Math.PI * 2);
+      c.fill();
+    } else if (w.decor === 'star') {
+      const sy = w.y + s * 0.3, R = Math.min(w.w * 0.2, s * 0.14);
+      c.fillStyle = '#d8402f';
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? R * 0.45 : R;
+        c.lineTo(x + Math.cos(a) * q, sy + Math.sin(a) * q);
+      }
+      c.fill();
+      c.fillRect(x - 0.4, w.y, 0.8, s * 0.3 - R);
+    } else if (w.decor === 'cat') {
+      const cx = w.x + w.w * 0.28;
+      c.fillStyle = '#2a211d';
+      c.beginPath();
+      c.ellipse(cx, b - s * 0.1, w.w * 0.11, s * 0.12, 0, 0, Math.PI * 2);
+      c.arc(cx, b - s * 0.24, w.w * 0.085, 0, Math.PI * 2);
+      c.fill();
+      c.beginPath();
+      for (const e of [-1, 1]) {
+        c.moveTo(cx + e * w.w * 0.08, b - s * 0.25);
+        c.lineTo(cx + e * w.w * 0.075, b - s * 0.36);
+        c.lineTo(cx + e * w.w * 0.02, b - s * 0.29);
+      }
+      c.fill();
+      c.strokeStyle = '#2a211d';
+      c.lineWidth = w.w * 0.05;
+      c.beginPath();
+      c.moveTo(cx + w.w * 0.08, b - s * 0.03);
+      c.quadraticCurveTo(cx + w.w * 0.26, b - s * 0.02, cx + w.w * (0.24 + 0.05 * Math.sin(time * 1.5 + w.x)), b - s * 0.18);
+      c.stroke();
+    }
+  }
+
+  /** Someone in the room, seen from the hips up against the light. */
+  function drawInhabitant(c, p, w, time) {
+    const h = w.h, x = p.x;
+    const walk = Math.abs(p.tx - p.x) > 1;
+    const bob = walk ? Math.abs(Math.sin(time * 6 + p.ph)) * h * 0.025 : p.act === 'dance' ? Math.sin(time * 7 + p.ph) * h * 0.04 : 0;
+    const sway = p.act === 'dance' && !walk ? Math.sin(time * 3.5 + p.ph) * h * 0.06 : 0;
+    const hy = w.y + h * (p.child ? 0.58 : 0.34) - bob, hr = h * (p.child ? 0.115 : 0.125), sh = h * (p.child ? 0.15 : 0.2);
+    const shoulder = hy + hr * 1.7;
+    c.fillStyle = p.clothes;
+    c.beginPath();
+    c.roundRect(x - sh + sway * 0.5, hy + hr * 1.05, sh * 2, w.y + h - hy, sh * 0.7);
+    c.fill();
+    c.strokeStyle = p.clothes;
+    c.lineCap = 'round';
+    c.lineWidth = h * 0.09;
+    const arm = (side, ex, ey) => {
+      c.beginPath();
+      c.moveTo(x + side * sh * 0.8 + sway * 0.5, shoulder);
+      c.quadraticCurveTo(x + side * sh * 1.7, (shoulder + ey) / 2 + h * 0.06, x + ex, ey);
+      c.stroke();
+    };
+    if (!walk && p.act === 'wave') arm(p.dir, p.dir * (sh * 1.5 + Math.sin(time * 9 + p.ph) * h * 0.07), hy - hr * 1.1);
+    else if (!walk && p.act === 'dance') for (const s of [-1, 1]) arm(s, s * sh * 1.7 + sway, hy - hr + Math.sin(time * 7 + p.ph + s) * h * 0.08);
+    else if (!walk && p.act === 'drink') {
+      const up = Math.max(0, Math.sin(time * 1.1 + p.ph));
+      arm(p.dir, p.dir * hr * (1.6 - up * 0.5), WW.lerp(shoulder + h * 0.16, hy + hr * 0.7, up));
+      c.fillStyle = '#e9e2d3';
+      c.fillRect(x + p.dir * hr * (1.6 - up * 0.5) - h * 0.035, WW.lerp(shoulder + h * 0.08, hy + hr * 0.2, up), h * 0.075, h * 0.09);
+    }
+    c.fillStyle = p.skin;
+    c.beginPath();
+    c.arc(x + sway, hy, hr, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = p.hair;
+    c.beginPath();
+    c.arc(x + sway, hy - hr * 0.12, hr * 1.08, Math.PI * (p.dir > 0 ? 0.85 : 1), Math.PI * (p.dir > 0 ? 2 : 2.15));
+    c.fill();
+    if (p.long) c.fillRect(x + sway - p.dir * hr * 1.05 - (p.dir > 0 ? 0 : hr * 0.5), hy - hr * 0.2, hr * 0.5, hr * 1.7);
+  }
+
+  const DIM = [0.62, 0.5, 0.46]; // people stand against the light
+
+  /**
+   * Lit rooms with inhabitants. specs: [{ windows: [{ x, y, w, h, arch, cols, rows }], always }];
+   * the windows of one room lie side by side, people walk past them. `previous` hands over the
+   * lights and people of rooms that stay when the scene is laid out again.
+   */
+  WW.Rooms = function (specs, { W, H, dpr, share = 0.62, previous = null, frame = '#4a3626', decor = DECOR }) {
+    const layer = WW.layer(W, H, dpr);
+    const rand = Math.random;
+    const keyOf = (s) => s.windows.map((w) => `${Math.round(w.x)},${Math.round(w.y)}`).join('|');
+    const old = new Map((previous ? previous.list : []).map((r) => [r.key, r]));
+
+    const list = specs.filter((s) => s.windows.length).map((s) => {
+      const key = keyOf(s);
+      const r = WW.rng(WW.hash(key));
+      const curtain = r() < 0.55 ? WW.pick(r, ['#c8553d', '#f2e3c6', '#8a5a83', '#d9a441', '#6d8a6a']) : null;
+      const cold = r() < 0.1;
+      const room = {
+        key, always: !!s.always, tv: !s.always && r() < 0.1,
+        light: cold ? ['#fff6df', '#ffe0a0'] : WW.pick(r, [['#ffe9ae', '#ffb14a'], ['#ffdf96', '#f79a35'], ['#fff0c2', '#ffc163']]),
+        windows: s.windows.map((w) => ({ ...w, curtain: s.always ? null : curtain, lampX: 0.3 + r() * 0.4, decor: s.always ? 'none' : WW.pick(r, decor) })),
+        on: s.always || rand() < share, next: 3 + rand() * 70, people: [], visit: rand() * 14, v: 0, painted: -1,
+      };
+      room.v = room.on ? 1 : 0;
+      room.x0 = Math.min(...s.windows.map((w) => w.x));
+      room.x1 = Math.max(...s.windows.map((w) => w.x + w.w));
+      room.h = s.windows[0].h;
+      const was = old.get(key);
+      if (was) Object.assign(room, { on: was.on, next: was.next, people: was.people, visit: was.visit, v: was.v });
+      return room;
+    });
+
+    /** Someone comes in from the side of the room. */
+    function enter(room) {
+      const from = rand() < 0.5 ? -1 : 1, m = room.h * 0.35;
+      room.people.push({
+        x: from < 0 ? room.x0 - m : room.x1 + m, tx: room.x0 + (room.x1 - room.x0) * (0.25 + rand() * 0.5),
+        dir: -from, ph: rand() * 6, stay: 5 + rand() * 16, stops: 1 + Math.floor(rand() * 3), child: rand() < 0.28, long: rand() < 0.5,
+        act: WW.pick(rand, ['look', 'look', 'wave', 'drink', 'dance']),
+        clothes: WW.tone(WW.pick(rand, CLOTHES), DIM), skin: WW.tone(WW.pick(rand, SKIN), [0.8, 0.7, 0.62]), hair: WW.tone(WW.pick(rand, HAIR), DIM),
+      });
+    }
+
+    function updatePerson(p, room, dt) {
+      const d = p.tx - p.x;
+      if (Math.abs(d) > 1) {
+        p.dir = Math.sign(d);
+        p.x += p.dir * Math.min(Math.abs(d), room.h * 0.5 * dt);
+        return true;
+      }
+      if (p.leaving) return false;
+      p.stay -= dt;
+      if (p.stay <= 0) {
+        if (--p.stops > 0) {
+          p.tx = room.x0 + (room.x1 - room.x0) * rand();
+          p.stay = 4 + rand() * 12;
+          p.act = WW.pick(rand, ['look', 'wave', 'drink', 'dance']);
+        } else {
+          p.leaving = true;
+          p.tx = rand() < 0.5 ? room.x0 - room.h * 0.35 : room.x1 + room.h * 0.35;
+        }
+      }
+      return true;
+    }
+
+    /** What is in front of the people: things on the sill and the window bars. */
+    function paintFront(c, w, time) {
+      if (w.decor !== 'none') drawDecor(c, w, time);
+      bars(c, w, frame);
+    }
+
+    function repaint(room) {
+      const c = layer.ctx;
+      for (const w of room.windows) {
+        c.clearRect(w.x - 1, w.y - 1, w.w + 2, w.h + 2);
+        if (room.v <= 0) continue;
+        c.globalAlpha = room.v;
+        paintLit(c, w, room);
+        paintFront(c, w, 0);
+        c.globalAlpha = 1;
+      }
+      room.painted = room.v;
+    }
+
+    return {
+      list,
+
+      /** Switches a room on (or off) now, for a story the scene tells. */
+      set(room, on) {
+        room.on = on;
+        room.next = 40 + rand() * 40;
+        if (on) room.visit = Math.min(room.visit, 1);
+      },
+
+      update(dt) {
+        for (const room of list) {
+          room.next -= dt;
+          if (room.next <= 0 && !room.always) {
+            // Rooms stay lit longer or shorter so that on average `share` of them is on.
+            room.on = !room.on;
+            room.next = (room.on ? share : 1 - share) * (30 + rand() * 90);
+            room.visit = room.on ? 0.3 : 0;
+          }
+          room.v = WW.clamp(room.v + (room.on ? dt : -dt) * 3.5, 0, 1);
+          if (room.v !== room.painted) repaint(room);
+          if (!room.on) {
+            if (room.v === 0) room.people = [];
+            continue;
+          }
+          room.visit -= dt;
+          if (room.visit <= 0) {
+            if (room.people.length < (room.x1 - room.x0 > room.h * 1.5 ? 3 : 1)) enter(room);
+            room.visit = 6 + rand() * 26;
+          }
+          room.people = room.people.filter((p) => updatePerson(p, room, dt));
+        }
+      },
+
+      /** Lights and people, drawn over the facade. alpha 0...1. */
+      draw(c, time, alpha) {
+        if (alpha <= 0.01) return;
+        c.globalAlpha = alpha;
+        c.drawImage(layer.canvas, 0, 0, W, H);
+        for (const room of list) {
+          if (room.v < 0.05) continue;
+          c.globalAlpha = alpha * room.v;
+          for (const w of room.windows) {
+            const reach = w.h * 0.45;
+            const seen = room.people.filter((p) => p.x > w.x - reach && p.x < w.x + w.w + reach);
+            if (room.tv) {
+              c.fillStyle = `rgba(90,140,235,${0.42 + 0.16 * Math.sin(time * 5 + w.x) * Math.sin(time * 2.3 + w.y)})`;
+              glassPath(c, w);
+              c.fill();
+            }
+            if (seen.length) {
+              c.save();
+              glassPath(c, w);
+              c.clip();
+              for (const p of seen) drawInhabitant(c, p, w, time);
+              c.restore();
+            }
+            // The layer already holds sill and bars; again only where something moves behind them.
+            if (seen.length || room.tv || w.decor === 'cat') paintFront(c, w, time);
+          }
+        }
+        c.globalAlpha = 1;
+      },
+    };
+  };
+
+  // ------------------------------------------------------------------ people in the street
+
+  /** A passer-by in a winter coat seen from the side, `h` tall with the feet at (x, y). */
+  WW.passerby = function (r = Math.random) {
+    return {
+      coat: WW.pick(r, ['#6b2f2a', '#2f3e4e', '#8a5a34', '#3f4f3a', '#5a3f5e', '#a33b32', '#c08a4a', '#27323d']),
+      hat: WW.pick(r, ['#22262e', '#7a2f2a', '#4a3a2c', '#c9a15a', '#2f4d5e']), scarf: WW.pick(r, ['#d6453a', '#e2b04a', '#4f8a8b', '#e9e2d3']),
+      skin: WW.pick(r, SKIN), long: r() < 0.45, bag: r() < 0.3, h: 0.9 + r() * 0.2,
+    };
+  };
+
+  WW.drawPasserby = function (c, x, y, size, p, time, { moving = true, dir = 1, phase = 0, tone = null } = {}) {
+    const h = size * p.h, t = (col) => WW.tone(col, tone);
+    const step = moving ? Math.sin(time * 6 + phase) : 0;
+    const by = y - Math.abs(step) * h * 0.02;
+    c.fillStyle = 'rgba(50,60,90,0.22)';
+    c.beginPath();
+    c.ellipse(x, y, h * 0.24, h * 0.045, 0, 0, Math.PI * 2);
+    c.fill();
+    c.strokeStyle = t('#1d2029');
+    c.lineWidth = h * 0.085;
+    c.lineCap = 'round';
+    c.beginPath();
+    for (const s of [-1, 1]) {
+      c.moveTo(x + s * h * 0.03, by - h * 0.36);
+      c.lineTo(x + s * (moving ? step * h * 0.13 : h * 0.05), y - h * 0.03);
+    }
+    c.stroke();
+    // Coat, flared towards the hem.
+    const hem = by - h * (p.long ? 0.2 : 0.34);
+    c.fillStyle = t(p.coat);
+    c.beginPath();
+    c.moveTo(x - h * 0.1, by - h * 0.76);
+    c.quadraticCurveTo(x - h * 0.15, by - h * 0.5, x - h * 0.15, hem);
+    c.lineTo(x + h * 0.15, hem);
+    c.quadraticCurveTo(x + h * 0.15, by - h * 0.5, x + h * 0.1, by - h * 0.76);
+    c.fill();
+    c.strokeStyle = t(p.coat);
+    c.lineWidth = h * 0.075;
+    c.beginPath();
+    c.moveTo(x + dir * h * 0.02, by - h * 0.68);
+    c.lineTo(x + dir * h * (0.08 - step * 0.08), by - h * 0.42);
+    c.stroke();
+    if (p.bag) {
+      c.fillStyle = t('#c23b3b');
+      c.fillRect(x + dir * h * 0.09 - h * 0.05, by - h * 0.42, h * 0.13, h * 0.15);
+    }
+    c.fillStyle = t(p.skin);
+    c.beginPath();
+    c.arc(x + dir * h * 0.01, by - h * 0.86, h * 0.075, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = t(p.scarf);
+    c.fillRect(x - h * 0.08, by - h * 0.79, h * 0.16, h * 0.05);
+    c.fillStyle = t(p.hat);
+    c.fillRect(x - h * 0.12, by - h * 0.92, h * 0.24, h * 0.025);
+    c.fillRect(x - h * 0.075, by - h * 0.99, h * 0.15, h * 0.08);
+  };
+})(window.WW);
+
+// ---- wallpaper/hilltown.js
+'use strict';
+/*
+ * A town of gabled houses stacked up a hillside, seen from the opposite slope. The scenes
+ * "hillside" (snow) and "autumn" choose colours, trees and weather. Lights go on and off behind the
+ * windows, lamps between the houses light the lower part of the walls. The hill rises where the
+ * desktop icons are, and trees grow there instead of houses.
+ */
+(function (WW) {
+  /**
+   * opts: walls, roofs [[lit, shaded, line]], sky [top, middle, bottom], ground [top, bottom],
+   *       far (colours of the woods behind the town, far to near), palette and types of the trees,
+   *       snow (snow on the roofs), weather(W, H) -> { update(dt, time), draw(ctx, alpha) }.
+   */
+  WW.HillTown = function (env, opts) {
+    const o = opts;
+    let W = 0, H = 0, u = 1;
+    let blockers = [];
+    let ridge = null;
+    let items = []; // houses and trees, back to front
+    let bg = null, lit = null, glow = null;
+    let rooms = null;
+    let stars = null;
+    let weather = null;
+    const forest = WW.Forest({ palette: o.palette, types: o.types, density: 1.1, size: [34, 72] });
+    const smoke = WW.Smoke();
+
+    // ------------------------------------------------------------ layout
+
+    /** Corners of a house. The front wall is `fw` wide, the side wall `sw`; dir -1 mirrors it. */
+    function outline(h) {
+      const px = (d) => h.x + h.dir * d;
+      const wall = h.y - h.wh, top = wall - h.rh;
+      return [[px(0), h.y], [px(0), wall], [px(h.fw / 2), top], [px(h.fw / 2 + h.sw), top], [px(h.fw + h.sw), wall], [px(h.fw + h.sw), h.y]];
+    }
+
+    function covers(h, x, y) {
+      const poly = h.outline;
+      let hit = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [xi, yi] = poly[i], [xj, yj] = poly[j];
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) hit = !hit;
+      }
+      return hit;
+    }
+
+    function makeHouse(r, left, y, k) {
+      const fw = (58 + r() * 26) * k, sw = (44 + r() * 46) * k, dir = r() < 0.5 ? 1 : -1;
+      const floors = r() < 0.32 ? 3 : 2;
+      const h = {
+        kind: 'house', dir, x: dir > 0 ? left : left + fw + sw, y, fw, sw, wh: floors * 33 * k + 8 * k, rh: fw * (0.42 + r() * 0.16), k, floors,
+        wall: WW.pick(r, o.walls), roof: WW.pick(r, o.roofs), lamp: r() < 0.5, chimney: r() < 0.7, balcony: r() < 0.3, seed: Math.floor(r() * 1e6),
+        x0: left, x1: left + fw + sw, windows: [],
+      };
+      h.outline = outline(h);
+      return h;
+    }
+
+    function layoutTown() {
+      const r = WW.rng(o.seed);
+      items = [];
+      const crest = Math.min(...[0.3, 0.4, 0.5, 0.6, 0.7].map((f) => ridge.at(W * f)));
+      let row = 0;
+      for (let y = crest + 40 * u; y < H + 60 * u; row++) {
+        const k = u * WW.lerp(0.86, 1.3, WW.clamp((y - crest) / (H - crest), 0, 1));
+        let x = -60 * u - r() * 90 * u;
+        while (x < W + 20) {
+          const yy = y + (r() - 0.5) * 26 * k;
+          const h = makeHouse(r, x, yy, k);
+          const w = h.x1 - h.x0;
+          const box = { x: x - 4, y: yy - h.wh - h.rh, w: w + 8, h: h.wh + h.rh };
+          const blocked = blockers.some((b) => WW.overlap(box, b));
+          const ground = Math.max(ridge.at(x), ridge.at(x + w)) + 12 * u;
+          if (!blocked && yy > ground && r() > 0.1) {
+            items.push(h);
+            x += w + (4 + r() * 20) * k;
+          } else {
+            // Trees fill the gaps.
+            const tx = x + r() * 30 * k, size = (46 + r() * 40) * k;
+            const clear = !blockers.some((b) => WW.overlap(b, { x: tx - size * 0.35, y: yy - size, w: size * 0.7, h: size }));
+            if (clear && yy > ridge.at(tx) + 4) items.push({ kind: 'tree', x: tx, y: yy, size, type: WW.pick(r, Object.keys(o.types)), variant: Math.floor(r() * 6) });
+            x += (blocked ? 26 : 44) * k;
+          }
+        }
+        y += 70 * k;
+      }
+      // Back to front, so that each house knows which of its windows stay visible.
+      items.sort((a, b) => a.y - b.y);
+      for (const h of items) if (h.kind === 'house') h.windows = windowsOf(h);
+    }
+
+    /** Rooms of a house: per floor one on the front and one on the side, plus the attic. */
+    function windowsOf(h) {
+      const r = WW.rng(h.seed);
+      const k = h.k, ww = 13 * k, wh = 20 * k;
+      const px = (d, w) => (h.dir > 0 ? h.x + d : h.x - d - w);
+      const later = items.slice(items.indexOf(h) + 1);
+      const visible = (w) => {
+        if (w.x < 2 || w.x + w.w > W - 2 || w.y + w.h > H) return false;
+        const pts = [[w.x - 2, w.y - 2], [w.x + w.w + 2, w.y - 2], [w.x - 2, w.y + w.h + 2], [w.x + w.w + 2, w.y + w.h + 2], [w.x + w.w / 2, w.y + w.h / 2]];
+        return !later.some((q) => {
+          if (q.kind === 'house') return q.x0 < w.x + w.w + 2 && q.x1 > w.x - 2 && pts.some(([x, y]) => covers(q, x, y));
+          return WW.overlap({ x: q.x - q.size * 0.36, y: q.y - q.size, w: q.size * 0.72, h: q.size }, w);
+        });
+      };
+      const out = [];
+      const add = (list, arch) => out.push({ all: list.map((w) => ({ ...w, arch, cols: 2, rows: 2 })), windows: list.filter(visible).map((w) => ({ ...w, arch, cols: 2, rows: 2 })) });
+      const arch = r() < 0.2;
+      for (let f = 0; f < h.floors; f++) {
+        const y = h.y - 8 * k - (f + 1) * 33 * k + 10 * k;
+        const nf = h.fw > 72 * k ? 3 : 2, ns = Math.max(1, Math.floor(h.sw / (25 * k)));
+        const spread = (n, from, width) => Array.from({ length: n }, (_, i) => ({ x: px(from + (width * (i + 0.5)) / n - ww / 2, ww), y, w: ww, h: wh }));
+        add(spread(nf, 2 * k, h.fw - 4 * k), arch);
+        add(spread(ns, h.fw, h.sw), false);
+      }
+      add([{ x: px(h.fw / 2 - 5 * k, 10 * k), y: h.y - h.wh - h.rh * 0.42, w: 10 * k, h: 13 * k }], true);
+      return out;
+    }
+
+    // ------------------------------------------------------------ painting
+
+    const poly = (c, pts) => {
+      c.beginPath();
+      for (const [x, y] of pts) c.lineTo(x, y);
+      c.closePath();
+    };
+
+    function paintHouse(c, h) {
+      const k = h.k, px = (d) => h.x + h.dir * d;
+      const wall = h.y - h.wh, top = wall - h.rh;
+      const [roof, roofShade, line] = h.roof;
+      // Front with its gable, then the side wall in the shade.
+      c.fillStyle = h.wall;
+      poly(c, [[px(0), h.y + 4 * k], [px(0), wall], [px(h.fw / 2), top], [px(h.fw), wall], [px(h.fw), h.y + 4 * k]]);
+      c.fill();
+      const side = [[px(h.fw), h.y + 4 * k], [px(h.fw), wall], [px(h.fw + h.sw), wall], [px(h.fw + h.sw), h.y + 4 * k]];
+      poly(c, side);
+      c.fill();
+      c.fillStyle = 'rgba(20,18,45,0.34)';
+      c.fill();
+      // Boards of the walls.
+      c.strokeStyle = 'rgba(20,15,30,0.13)';
+      c.lineWidth = 0.8;
+      c.beginPath();
+      for (let y = wall + 5 * k; y < h.y; y += 5 * k) {
+        c.moveTo(px(0), y);
+        c.lineTo(px(h.fw + h.sw), y);
+      }
+      c.stroke();
+      const cx = px(h.fw / 2 + h.sw * 0.6);
+      if (h.chimney) {
+        h.smokeAt = { x: cx, y: top - 12 * k };
+        c.fillStyle = '#6a4238';
+        c.fillRect(cx - 4 * k, top - 10 * k, 8 * k, 22 * k);
+        c.fillStyle = o.snow ? '#f4f8fd' : '#3d2a26';
+        c.fillRect(cx - 5 * k, top - 12 * k, 10 * k, 3 * k);
+      }
+      // Roof over the side, with an overhang.
+      const ov = 5 * k;
+      const slope = [[px(h.fw / 2), top - 2 * k], [px(h.fw / 2 + h.sw + ov), top - 2 * k], [px(h.fw + h.sw + ov * 1.6), wall + ov], [px(h.fw + ov * 0.6), wall + ov]];
+      const g = c.createLinearGradient(0, top, 0, wall + ov);
+      g.addColorStop(0, roof);
+      g.addColorStop(1, roofShade);
+      c.fillStyle = g;
+      poly(c, slope);
+      c.fill();
+      c.strokeStyle = line;
+      c.lineWidth = 0.9;
+      c.beginPath();
+      for (let i = 1; i < 6; i++) {
+        const f = i / 6, y = WW.lerp(top - 2 * k, wall + ov, f);
+        c.moveTo(px(h.fw / 2 + (h.fw / 2) * f), y);
+        c.lineTo(px(h.fw / 2 + h.sw + ov + (h.fw / 2) * f), y);
+      }
+      c.stroke();
+      // Edge of the roof along the gable.
+      c.lineCap = 'round';
+      c.strokeStyle = roofShade;
+      c.lineWidth = 5 * k;
+      c.beginPath();
+      c.moveTo(px(-ov * 0.8), wall + ov);
+      c.lineTo(px(h.fw / 2), top);
+      c.lineTo(px(h.fw + ov * 0.6), wall + ov);
+      c.stroke();
+      c.strokeStyle = roof;
+      c.lineWidth = 2.6 * k;
+      c.beginPath();
+      c.moveTo(px(-ov * 0.8), wall + ov - 1.6 * k);
+      c.lineTo(px(h.fw / 2), top - 1.6 * k);
+      c.lineTo(px(h.fw + ov * 0.6), wall + ov - 1.6 * k);
+      c.stroke();
+      for (const room of h.windows) for (const w of room.all) WW.paintWindow(c, w, { frame: o.frame, sill: o.snow ? '#f4f8fd' : o.frame });
+      if (h.balcony) {
+        const y = h.y - 8 * k - 33 * k + 1 * k;
+        c.strokeStyle = '#1f1c22';
+        c.lineWidth = 1.2 * k;
+        c.beginPath();
+        c.moveTo(px(4 * k), y - 9 * k);
+        c.lineTo(px(h.fw - 4 * k), y - 9 * k);
+        for (let d = 4 * k; d <= h.fw - 4 * k; d += 5 * k) {
+          c.moveTo(px(d), y - 9 * k);
+          c.lineTo(px(d), y);
+        }
+        c.stroke();
+        c.fillStyle = '#2b262b';
+        c.fillRect(Math.min(px(2 * k), px(h.fw - 2 * k)), y, h.fw - 4 * k, 2.4 * k);
+      }
+      if (!o.snow && h.lamp) {
+        // Ivy with turned leaves climbs up the corner.
+        const r = WW.rng(h.seed + 3);
+        for (let i = 0; i < 46; i++) {
+          const f = r();
+          c.fillStyle = WW.pick(r, ['#8f2a22', '#a93420', '#c8511f', '#6f2320']);
+          c.beginPath();
+          c.arc(px(r() * 16 * k * (1.2 - f)), h.y - f * h.wh * 0.95, (2 + r() * 2.4) * k, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+      // Snow or shrubs at the foot of the house.
+      const r = WW.rng(h.seed + 9);
+      for (let x = h.x0 - 6 * k; x < h.x1 + 6 * k; x += 9 * k) {
+        c.fillStyle = o.snow ? '#e6edf7' : WW.pick(r, ['#5a5a34', '#8a4a22', '#a35a26', '#6d3322']);
+        c.beginPath();
+        c.ellipse(x, h.y + 3 * k, 10 * k, (5 + r() * 5) * k, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      const g = c.createLinearGradient(0, 0, 0, H * 0.7);
+      o.sky.forEach((col, i) => g.addColorStop(i / (o.sky.length - 1), col));
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      if (o.clouds) WW.speckle(c, W, H * 0.6, 12, { ...o.clouds, count: 5 });
+      // Woods in the mist behind the town.
+      const r = WW.rng(o.seed + 5);
+      o.far.forEach((shade, i) => {
+        const lift = (o.far.length - i) * 34 * u;
+        const foot = (x) => Math.min(ridge.at(x), H * 0.62) - lift;
+        c.fillStyle = shade;
+        c.beginPath();
+        c.moveTo(-40, H);
+        for (let x = -40; x <= W + 40; x += 8) c.lineTo(x, foot(x) + 14 * u);
+        c.lineTo(W + 40, H);
+        c.fill();
+        c.beginPath();
+        for (let x = -30; x < W + 30; x += (9 + r() * 12) * u) {
+          const y = foot(x) + r() * 26 * u, s = (50 + r() * 62) * u;
+          if (o.roundTrees) {
+            c.moveTo(x + s * 0.24, y - s * 0.3);
+            c.ellipse(x, y - s * 0.3, s * 0.24, s * 0.4, 0, 0, Math.PI * 2);
+          } else {
+            c.moveTo(x, y - s);
+            c.lineTo(x - s * 0.19, y + s * 0.4);
+            c.lineTo(x + s * 0.19, y + s * 0.4);
+          }
+        }
+        c.fill();
+        // Mist between the rows of trees.
+        const mg = c.createLinearGradient(0, H * 0.2, 0, H * 0.62);
+        mg.addColorStop(0, `rgba(${o.mist},0)`);
+        mg.addColorStop(1, `rgba(${o.mist},0.35)`);
+        c.fillStyle = mg;
+        c.fillRect(0, 0, W, H);
+      });
+      const tg = c.createLinearGradient(0, H * 0.3, 0, H);
+      o.ground.forEach((col, i) => tg.addColorStop(i, col));
+      c.fillStyle = tg;
+      ridge.path(c, H + 10);
+      c.fill();
+      c.save();
+      c.clip();
+      WW.speckle(c, W, H, 19, o.snow ? { dark: [110, 135, 180, 0.08], light: [255, 255, 255, 0.6] } : { dark: [40, 25, 15, 0.16], light: [215, 130, 50, 0.16], count: 2 });
+      c.restore();
+      for (const it of items) {
+        if (it.kind === 'house') paintHouse(c, it);
+        else forest.drawTree(c, { tree: it, scale: 1 }, o.palette, env.dpr);
+      }
+    }
+
+    /** Lamp light: painted back to front, each house covers the light of the lamps behind it. */
+    function paintLight() {
+      const mask = WW.layer(W, H, env.dpr);
+      glow = WW.layer(W, H, env.dpr);
+      const c = mask.ctx, gc = glow.ctx;
+      const cut = (path, a) => {
+        for (const q of [c, gc]) {
+          q.globalCompositeOperation = 'destination-out';
+          q.fillStyle = `rgba(0,0,0,${a})`;
+          path(q);
+          q.fill();
+          q.globalCompositeOperation = 'source-over';
+        }
+      };
+      for (const it of items) {
+        if (it.kind === 'tree') {
+          cut((q) => {
+            q.beginPath();
+            q.moveTo(it.x, it.y - it.size);
+            q.lineTo(it.x - it.size * 0.26, it.y);
+            q.lineTo(it.x + it.size * 0.26, it.y);
+          }, 0.6);
+          continue;
+        }
+        cut((q) => poly(q, it.outline), 0.94);
+        if (!it.lamp) continue;
+        const cx = (it.x0 + it.x1) / 2, R = 96 * it.k;
+        c.fillStyle = WW.radial(c, cx, it.y + 2 * it.k, R, [0, 0, 0, 1], R * 0.1);
+        c.fillRect(cx - R, it.y - R, R * 2, R * 2);
+        gc.fillStyle = WW.radial(gc, cx, it.y, R * 0.95, [255, 176, 84, 0.42]);
+        gc.fillRect(cx - R, it.y - R, R * 2, R * 2);
+      }
+      // No light inside the woods around the icons.
+      c.globalCompositeOperation = gc.globalCompositeOperation = 'destination-out';
+      for (const b of blockers) for (const q of [c, gc]) {
+        const x = b.x + b.w / 2, y = b.y + b.h / 2, R = Math.max(b.w, b.h) * 0.75;
+        q.fillStyle = WW.radial(q, x, y, R, [0, 0, 0, 1], R * 0.5);
+        q.fillRect(x - R, y - R, R * 2, R * 2);
+      }
+      lit = WW.relight(bg, mask, env.dpr, [255, 190, 112]);
+    }
+
+    // ------------------------------------------------------------ scene
+
+    function layout() {
+      u = WW.clamp(H / 900, 0.5, 1.7);
+      blockers = forest.blockers(4);
+      // A hill in the middle of the screen, falling off to both sides.
+      const base = (x) => H * (0.56 - 0.2 * Math.exp(-(((x - W * 0.5) / (W * 0.24)) ** 2))) + Math.sin(x * 0.009) * 8 * u;
+      ridge = WW.Ridge(W, base, blockers);
+      layoutTown();
+      paintBackground();
+      paintLight();
+      const specs = items.flatMap((h) => h.windows || []).filter((s) => s.windows.length);
+      rooms = WW.Rooms(specs, { W, H, dpr: env.dpr, previous: rooms, share: 0.6, decor: o.decor });
+      stars = o.stars ? WW.Stars(W, H * 0.8, (x) => Math.min(ridge.at(x), H * 0.62) - 150 * u) : null;
+    }
+
+    return {
+      ground: () => bg,
+
+      resize(w, h) {
+        W = w; H = h;
+        layout();
+        weather = o.weather(W, H);
+      },
+
+      icons(list) {
+        forest.setIcons(list);
+        layout();
+      },
+
+      lights(time, level) {
+        const c = env.ctx;
+        if (stars) stars.draw(c, time, level * 0.8);
+        c.globalAlpha = level;
+        c.drawImage(lit.canvas, 0, 0, W, H);
+        c.globalAlpha = level * (0.92 + 0.08 * Math.sin(time * 0.9));
+        c.drawImage(glow.canvas, 0, 0, W, H);
+        c.globalAlpha = 1;
+        rooms.draw(c, time, level);
+        weather.draw(c, 0.7 * level, true);
+      },
+
+      frame(dt, time) {
+        const c = env.ctx;
+        const level = env.light ? env.light.level : 0;
+        forest.update(dt);
+        rooms.update(dt);
+        weather.update(dt, time);
+        smoke.update(dt, items.filter((h) => h.smokeAt && h.seed % 3 === 0).map((h) => h.smokeAt));
+        c.drawImage(bg.canvas, 0, 0, W, H);
+        if (level < 0.98) rooms.draw(c, time, 0.85);
+        for (const it of forest.items().sort((a, b) => a.y - b.y)) forest.drawTree(c, it, o.palette, env.dpr);
+        smoke.draw(c);
+        weather.draw(c, 0.85, false);
       },
     };
   };
@@ -2321,6 +3279,77 @@
   });
 })(window.WW);
 
+// ---- wallpaper/scenes/autumn.js
+'use strict';
+/*
+ * A town of colourful wooden houses on a hillside in autumn. Red and golden trees stand between
+ * the houses, leaves drift past in the wind, and lights go on behind the windows in the evening.
+ */
+(function (WW) {
+  const LEAVES = ['#c8511f', '#e0932f', '#a93420', '#d9752a', '#8f2a22'];
+
+  /** Falling leaves that tumble and sway. */
+  function leaves(W, H) {
+    const rand = Math.random;
+    const list = [];
+    for (let i = 0; i < (W * H) / 26000; i++) {
+      list.push({ x: rand() * W, y: rand() * H, s: 3 + rand() * 4, v: 20 + rand() * 24, ph: rand() * 6.28, color: WW.pick(rand, LEAVES) });
+    }
+    return {
+      update(dt, time) {
+        const wind = 14 + Math.sin(time * 0.23) * 12;
+        for (const l of list) {
+          l.y += l.v * dt;
+          l.x += (wind + Math.sin(time * 1.4 + l.ph) * 26) * dt;
+          l.ph += dt * 0.6;
+          if (l.y > H + 8) {
+            l.y = -8;
+            l.x = rand() * W;
+          }
+          if (l.x > W + 8) l.x = -8;
+        }
+      },
+      draw(c, alpha, night) {
+        c.globalAlpha = alpha;
+        for (const l of list) {
+          c.save();
+          c.translate(l.x, l.y);
+          c.rotate(l.ph * 2);
+          // Turning in the air makes the leaf look narrow and wide in turn.
+          c.scale(1, 0.35 + 0.65 * Math.abs(Math.sin(l.ph * 3)));
+          c.fillStyle = night ? WW.tone(l.color, [0.7, 0.55, 0.5]) : l.color;
+          c.beginPath();
+          c.moveTo(-l.s, 0);
+          c.quadraticCurveTo(0, -l.s * 0.9, l.s, 0);
+          c.quadraticCurveTo(0, l.s * 0.9, -l.s, 0);
+          c.fill();
+          c.restore();
+        }
+        c.globalAlpha = 1;
+      },
+    };
+  }
+
+  WW.scene('autumn', (env) => WW.HillTown(env, {
+    seed: 1031,
+    walls: ['#b8322a', '#d99a2b', '#5d6b45', '#3c4048', '#e6ddcb', '#c9502c', '#d8b04a', '#7f8a6a', '#8f2f2a'],
+    roofs: [['#59636e', '#3b434d', 'rgba(20,22,30,0.35)'], ['#4d5560', '#333a44', 'rgba(20,22,30,0.35)']],
+    frame: '#efe8da',
+    sky: ['#77828f', '#a0a7ad', '#c9c3b8'],
+    clouds: { dark: [70, 78, 92, 0.16], light: [235, 232, 226, 0.16] },
+    mist: [190, 180, 168],
+    far: ['#a88a72', '#a8683f', '#8f4a2a'],
+    roundTrees: true,
+    ground: ['#8a6a38', '#6b4a2a'],
+    snow: false,
+    stars: true,
+    palette: 'autumn',
+    types: { oak: 6, poplar: 2, birch: 1, spruce: 1 },
+    decor: ['none', 'none', 'none', 'plant', 'plant', 'cat'],
+    weather: leaves,
+  }));
+})(window.WW);
+
 // ---- wallpaper/scenes/beach.js
 'use strict';
 /*
@@ -3253,6 +4282,30 @@
       },
     };
   });
+})(window.WW);
+
+// ---- wallpaper/scenes/hillside.js
+'use strict';
+/*
+ * A snowed-in town on a hillside in front of misty woods, in the blue hour. Windows light up and go
+ * dark, people move behind them, chimneys smoke and warm light shines up between the houses.
+ */
+(function (WW) {
+  WW.scene('hillside', (env) => WW.HillTown(env, {
+    seed: 1224,
+    walls: ['#7f94a8', '#a98f78', '#8a4f45', '#6f7f90', '#c0a98a', '#5f7488', '#94604f', '#b7b3a8'],
+    roofs: [['#eef3fa', '#c3d1e3', 'rgba(130,150,185,0.25)'], ['#e6edf7', '#b7c7dd', 'rgba(130,150,185,0.25)']],
+    frame: '#e9e2d3',
+    sky: ['#7f9db8', '#a9c0d2', '#cfdde8'],
+    mist: [205, 220, 232],
+    far: ['#9db5c6', '#7f9cb0', '#5d7f95'],
+    ground: ['#eef3fa', '#dbe5f1'],
+    snow: true,
+    stars: false,
+    palette: 'day',
+    types: { spruce: 5, fir: 4, pine: 1, snowy: 1, birch: 1 },
+    weather: (W, H) => WW.Snowfall(Math.round((W * H) / 4200), W, H),
+  }));
 })(window.WW);
 
 // ---- wallpaper/scenes/icestock.js
@@ -4704,6 +5757,918 @@
   });
 })(window.WW);
 
+// ---- wallpaper/scenes/refuge.js
+'use strict';
+/*
+ * A lonely mountain refuge on a hill in the blue hour. A hiker with a lantern and a dog walks up
+ * the winding path, goes in, and shortly after a light goes on behind another window; later they
+ * walk back down. Forests grow on the slopes where the desktop icons are.
+ */
+(function (WW) {
+  const NIGHT = [0.6, 0.52, 0.5];
+
+  WW.scene('refuge', (env) => {
+    let W = 0, H = 0, u = 1;
+    let blockers = [];
+    let ridge = null;
+    let house = null; // { x, y, k } middle of the front wall's foot
+    let path = null; // { bend, end }
+    let bg = null, lit = null;
+    let rooms = null, stars = null, snow = null;
+    let clouds = [];
+    let hiker = null;
+    const forest = WW.Forest({ palette: 'day', types: { spruce: 5, fir: 4, pine: 2, snowy: 2 }, size: [30, 64] });
+    const smoke = WW.Smoke();
+    const rand = Math.random;
+
+    // ------------------------------------------------------------ layout
+
+    const hillAt = (x, hx) => H * 0.79 - H * 0.17 * Math.exp(-(((x - hx) / (W * 0.2)) ** 2)) + Math.sin(x * 0.006 + 2) * 10 * u;
+
+    /** The hill stands where the fewest icons are, best right of the middle. */
+    function placeHouse() {
+      const k = u * 1.15;
+      let best = null;
+      for (let i = 4; i <= 16; i++) {
+        const x = W * (i / 20), y = hillAt(x, x);
+        const area = { x: x - 170 * k, y: y - 150 * k, w: 340 * k, h: 170 * k };
+        const cost = blockers.filter((b) => WW.overlap(b, area)).length * 1000 + Math.abs(x - W * 0.56);
+        if (!best || cost < best.cost) best = { x, y, k, cost };
+      }
+      return best;
+    }
+
+    /** Point on the path: t = 0 at the door, 1 at the lower edge of the screen. */
+    function pathAt(t, p = path) {
+      const y0 = house.y + 2 * u;
+      const y = WW.lerp(y0, H + 30 * u, t);
+      const x = house.x + Math.sin(t * 5.2) * p.bend * (0.25 + t) + (p.end - house.x) * t * t;
+      return { x, y, k: WW.lerp(0.75, 1.7, t) * u };
+    }
+
+    function choosePath() {
+      let best = null;
+      for (const bend of [120, -120, 70, -70]) {
+        for (const f of [0.35, 0.5, 0.65, 0.2, 0.8]) {
+          const p = { bend: bend * u, end: W * f };
+          let cost = Math.abs(p.end - house.x) * 0.2 + (120 - Math.abs(bend));
+          for (let t = 0; t <= 1; t += 0.05) {
+            const q = pathAt(t, p);
+            if (blockers.some((b) => WW.inside(WW.inflate(b, 16 * u), q.x, q.y))) cost += 400;
+          }
+          if (!best || cost < best.cost) best = { ...p, cost };
+        }
+      }
+      return best;
+    }
+
+    /** Windows of the refuge in coordinates around its foot: ground floor, porch and attic. */
+    function windowSpecs() {
+      const { x, y, k } = house;
+      const at = (dx, dy, w, h, more) => ({ x: x + dx * k, y: y + dy * k, w: w * k, h: h * k, cols: 2, rows: 2, ...more });
+      return [
+        { windows: [at(-116, -44, 20, 26), at(-86, -44, 20, 26)] },
+        { windows: [at(62, -44, 20, 26), at(92, -44, 20, 26)] },
+        { windows: [at(-104, -80, 14, 16)] },
+        { windows: [at(-66, -80, 14, 16)] },
+        { windows: [at(56, -80, 14, 16), at(84, -80, 14, 16)] },
+      ];
+    }
+
+    // ------------------------------------------------------------ painting
+
+    function paintHouse(c) {
+      const { x, y, k } = house;
+      c.save();
+      c.translate(x, y);
+      c.scale(k, k);
+      c.fillStyle = 'rgba(60,80,120,0.22)';
+      c.beginPath();
+      c.ellipse(14, 3, 168, 10, 0, 0, Math.PI * 2);
+      c.fill();
+      // Stone walls below, dark timber above.
+      c.fillStyle = '#a39c93';
+      c.fillRect(-132, -56, 264, 60);
+      const r = WW.rng(8);
+      const stones = (x0, y0, w, h) => {
+        for (let sy = y0; sy < y0 + h; sy += 7) {
+          for (let sx = x0 + r() * 4; sx < x0 + w - 4;) {
+            const sw = Math.min(6 + r() * 9, x0 + w - sx);
+            c.fillStyle = WW.pick(r, ['#b6afa5', '#8f8981', '#c4beb3', '#9d958b', '#847f7a']);
+            c.beginPath();
+            c.roundRect(sx, sy, sw - 1, 6, 2);
+            c.fill();
+            sx += sw;
+          }
+        }
+      };
+      stones(-132, -56, 264, 58);
+      c.fillStyle = '#6b4030';
+      c.fillRect(-134, -92, 268, 37);
+      c.fillStyle = 'rgba(20,10,10,0.25)';
+      for (let i = -134; i < 134; i += 7) c.fillRect(i, -92, 1.2, 37);
+      // Chimney and the big snowy roof.
+      c.fillStyle = '#8f8981';
+      c.fillRect(74, -166, 18, 40);
+      c.fillStyle = '#f6f9fd';
+      c.fillRect(71, -170, 24, 6);
+      const g = c.createLinearGradient(0, -150, 0, -86);
+      g.addColorStop(0, '#f3f7fc');
+      g.addColorStop(1, '#c9d6e6');
+      c.fillStyle = g;
+      c.beginPath();
+      c.moveTo(-128, -146);
+      c.lineTo(128, -146);
+      c.lineTo(148, -86);
+      c.lineTo(-148, -86);
+      c.fill();
+      c.fillStyle = '#4a3a36';
+      c.fillRect(-148, -87, 296, 4);
+      c.fillStyle = '#dfe9f5';
+      // Icicles along the eaves.
+      for (let i = -144; i < 144; i += 5 + r() * 9) {
+        c.beginPath();
+        c.moveTo(i, -84);
+        c.lineTo(i + 3, -84);
+        c.lineTo(i + 1.5, -78 + r() * 6);
+        c.fill();
+      }
+      // Porch with its own gable.
+      stones(-34, -50, 72, 54);
+      c.fillStyle = '#a39c93';
+      c.beginPath();
+      c.moveTo(-34, -49);
+      c.lineTo(2, -86);
+      c.lineTo(38, -49);
+      c.fill();
+      c.strokeStyle = '#4a3a36';
+      c.lineWidth = 7;
+      c.lineJoin = 'round';
+      c.beginPath();
+      c.moveTo(-43, -42);
+      c.lineTo(2, -88);
+      c.lineTo(47, -42);
+      c.stroke();
+      c.strokeStyle = '#f3f7fc';
+      c.lineWidth = 5;
+      c.beginPath();
+      c.moveTo(-44, -47);
+      c.lineTo(2, -94);
+      c.lineTo(48, -47);
+      c.stroke();
+      c.fillStyle = '#4b2a1e';
+      c.fillRect(-10, -36, 24, 40);
+      c.fillStyle = '#6d3a2a';
+      c.fillRect(-7, -33, 18, 37);
+      c.fillStyle = '#ffe2a4';
+      c.fillRect(-1, -62, 6, 7);
+      // Firewood under the eaves, a bench and a signpost.
+      for (let row = 0; row < 3; row++) {
+        for (let i = 0; i < 4 - (row > 1 ? 1 : 0); i++) {
+          c.fillStyle = i % 2 ? '#b98a5a' : '#a5744a';
+          c.beginPath();
+          c.arc(118 + i * 6 + row * 2, -row * 5.4, 3, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+      c.fillStyle = '#5b3a24';
+      c.fillRect(-120, -9, 40, 3);
+      c.fillRect(-116, -9, 3, 11);
+      c.fillRect(-87, -9, 3, 11);
+      c.restore();
+      for (const room of windowSpecs()) for (const w of room.windows) {
+        c.fillStyle = '#7a2f2a';
+        const s = w.w * 0.42;
+        c.fillRect(w.x - s - 2 * k, w.y, s, w.h);
+        c.fillRect(w.x + w.w + 2 * k, w.y, s, w.h);
+        WW.paintWindow(c, w, { frame: '#e8dcc6' });
+      }
+    }
+
+    function paintPath(c) {
+      const edge = (side, grow) => {
+        const pts = [];
+        for (let t = 0; t <= 1.0001; t += 0.02) {
+          const p = pathAt(t);
+          pts.push([p.x + side * (13 + grow) * p.k * (0.8 + t * 0.7), p.y]);
+        }
+        return pts;
+      };
+      for (const [grow, col] of [[5, 'rgba(255,255,255,0.9)'], [0, '#b9c6d8']]) {
+        c.fillStyle = col;
+        c.beginPath();
+        for (const [x, y] of [...edge(-1, grow), ...edge(1, grow).reverse()]) c.lineTo(x, y);
+        c.fill();
+      }
+      // Footprints of those who came before.
+      c.fillStyle = 'rgba(105,122,152,0.5)';
+      for (let i = 0; i < 70; i++) {
+        const p = pathAt(i / 70), s = i % 2 ? 1 : -1;
+        c.beginPath();
+        c.ellipse(p.x + s * 3.4 * p.k, p.y, 1.8 * p.k, 1.1 * p.k, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      const g = c.createLinearGradient(0, 0, 0, H * 0.75);
+      g.addColorStop(0, '#3f86c0');
+      g.addColorStop(0.55, '#8fbcd9');
+      g.addColorStop(1, '#dbe9f0');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      WW.mountains(c, W, H, { seed: 41, base: H * 0.68, amp: H * 0.27, width: W * 0.26, rock: '#a9bfd4', snow: '#d3e0ec' });
+      WW.mountains(c, W, H, { seed: 58, base: H * 0.76, amp: H * 0.2, width: W * 0.19, rock: '#7f97b0', snow: '#c2d2e2' });
+      const mist = c.createLinearGradient(0, H * 0.5, 0, H * 0.8);
+      mist.addColorStop(0, 'rgba(219,233,240,0)');
+      mist.addColorStop(1, 'rgba(219,233,240,0.85)');
+      c.fillStyle = mist;
+      c.fillRect(0, 0, W, H);
+      const tg = c.createLinearGradient(0, H * 0.35, 0, H);
+      tg.addColorStop(0, '#f3f7fc');
+      tg.addColorStop(1, '#cfdbea');
+      c.fillStyle = tg;
+      ridge.path(c, H + 10);
+      c.fill();
+      c.save();
+      c.clip();
+      WW.speckle(c, W, H, 19, { dark: [90, 115, 165, 0.09], light: [255, 255, 255, 0.6], count: 1.6 });
+      // Wind ripples, then grass and stones that the wind has blown free.
+      const r = WW.rng(63);
+      c.lineCap = 'round';
+      for (let i = 0; i < (W * H) / 7000; i++) {
+        const x = r() * W, y = H * 0.5 + r() * H * 0.5;
+        if (y < ridge.at(x) + 8) continue;
+        const d = WW.clamp((y - H * 0.6) / (H * 0.4), 0, 1), s = (0.5 + d) * u;
+        const kind = r();
+        if (kind < 0.55) {
+          c.strokeStyle = 'rgba(120,145,190,0.22)';
+          c.lineWidth = 1.4 * s;
+          c.beginPath();
+          c.moveTo(x, y);
+          c.quadraticCurveTo(x + 22 * s, y - 4 * s, x + 46 * s, y + 2 * s);
+          c.stroke();
+        } else if (kind < 0.88) {
+          c.strokeStyle = '#8a7f5c';
+          c.lineWidth = 1.1 * s;
+          c.beginPath();
+          for (let j = -2; j <= 2; j++) {
+            c.moveTo(x + j * 1.6 * s, y);
+            c.lineTo(x + j * 3.4 * s, y - (6 + r() * 6) * s);
+          }
+          c.stroke();
+        } else {
+          const w = (6 + r() * 9) * s;
+          c.fillStyle = '#7f8896';
+          c.beginPath();
+          c.ellipse(x, y, w, w * 0.6, 0, Math.PI, 0);
+          c.fill();
+          c.fillStyle = '#f8fbff';
+          c.beginPath();
+          c.ellipse(x - w * 0.1, y - w * 0.26, w * 0.8, w * 0.38, 0, Math.PI, 0);
+          c.fill();
+        }
+      }
+      c.restore();
+      c.strokeStyle = 'rgba(255,255,255,0.9)';
+      c.lineWidth = 1.6;
+      ridge.line(c);
+      c.stroke();
+      paintPath(c);
+      paintHouse(c);
+    }
+
+    function paintLight() {
+      const mask = WW.layer(W, H, env.dpr);
+      const c = mask.ctx;
+      const { x, y, k } = house;
+      const spot = (dx, dy, R, a) => {
+        c.fillStyle = WW.radial(c, x + dx * k, y + dy * k, R * k, [0, 0, 0, a]);
+        c.fillRect(x + (dx - R) * k, y + (dy - R) * k, 2 * R * k, 2 * R * k);
+      };
+      spot(2, -50, 120, 1);
+      spot(2, 16, 130, 0.75);
+      spot(-90, 6, 70, 0.55);
+      spot(90, 6, 70, 0.55);
+      // The lamp lights the house and the ground, not the sky behind them.
+      const keep = WW.layer(W, H, env.dpr);
+      keep.ctx.fillStyle = '#000';
+      ridge.path(keep.ctx, H + 10);
+      keep.ctx.fill();
+      keep.ctx.fillRect(x - 133 * k, y - 92 * k, 266 * k, 96 * k);
+      c.globalCompositeOperation = 'destination-in';
+      c.drawImage(keep.canvas, 0, 0, W, H);
+      lit = WW.relight(bg, mask, env.dpr, [255, 184, 104]);
+    }
+
+    // ------------------------------------------------------------ hiker
+
+    function newHiker() {
+      return { state: 'up', t: 1.04, wait: 0, door: 0, p: { ...WW.passerby(), long: false, h: 1 }, dog: rand() < 0.7, dogT: 1.1, side: rand() < 0.5 ? -1 : 1 };
+    }
+
+    /** Up the path, through the door, a while inside, and down again. */
+    function updateHiker(dt, time) {
+      const h = hiker;
+      const v = 0.021;
+      const nearDoor = (h.state === 'up' && h.t < 0.05) || (h.state === 'down' && h.t < 0.06);
+      h.door = WW.clamp(h.door + (nearDoor ? dt : -dt) * 1.6, 0, 1);
+      if (h.state === 'up') {
+        h.t -= v * dt / (0.6 + h.t * 0.4);
+        if (h.t <= 0) {
+          h.state = 'inside';
+          h.wait = 25 + rand() * 40;
+          h.lamp = 2.5;
+        }
+      } else if (h.state === 'inside') {
+        h.wait -= dt;
+        if (h.lamp > 0) {
+          h.lamp -= dt;
+          // Shortly after they went in, the lounge lights up.
+          if (h.lamp <= 0) rooms.set(rooms.list[rand() < 0.5 ? 0 : 1], true);
+        }
+        if (h.wait <= 0) {
+          h.state = 'down';
+          h.t = 0;
+        }
+      } else {
+        h.t += v * 1.15 * dt / (0.6 + h.t * 0.4);
+        if (h.t > 1.12) h.wait += dt;
+        if (h.wait > 12) hiker = newHiker();
+      }
+      h.dogT += (h.t + (h.state === 'up' ? 0.045 : -0.04) + Math.sin(time * 0.38) * 0.02 - h.dogT) * Math.min(1, dt * 1.2);
+    }
+
+    function drawDog(c, x, y, k, time, dir, tone) {
+      const run = Math.sin(time * 11), s = k * 1.05;
+      c.save();
+      c.translate(x, y);
+      c.scale(dir * s, s);
+      c.strokeStyle = WW.tone('#4a3222', tone);
+      c.lineCap = 'round';
+      c.lineWidth = 1.8;
+      c.beginPath();
+      for (const [lx, q] of [[-5, run], [-4, -run], [4, run], [5, -run]]) {
+        c.moveTo(lx, -5);
+        c.lineTo(lx + q * 2.4, 0);
+      }
+      c.moveTo(-7, -8);
+      c.quadraticCurveTo(-11, -11, -10 + run * 0.8, -15);
+      c.stroke();
+      c.fillStyle = WW.tone('#7a5230', tone);
+      c.beginPath();
+      c.ellipse(0, -7, 8, 3.4, 0, 0, Math.PI * 2);
+      c.ellipse(8.5, -11, 3.4, 2.8, 0, 0, Math.PI * 2);
+      c.ellipse(11.5, -10, 2, 1.4, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = WW.tone('#4a3222', tone);
+      c.fillRect(6, -13, 2.4, 4.4);
+      c.restore();
+    }
+
+    function drawHiker(c, time, tone) {
+      const h = hiker;
+      if (h.door > 0) {
+        // Light falls out of the open door.
+        const { x, y, k } = house;
+        c.fillStyle = '#ffd890';
+        c.fillRect(x + (11 - 18 * h.door) * k, y - 33 * k, 18 * h.door * k, 37 * k);
+      }
+      if (h.state === 'inside') return;
+      const dirOf = (t) => {
+        const d = (pathAt(t + 0.01).x - pathAt(t).x) * (h.state === 'up' ? -1 : 1);
+        return d < 0 ? -1 : 1;
+      };
+      if (h.dog && h.dogT > 0.02) {
+        const q = pathAt(h.dogT);
+        drawDog(c, q.x + h.side * 14 * q.k, q.y, q.k, time, dirOf(h.dogT), tone);
+      }
+      const p = pathAt(h.t), dir = dirOf(h.t);
+      WW.drawPasserby(c, p.x, p.y, 34 * p.k, h.p, time, { moving: true, dir, tone });
+      // Rucksack and lantern.
+      c.fillStyle = WW.tone('#b98a2f', tone);
+      c.beginPath();
+      c.roundRect(p.x - dir * 6 * p.k - 3 * p.k, p.y - 25 * p.k, 6 * p.k, 10 * p.k, 2 * p.k);
+      c.fill();
+      c.fillStyle = '#ffe6ae';
+      c.fillRect(p.x + dir * 5 * p.k - 1.5 * p.k, p.y - 14 * p.k, 3 * p.k, 4.4 * p.k);
+    }
+
+    // ------------------------------------------------------------ clouds
+
+    function makeClouds() {
+      const r = WW.rng(5);
+      clouds = [];
+      for (let i = 0; i < 5; i++) {
+        const w = W * (0.35 + r() * 0.4), l = WW.layer(w, 90 * u, 0.5);
+        for (let j = 0; j < 9; j++) {
+          const x = w * (0.2 + r() * 0.6), y = 45 * u, R = 40 * u;
+          l.ctx.save();
+          l.ctx.translate(x, y);
+          l.ctx.scale(w / R / 9, 0.6 + r() * 0.4);
+          l.ctx.fillStyle = WW.radial(l.ctx, 0, 0, R, [255, 255, 255, 0.2]);
+          l.ctx.fillRect(-R, -R, 2 * R, 2 * R);
+          l.ctx.restore();
+        }
+        clouds.push({ l, x: r() * W, y: H * (0.04 + r() * 0.4), v: 2 + r() * 4 });
+      }
+    }
+
+    // ------------------------------------------------------------ scene
+
+    function layout() {
+      u = WW.clamp(H / 900, 0.5, 1.7);
+      blockers = forest.blockers(6);
+      house = placeHouse();
+      ridge = WW.Ridge(W, (x) => {
+        // Level ground under the house.
+        const flat = WW.clamp((Math.abs(x - house.x) - 150 * house.k) / (90 * house.k), 0, 1);
+        return WW.lerp(house.y - 3 * u, hillAt(x, house.x), WW.smooth(flat));
+      }, blockers);
+      path = choosePath();
+      paintBackground();
+      paintLight();
+      rooms = WW.Rooms(windowSpecs(), { W, H, dpr: env.dpr, previous: rooms, share: 0.6 });
+      const k = house.k;
+      stars = WW.Stars(W, H, (x) => Math.min(ridge.at(x), H * 0.44, Math.abs(x - house.x) < 150 * k ? house.y - 170 * k : H));
+    }
+
+    return {
+      ground: () => bg,
+
+      resize(w, h) {
+        W = w; H = h;
+        layout();
+        makeClouds();
+        snow = WW.Snowfall(Math.round((W * H) / 14000), W, H);
+        hiker = { ...newHiker(), t: 0.7, dogT: 0.75 };
+      },
+
+      icons(list) {
+        forest.setIcons(list);
+        layout();
+      },
+
+      lights(time, level) {
+        const c = env.ctx;
+        stars.draw(c, time, level);
+        c.globalAlpha = level;
+        c.drawImage(lit.canvas, 0, 0, W, H);
+        c.globalAlpha = 1;
+        rooms.draw(c, time, level);
+        const { x, y, k } = house;
+        const fl = 0.94 + 0.06 * Math.sin(time * 5) * Math.sin(time * 2.3);
+        WW.glow(c, x + 2 * k, y - 58 * k, 60 * k, [255, 190, 100], 0.75 * fl * level);
+        WW.glow(c, x + 2 * k, y - 58 * k, 12 * k, [255, 244, 210], 0.95 * level);
+        c.globalAlpha = level;
+        drawHiker(c, time, NIGHT);
+        c.globalAlpha = 1;
+        if (hiker.door > 0) WW.glow(c, x + 2 * k, y - 8 * k, 70 * k, [255, 196, 110], 0.5 * hiker.door * level);
+        if (hiker.state !== 'inside') {
+          const p = pathAt(hiker.t), dx = p.x + (pathAt(hiker.t + 0.01).x < p.x === (hiker.state === 'up') ? 5 : -5) * p.k;
+          WW.glow(c, dx, p.y - 12 * p.k, 62 * p.k, [255, 200, 120], 0.5 * fl * level);
+          WW.glow(c, dx, p.y - 12 * p.k, 8 * p.k, [255, 240, 200], 0.9 * level);
+        }
+        snow.draw(c, 0.55 * level);
+      },
+
+      frame(dt, time) {
+        const c = env.ctx;
+        const level = env.light ? env.light.level : 0;
+        forest.update(dt);
+        rooms.update(dt);
+        updateHiker(dt, time);
+        snow.update(dt, time);
+        smoke.update(dt, [{ x: house.x + 83 * house.k, y: house.y - 174 * house.k }]);
+        c.drawImage(bg.canvas, 0, 0, W, H);
+        c.save();
+        c.beginPath();
+        c.rect(0, 0, W, H * 0.5);
+        c.clip();
+        for (const q of clouds) {
+          q.x += q.v * dt;
+          if (q.x > W) q.x = -q.l.w;
+          c.drawImage(q.l.canvas, q.x, q.y, q.l.w, q.l.h);
+        }
+        c.restore();
+        smoke.draw(c);
+        const trees = forest.items();
+        for (const it of trees) forest.drawShadow(c, it, 'day', env.dpr);
+        for (const it of trees.sort((a, b) => a.y - b.y)) forest.drawTree(c, it, 'day', env.dpr);
+        if (level < 0.98) {
+          rooms.draw(c, time, 0.8);
+          drawHiker(c, time, null);
+        }
+        snow.draw(c, 0.8);
+      },
+    };
+  });
+})(window.WW);
+
+// ---- wallpaper/scenes/road.js
+'use strict';
+/*
+ * A mountain pass in winter, seen from above the road. Cars drive up into the valley with red tail
+ * lights or come towards the viewer with their headlights on; at night their light sweeps over the
+ * snow banks and makes the reflectors on the posts flash. The road winds past the desktop icons,
+ * around which forests grow.
+ */
+(function (WW) {
+  const CARS = ['#a3202a', '#2b4a6b', '#e6e3dc', '#2e3138', '#c98a2b', '#3f6b58', '#7d8791'];
+
+  WW.scene('road', (env) => {
+    let W = 0, H = 0, u = 1, horizon = 0;
+    let blockers = [];
+    let ridge = null;
+    let road = null; // { far, near, bend, wave }
+    let bg = null;
+    let stars = null, snow = null;
+    let cars = [];
+    let posts = [];
+    let next = { up: 0.5, down: 4 };
+    const forest = WW.Forest({ palette: 'day', types: { spruce: 5, fir: 3, pine: 1, snowy: 2, birch: 1 }, size: [30, 64] });
+    const rand = Math.random;
+
+    // ------------------------------------------------------------ road
+
+    /** Half the width of the road at depth s (0 at the horizon, 1 at the lower edge). */
+    const half = (s) => (2.5 + 125 * Math.pow(s, 1.45)) * u;
+    const yAt = (s) => horizon + (H - horizon) * s;
+    const xAt = (s, r = road) => WW.lerp(r.far, r.near, Math.pow(s, 1.25))
+      + Math.sin(Math.pow(s, 0.62) * Math.PI * 2.1) * r.bend * Math.pow(Math.max(0, 1 - s), 0.6) * (0.35 + s);
+
+    function chooseRoad() {
+      let best = null;
+      for (const near of [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74]) {
+        for (const far of [0.42, 0.55, 0.65, 0.33]) {
+          for (const bend of [230, -230, 150, -150]) {
+            const r = { near: W * near, far: W * far, bend: bend * u };
+            let cost = Math.abs(near - 0.5) * 300 + (230 - Math.abs(bend)) * 0.4 + Math.abs(far - 0.42) * 100;
+            for (let s = 0; s <= 1; s += 0.04) {
+              const x = xAt(s, r), y = yAt(s), w = half(s) + 14 * u;
+              for (const b of blockers) if (y > b.y && y < b.y + b.h && x + w > b.x && x - w < b.x + b.w) cost += 250;
+            }
+            if (!best || cost < best.cost) best = { ...r, cost };
+          }
+        }
+      }
+      return best;
+    }
+
+    /** Strip along the road between two offsets, given in half widths from the middle. */
+    function strip(c, a, b, s0 = 0, s1 = 1.02) {
+      const n = Math.max(6, Math.round((s1 - s0) * 110));
+      c.beginPath();
+      for (let i = 0; i <= n; i++) {
+        const s = WW.lerp(s0, s1, i / n);
+        c.lineTo(xAt(s) + a * half(s), yAt(s));
+      }
+      for (let i = n; i >= 0; i--) {
+        const s = WW.lerp(s0, s1, i / n);
+        c.lineTo(xAt(s) + b * half(s), yAt(s));
+      }
+      c.closePath();
+    }
+
+    // ------------------------------------------------------------ painting
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      const g = c.createLinearGradient(0, 0, 0, horizon);
+      g.addColorStop(0, '#6f8fb0');
+      g.addColorStop(1, '#cfdce8');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      WW.mountains(c, W, H, { seed: 23, base: horizon, amp: H * 0.36, width: W * 0.34, rock: '#8ba0b8', snow: '#dde7f1' });
+      WW.mountains(c, W, H, { seed: 90, base: horizon + 20 * u, amp: H * 0.2, width: W * 0.24, rock: '#657c97', snow: '#c4d3e3' });
+      const tg = c.createLinearGradient(0, horizon - 80 * u, 0, H);
+      tg.addColorStop(0, '#c9d6e5');
+      tg.addColorStop(0.4, '#dfe8f2');
+      tg.addColorStop(1, '#eef3fa');
+      c.fillStyle = tg;
+      ridge.path(c, H + 10);
+      c.fill();
+      c.save();
+      c.clip();
+      WW.speckle(c, W, H, 71, { dark: [80, 105, 150, 0.1], light: [255, 255, 255, 0.55], count: 2 });
+      // Folds of the slopes run down towards the road, with grass showing through.
+      const r = WW.rng(12);
+      for (let i = 0; i < (W * H) / 2600; i++) {
+        const s = Math.pow(r(), 0.8), y = yAt(s), x = r() * W;
+        if (y < ridge.at(x) + 6) continue;
+        const d = x - xAt(s), side = Math.sign(d);
+        if (Math.abs(d) < half(s) * 1.5) continue;
+        const k = (0.35 + s * 1.3) * u;
+        if (r() < 0.72) {
+          c.strokeStyle = r() < 0.5 ? 'rgba(105,130,172,0.2)' : 'rgba(255,255,255,0.6)';
+          c.lineWidth = (1 + r() * 2) * k;
+          c.beginPath();
+          c.moveTo(x, y);
+          c.quadraticCurveTo(x - side * 26 * k, y + 7 * k, x - side * 44 * k, y + 20 * k);
+          c.stroke();
+        } else {
+          c.strokeStyle = 'rgba(112,104,84,0.6)';
+          c.lineWidth = 1.1 * k;
+          c.beginPath();
+          for (let j = -2; j <= 2; j++) {
+            c.moveTo(x + j * 1.5 * k, y);
+            c.lineTo(x + j * 3 * k, y - (5 + r() * 5) * k);
+          }
+          c.stroke();
+        }
+      }
+      c.restore();
+      // Snow banks, asphalt with wheel tracks, edge lines and the dashed middle line.
+      strip(c, -1.42, 1.42);
+      c.fillStyle = 'rgba(105,130,175,0.35)';
+      c.fill();
+      strip(c, -1.34, 1.34);
+      c.fillStyle = '#f9fbfe';
+      c.fill();
+      strip(c, -1.08, 1.08);
+      c.fillStyle = '#aebccd';
+      c.fill();
+      strip(c, -1, 1);
+      c.fillStyle = '#59626f';
+      c.fill();
+      for (const m of [-0.72, -0.3, 0.3, 0.72]) {
+        strip(c, m - 0.07, m + 0.07);
+        c.fillStyle = 'rgba(30,36,46,0.25)';
+        c.fill();
+      }
+      c.fillStyle = 'rgba(240,244,250,0.75)';
+      for (const m of [-0.95, 0.95]) {
+        strip(c, m - 0.014, m + 0.014);
+        c.fill();
+      }
+      c.fillStyle = '#f2f5fa';
+      for (let s = 0.03; s < 1;) {
+        const len = 0.012 + 0.06 * s;
+        strip(c, -0.022, 0.022, s, s + len);
+        c.fill();
+        s += len * 2.3;
+      }
+    }
+
+    function placePosts() {
+      posts = [];
+      for (let s = 0.05; s < 1; s += 0.02 + s * 0.085) {
+        for (const side of [-1, 1]) {
+          const x = xAt(s) + side * half(s) * 1.24, y = yAt(s);
+          if (!blockers.some((b) => WW.inside(b, x, y - 10))) posts.push({ x, y, s, side, k: (0.12 + s) * u });
+        }
+      }
+    }
+
+    // ------------------------------------------------------------ cars
+
+    /** Cars going up keep to the right lane, oncoming ones to the left one, as seen by the viewer. */
+    function updateCars(dt) {
+      for (const way of ['up', 'down']) {
+        next[way] -= dt;
+        if (next[way] <= 0) {
+          const kind = rand() < 0.16 ? 'bus' : rand() < 0.3 ? 'suv' : 'car';
+          cars.push({ way, kind, s: way === 'up' ? 1.22 : 0.012, v: 0.17 + rand() * 0.05, color: WW.pick(rand, CARS), skis: rand() < 0.35, tree: rand() < 0.15 });
+          next[way] = (way === 'up' ? 7 : 10) + rand() * 13;
+        }
+        const own = cars.filter((q) => q.way === way);
+        for (const q of own) {
+          const d = way === 'up' ? -1 : 1;
+          // Things far away move slowly on the screen.
+          let v = q.v * (0.06 + q.s * 1.1);
+          const ahead = own.filter((o) => (o.s - q.s) * d > 0).map((o) => Math.abs(o.s - q.s));
+          if (ahead.length && Math.min(...ahead) < 0.05 + q.s * 0.22) v *= 0.6;
+          q.s += d * v * dt;
+        }
+      }
+      cars = cars.filter((q) => q.s > 0.01 && q.s < 1.3);
+    }
+
+    /** Position, size and tilt of a car on its lane. */
+    function pose(q) {
+      const s = Math.min(q.s, 1.3), lane = q.way === 'up' ? 0.5 : -0.5;
+      const x = xAtFar(s) + lane * half(s), y = yAt(s);
+      const ahead = s - 0.04 * (0.3 + s);
+      return { x, y, k: half(s) / 62, lean: WW.clamp((xAtFar(ahead) - xAtFar(s)) / (half(s) * 2.2), -0.5, 0.5) };
+    }
+
+    /** The road's middle, continued straight on below the screen. */
+    const xAtFar = (s) => (s <= 1 ? xAt(s) : xAt(1) + (xAt(1) - xAt(0.96)) * 25 * (s - 1));
+
+    function drawCar(c, q) {
+      const { x, y, k, lean } = pose(q);
+      const bus = q.kind === 'bus', tall = bus ? 52 : q.kind === 'suv' ? 33 : 28, w = bus ? 25 : 21;
+      c.save();
+      c.translate(x, y);
+      c.scale(k, k);
+      c.fillStyle = 'rgba(15,20,35,0.35)';
+      c.beginPath();
+      c.ellipse(0, -1, w * 1.15, 5, 0, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#15171c';
+      c.fillRect(-w + 1, -7, 8, 8);
+      c.fillRect(w - 9, -7, 8, 8);
+      // Seen from above, the roof and bonnet lie further up the road; in bends they shift sideways.
+      const off = lean * 18;
+      c.fillStyle = q.color;
+      c.beginPath();
+      if (bus) {
+        c.roundRect(-w, -tall, w * 2, tall - 4, 4);
+        c.fill();
+        c.fillStyle = WW.tone(q.color, [0.8, 0.8, 0.84]);
+        c.beginPath();
+        c.moveTo(-w + 2, -tall + 1);
+        c.lineTo(-w + 4 + off, -tall - 13);
+        c.lineTo(w - 4 + off, -tall - 13);
+        c.lineTo(w - 2, -tall + 1);
+        c.fill();
+      } else {
+        c.roundRect(-w, -18, w * 2, 15, 4);
+        c.fill();
+        c.beginPath();
+        c.moveTo(-w + 2, -17);
+        c.lineTo(-w + 6 + off * 0.5, -tall);
+        c.quadraticCurveTo(off, -tall - 3, w - 6 + off * 0.5, -tall);
+        c.lineTo(w - 2, -17);
+        c.fill();
+        c.fillStyle = WW.tone(q.color, [0.78, 0.78, 0.82]);
+        c.beginPath();
+        c.moveTo(-w + 6 + off * 0.5, -tall);
+        c.lineTo(-w + 8 + off, -tall - 9);
+        c.lineTo(w - 8 + off, -tall - 9);
+        c.lineTo(w - 6 + off * 0.5, -tall);
+        c.fill();
+      }
+      // Window, bumper, number plate.
+      c.fillStyle = '#26313f';
+      c.beginPath();
+      if (bus) c.rect(-w + 3, -tall + 4, w * 2 - 6, 17);
+      else {
+        c.moveTo(-w + 5, -18);
+        c.lineTo(-w + 8 + off * 0.45, -tall + 2);
+        c.lineTo(w - 8 + off * 0.45, -tall + 2);
+        c.lineTo(w - 5, -18);
+      }
+      c.fill();
+      c.fillStyle = 'rgba(190,215,240,0.35)';
+      c.fillRect(-w + 8, bus ? -tall + 6 : -tall + 4, 8, bus ? 12 : 5);
+      c.fillStyle = '#22252c';
+      c.fillRect(-w, -7, w * 2, 3);
+      c.fillStyle = '#f2f2ea';
+      c.fillRect(-5, -10, 10, 3);
+      if (q.way === 'up') {
+        c.fillStyle = '#d8241f';
+        c.fillRect(-w + 1, -15, 8, 4);
+        c.fillRect(w - 9, -15, 8, 4);
+      } else {
+        c.fillStyle = '#fff6d8';
+        c.beginPath();
+        c.arc(-w + 5, -12, 3.2, 0, Math.PI * 2);
+        c.arc(w - 5, -12, 3.2, 0, Math.PI * 2);
+        c.fill();
+      }
+      if (q.tree && !bus) {
+        c.fillStyle = '#2e6a4e';
+        c.beginPath();
+        c.ellipse(off, -tall - 9, 12, 7, 0, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = '#3f8460';
+        c.beginPath();
+        c.ellipse(off - 2, -tall - 11, 7, 4, 0, 0, Math.PI * 2);
+        c.fill();
+      } else if (q.skis && !bus) {
+        for (const [i, col] of ['#e63946', '#3a86ff', '#ffb703'].entries()) {
+          c.fillStyle = col;
+          c.fillRect(-8 + i * 6 + off, -tall - 13, 2.4, 13);
+        }
+      }
+      c.restore();
+    }
+
+    /** Light of one car on asphalt, snow banks and posts. */
+    function drawCarLight(c, q, level) {
+      const { x, y, k } = pose(q);
+      const up = q.way === 'up', S = q.s;
+      c.save();
+      c.globalCompositeOperation = 'lighter';
+      // The beam lies on the road ahead: drawn as a strip that follows the bends.
+      const s0 = up ? S * 0.97 : S * 1.03, s1 = up ? Math.max(0.01, S * 0.55 - 0.05) : S * 1.4 + 0.06;
+      const lo = Math.min(s0, s1), hi = Math.min(1.02, Math.max(s0, s1));
+      if (lo < hi) {
+        const fade = (rgb, a) => {
+          // Soft at the car as well, where the beam leaves the headlights.
+          const g = c.createLinearGradient(0, yAt(s0), 0, yAt(s1));
+          g.addColorStop(0, `rgba(${rgb},0)`);
+          g.addColorStop(0.28, `rgba(${rgb},${a * level})`);
+          g.addColorStop(1, `rgba(${rgb},0)`);
+          return g;
+        };
+        const lane = up ? 0.35 : -0.35;
+        for (const [a, b, m] of [[-1, 1, 0.22], [lane - 0.55, lane + 0.55, 0.2]]) {
+          strip(c, a, b, lo, hi);
+          c.fillStyle = fade('255,196,120', m);
+          c.fill();
+        }
+        for (const [a, b, m] of [[1, 1.42, 0.62], [1.42, 1.7, 0.3], [1.7, 2, 0.14]]) {
+          c.fillStyle = fade('255,160,80', m);
+          strip(c, a, b, lo, hi);
+          c.fill();
+          strip(c, -b, -a, lo, hi);
+          c.fill();
+        }
+      }
+      if (up) {
+        WW.glow(c, x, y + 4 * k, 62 * k, [255, 50, 25], 0.3 * level);
+        for (const m of [-1, 1]) WW.glow(c, x + m * 16 * k, y - 13 * k, 14 * k, [255, 50, 25], 0.8 * level);
+      } else {
+        for (const m of [-1, 1]) {
+          WW.glow(c, x + m * 16 * k, y - 12 * k, (30 + 10 * S) * k, [255, 236, 190], 0.75 * level);
+          WW.glow(c, x + m * 16 * k, y - 12 * k, 7 * k, [255, 255, 240], level);
+        }
+      }
+      // Reflectors flash while the headlights reach them.
+      for (const p of posts) {
+        const d = up ? S - p.s : p.s - S;
+        const reach = 0.1 + S * 0.45;
+        if (d < 0 || d > reach) continue;
+        const a = (1 - d / reach) * level;
+        WW.glow(c, p.x, p.y - 30 * p.k, 11 * p.k + 1.5, up ? [255, 170, 90] : [255, 255, 255], 0.9 * a);
+      }
+      c.restore();
+    }
+
+    function drawPost(c, p) {
+      c.fillStyle = 'rgba(70,95,140,0.25)';
+      c.fillRect(p.x, p.y - p.k, 16 * p.k, 2 * p.k);
+      c.fillStyle = '#e8792b';
+      c.fillRect(p.x - 1.6 * p.k, p.y - 46 * p.k, 3.2 * p.k, 46 * p.k);
+      c.fillStyle = '#23262e';
+      c.fillRect(p.x - 1.6 * p.k, p.y - 35 * p.k, 3.2 * p.k, 9 * p.k);
+      c.fillStyle = '#f8fbff';
+      c.fillRect(p.x - 2.4 * p.k, p.y - 49 * p.k, 4.8 * p.k, 4 * p.k);
+    }
+
+    // ------------------------------------------------------------ scene
+
+    function layout() {
+      u = WW.clamp(H / 900, 0.5, 1.7);
+      horizon = H * 0.5;
+      blockers = forest.blockers(8);
+      road = chooseRoad();
+      // Slopes rise to both sides of the pass; the road disappears over its lowest point.
+      ridge = WW.Ridge(W, (x) => {
+        const d = Math.abs(x - road.far) / W;
+        return horizon - 2 * u - H * 0.42 * Math.pow(d, 1.35) + Math.sin(x * 0.012) * 9 * u * Math.min(1, d * 8);
+      }, blockers.filter((b) => b.y < horizon));
+      paintBackground();
+      placePosts();
+      stars = WW.Stars(W, H, (x) => Math.min(ridge.at(x), H * 0.16));
+    }
+
+    return {
+      ground: () => bg,
+
+      resize(w, h) {
+        W = w; H = h;
+        layout();
+        cars = [];
+        snow = WW.Snowfall(Math.round((W * H) / 11000), W, H);
+      },
+
+      icons(list) {
+        forest.setIcons(list);
+        layout();
+      },
+
+      lights(time, level) {
+        const c = env.ctx;
+        stars.draw(c, time, level * 0.8);
+        for (const q of cars) drawCarLight(c, q, level);
+        snow.draw(c, 0.35 * level);
+      },
+
+      frame(dt, time) {
+        const c = env.ctx;
+        forest.update(dt);
+        updateCars(dt);
+        snow.update(dt, time);
+        c.drawImage(bg.canvas, 0, 0, W, H);
+        const trees = forest.items();
+        for (const it of trees) forest.drawShadow(c, it, 'day', env.dpr);
+        const items = trees.map((it) => ({ y: it.y, draw: () => forest.drawTree(c, it, 'day', env.dpr) }));
+        for (const p of posts) items.push({ y: p.y, draw: () => drawPost(c, p) });
+        for (const q of cars) items.push({ y: yAt(q.s), draw: () => drawCar(c, q) });
+        items.sort((a, b) => a.y - b.y);
+        for (const it of items) it.draw();
+        snow.draw(c, 0.8);
+      },
+    };
+  });
+})(window.WW);
+
 // ---- wallpaper/scenes/ski.js
 'use strict';
 /*
@@ -5659,6 +7624,646 @@
           ctx.arc(p.x, p.y, 1.4, 0, Math.PI * 2);
           ctx.fill();
         }
+      },
+    };
+  });
+})(window.WW);
+
+// ---- wallpaper/scenes/townhouses.js
+'use strict';
+/*
+ * Fronts of old town houses around a snowy square, seen from the street. Lights go on and off
+ * behind the windows and the people who live there walk about, wave or dance. Old-timers drive past
+ * a big Christmas tree and passers-by stroll along the shops. A house under a desktop icon grows
+ * tall enough to carry the icon on a plain piece of its wall.
+ */
+(function (WW) {
+  const WALLS = ['#b4503f', '#c9a878', '#55606e', '#d8c6a2', '#4d7b7d', '#cf9748', '#a8665c', '#6f8566', '#7a6a86', '#c47a4f'];
+  const GABLES = ['point', 'step', 'curved', 'mansard', 'point', 'curved'];
+  const CARS = ['#b3312c', '#1f5a66', '#23262e', '#8a5a2f', '#355c3a', '#d9c9a3'];
+  const BULBS = [[255, 209, 102], [255, 99, 88], [255, 240, 190], [123, 223, 242]];
+  const NIGHT = [0.72, 0.56, 0.44]; // people and cars in the light of the street lamps
+
+  WW.scene('townhouses', (env) => {
+    let W = 0, H = 0, u = 1, base = 0;
+    let icons = [];
+    let houses = [];
+    let bg = null, lit = null;
+    let rooms = null;
+    let stars = null;
+    let snow = null;
+    let tree = null;
+    let lamps = [];
+    let cars = [];
+    let walkers = [];
+    let nextCar = [1, 3];
+    const smoke = WW.Smoke();
+    const rand = Math.random;
+
+    // ------------------------------------------------------------ layout
+
+    /** Areas that stay plain wall: the icons and their names. */
+    const kept = () => icons.flatMap((r) => [WW.inflate(r, 5), WW.inflate(WW.labelOf(r), 5)]);
+
+    function buildHouses() {
+      const r = WW.rng(2412);
+      houses = [];
+      const plain = kept();
+      let last = -1, lastGable = '';
+      for (let x = -30 * u; x < W;) {
+        const w = (150 + r() * 85) * u;
+        let wall = Math.floor(r() * WALLS.length);
+        if (wall === last) wall = (wall + 3) % WALLS.length;
+        last = wall;
+        let gable = WW.pick(r, GABLES);
+        if (gable === lastGable) gable = gable === 'step' ? 'point' : 'step';
+        lastGable = gable;
+        const hs = {
+          x, w, wall: WALLS[wall], gable, gh: w * (gable === 'mansard' ? 0.34 : 0.5 + r() * 0.16),
+          floors: 2 + Math.floor(r() * 3), fh: (62 + r() * 10) * u, shopH: 78 * u,
+          arch: r() < 0.35, boxes: r() < 0.6, shutters: r() < 0.3, brick: r() < 0.5, awning: WW.pick(r, ['#a8322d', '#2f5d50', '#35506b', '#b98a2f']),
+          chimney: r() < 0.8 ? 0.2 + r() * 0.6 : 0, seed: Math.floor(r() * 1e6),
+        };
+        // Tall enough for every icon in front of it, with a floor to spare below the gable.
+        for (const b of plain) {
+          if (b.x > x + w || b.x + b.w < x || b.y > base) continue;
+          hs.floors = Math.max(hs.floors, Math.ceil((base - hs.shopH - b.y) / hs.fh));
+        }
+        hs.eaves = base - hs.shopH - hs.floors * hs.fh;
+        hs.top = hs.eaves - hs.gh;
+        houses.push(hs);
+        x += w;
+      }
+      for (const hs of houses) hs.rooms = roomsOf(hs, plain);
+    }
+
+    function roomsOf(hs, plain) {
+      const out = [];
+      const r = WW.rng(hs.seed);
+      const free = (w) => !plain.some((b) => WW.overlap(b, WW.inflate(w, 4)));
+      const n = Math.max(3, Math.round(hs.w / (45 * u)));
+      const ww = 24 * u, wh = 38 * u;
+      for (let f = 0; f < hs.floors; f++) {
+        const y = base - hs.shopH - (f + 1) * hs.fh + (hs.fh - wh) * 0.55;
+        let room = [];
+        for (let i = 0; i < n; i++) {
+          const win = { x: hs.x + (hs.w * (i + 0.5)) / n - ww / 2, y, w: ww, h: wh, arch: hs.arch, cols: 2, rows: 3 };
+          if (free(win)) room.push(win);
+          // One, two or three windows belong to the same room.
+          if (!free(win) || room.length === 3 || r() < 0.4 || i === n - 1) {
+            if (room.length) out.push({ windows: room });
+            room = [];
+          }
+        }
+      }
+      const gw = { x: hs.x + hs.w / 2 - 10 * u, y: hs.eaves - hs.gh * 0.42, w: 20 * u, h: 28 * u, arch: true, cols: 2, rows: 2 };
+      if (free(gw)) out.push({ windows: [gw] });
+      // Shop windows on both sides of the door.
+      for (const s of [0, 1]) {
+        const w = hs.w * 0.33;
+        const win = { x: hs.x + hs.w * (s ? 0.61 : 0.06), y: base - hs.shopH + 26 * u, w, h: 42 * u, cols: 3, rows: 1, shop: true };
+        if (free(win)) out.push({ windows: [win], always: true });
+      }
+      return out;
+    }
+
+    const roofAt = (x) => {
+      const hs = houses.find((q) => x >= q.x && x <= q.x + q.w);
+      return hs ? hs.top - 12 : base;
+    };
+
+    /** The Christmas tree stands on the square where it hides no icon. */
+    function placeTree() {
+      const size = Math.min(265 * u, H * 0.34);
+      const y = base + 40 * u;
+      let best = null;
+      for (let i = 2; i <= 18; i++) {
+        const x = W * (i / 20);
+        const area = { x: x - size * 0.4, y: y - size, w: size * 0.8, h: size };
+        const hit = kept().filter((b) => WW.overlap(area, b)).length;
+        const cost = hit * 1000 + Math.abs(x - W * 0.52);
+        if (!best || cost < best.cost) best = { x, cost };
+      }
+      if (best.cost >= 1000) return null;
+      const l = WW.layer(size * 1.1, size * 1.08, env.dpr);
+      l.ctx.translate(size * 0.55, size * 1.04);
+      WW.painters.spruce(l.ctx, size, WW.rng(5), WW.PALETTES.day);
+      const night = WW.relight(l, l, env.dpr, [190, 170, 120]);
+      const bulbs = [];
+      const r = WW.rng(9);
+      for (let i = 0; i < 90; i++) {
+        const f = Math.pow(r(), 1.3) * 0.84;
+        bulbs.push({ x: (r() * 2 - 1) * size * 0.36 * (1 - f), y: -size * (0.12 + f), c: WW.pick(r, BULBS), ph: r() * 6 });
+      }
+      return { x: best.x, y, size, day: l, night, bulbs };
+    }
+
+    // ------------------------------------------------------------ painting
+
+    function gablePath(c, hs, grow = 0) {
+      const cx = hs.x + hs.w / 2, y = hs.eaves, hw = hs.w / 2 + grow, g = hs.gh + grow;
+      c.moveTo(cx - hw, y);
+      if (hs.gable === 'point') c.lineTo(cx, y - g);
+      else if (hs.gable === 'mansard') {
+        c.lineTo(cx - hw * 0.84, y - g);
+        c.lineTo(cx + hw * 0.84, y - g);
+      } else if (hs.gable === 'step') {
+        const n = 5;
+        for (let i = 0; i < n; i++) {
+          c.lineTo(cx - hw * (1 - i / n), y - (g * (i + 1)) / n);
+          c.lineTo(cx - hw * (1 - (i + 1) / n) - (i === n - 1 ? hw * 0.12 : 0), y - (g * (i + 1)) / n);
+        }
+        for (let i = n - 1; i >= 0; i--) {
+          c.lineTo(cx + hw * (1 - (i + 1) / n) + (i === n - 1 ? hw * 0.12 : 0), y - (g * (i + 1)) / n);
+          c.lineTo(cx + hw * (1 - i / n), y - (g * (i + 1)) / n);
+        }
+      } else {
+        c.lineTo(cx - hw, y - g * 0.1);
+        c.quadraticCurveTo(cx - hw * 0.95, y - g * 0.42, cx - hw * 0.58, y - g * 0.44);
+        c.quadraticCurveTo(cx - hw * 0.34, y - g * 0.48, cx - hw * 0.34, y - g * 0.78);
+        c.quadraticCurveTo(cx, y - g * 1.2, cx + hw * 0.34, y - g * 0.78);
+        c.quadraticCurveTo(cx + hw * 0.34, y - g * 0.48, cx + hw * 0.58, y - g * 0.44);
+        c.quadraticCurveTo(cx + hw * 0.95, y - g * 0.42, cx + hw, y - g * 0.1);
+      }
+      c.lineTo(cx + hw, y);
+    }
+
+    function paintHouse(c, hs) {
+      const { x, w } = hs;
+      const trim = 'rgba(255,244,222,0.55)';
+      // Chimney behind the gable.
+      if (hs.chimney) {
+        hs.smokeAt = { x: x + w * hs.chimney, y: hs.top + hs.gh * 0.2 };
+        c.fillStyle = '#6a4238';
+        c.fillRect(hs.smokeAt.x - 8 * u, hs.smokeAt.y, 16 * u, hs.gh);
+        c.fillStyle = '#f6f9fd';
+        c.fillRect(hs.smokeAt.x - 10 * u, hs.smokeAt.y - 4 * u, 20 * u, 6 * u);
+      }
+      // Snow lies on the edge of the gable: a slightly larger white copy behind it.
+      c.fillStyle = '#f6f9fd';
+      c.beginPath();
+      gablePath(c, hs, 6 * u);
+      c.fill();
+      c.fillStyle = hs.gable === 'mansard' ? '#5e6b7d' : hs.wall;
+      c.beginPath();
+      gablePath(c, hs);
+      c.fill();
+      c.fillStyle = hs.wall;
+      c.fillRect(x, hs.eaves, w, base - hs.eaves);
+      c.save();
+      c.beginPath();
+      gablePath(c, hs);
+      c.rect(x, hs.eaves, w, base - hs.eaves);
+      c.clip();
+      const r = WW.rng(hs.seed + 1);
+      if (hs.brick) {
+        c.fillStyle = 'rgba(40,20,20,0.10)';
+        for (let y = hs.top, row = 0; y < base; y += 6 * u, row++) {
+          c.fillRect(x, y, w, 0.8);
+          for (let bx = x + (row % 2) * 8 * u; bx < x + w; bx += 16 * u) if (r() < 0.5) c.fillRect(bx, y, 15 * u, 5.4 * u);
+        }
+      } else {
+        for (let i = 0; i < 14; i++) {
+          c.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(30,20,40,0.05)';
+          c.fillRect(x + r() * w, hs.top + r() * (base - hs.top), (20 + r() * 60) * u, (6 + r() * 30) * u);
+        }
+      }
+      // Shade towards one side, so the houses stand apart from each other.
+      const g = c.createLinearGradient(x, 0, x + w, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0.12)');
+      g.addColorStop(0.7, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(20,15,40,0.28)');
+      c.fillStyle = g;
+      c.fillRect(x, hs.top - 20, w, base - hs.top + 20);
+      c.restore();
+      // Cornices: a strong one with snow at the eaves, thin ones between the floors.
+      for (let f = 1; f <= hs.floors; f++) {
+        const y = base - hs.shopH - f * hs.fh;
+        c.fillStyle = trim;
+        c.fillRect(x, y, w, (f === hs.floors ? 4 : 1.6) * u);
+        c.fillStyle = 'rgba(20,15,40,0.22)';
+        c.fillRect(x, y + (f === hs.floors ? 4 : 1.6) * u, w, 2 * u);
+      }
+      c.fillStyle = '#f6f9fd';
+      c.fillRect(x, hs.eaves - 2.5 * u, w, 3.5 * u);
+      // Corner stones.
+      c.fillStyle = 'rgba(255,244,222,0.22)';
+      for (let y = hs.eaves + 6 * u, i = 0; y < base; y += 11 * u, i++) {
+        const q = (i % 2 ? 6 : 10) * u;
+        c.fillRect(x + 1, y, q, 9 * u);
+        c.fillRect(x + w - q - 1, y, q, 9 * u);
+      }
+      for (const room of hs.rooms) for (const win of room.windows) paintFacadeWindow(c, hs, win);
+      paintShop(c, hs);
+    }
+
+    function paintFacadeWindow(c, hs, w) {
+      if (w.shop) return;
+      if (hs.shutters) {
+        c.fillStyle = '#3d5a52';
+        c.fillRect(w.x - 11 * u, w.y, 8 * u, w.h);
+        c.fillRect(w.x + w.w + 3 * u, w.y, 8 * u, w.h);
+      }
+      if (!w.arch) {
+        // Small gable with snow above the window.
+        c.fillStyle = '#efe6d3';
+        c.fillRect(w.x - 5 * u, w.y - 7 * u, w.w + 10 * u, 4 * u);
+        c.fillStyle = '#f6f9fd';
+        c.fillRect(w.x - 5 * u, w.y - 9 * u, w.w + 10 * u, 2.4 * u);
+      }
+      WW.paintWindow(c, w);
+      if (hs.boxes) {
+        const by = w.y + w.h + 4 * u, r = WW.rng(Math.round(w.x * 7 + w.y));
+        c.fillStyle = '#2d4a35';
+        for (let i = 0; i < 7; i++) {
+          c.beginPath();
+          c.arc(w.x + (w.w * i) / 6, by + r() * 2 * u, (3 + r() * 2.4) * u, 0, Math.PI * 2);
+          c.fill();
+        }
+        c.fillStyle = '#d6453a';
+        for (let i = 0; i < 3; i++) c.fillRect(w.x + r() * w.w, by - 1 * u + r() * 3 * u, 2 * u, 2 * u);
+        c.fillStyle = '#f6f9fd';
+        c.fillRect(w.x - 2 * u, by - 4 * u, w.w + 4 * u, 2 * u);
+      }
+    }
+
+    function paintShop(c, hs) {
+      const { x, w } = hs, y = base - hs.shopH;
+      c.fillStyle = '#3a2c28';
+      c.fillRect(x, y + 6 * u, w, hs.shopH - 6 * u);
+      c.fillStyle = 'rgba(255,244,222,0.14)';
+      c.fillRect(x + 3 * u, y + 9 * u, w - 6 * u, 12 * u);
+      for (const room of hs.rooms) for (const win of room.windows) if (win.shop) WW.paintWindow(c, win, { frame: '#8b6b48' });
+      // Door with a wreath.
+      const dw = 24 * u, dx = x + w / 2 - dw / 2, dy = base - 46 * u;
+      c.fillStyle = '#6d3a2a';
+      c.fillRect(dx, dy, dw, 46 * u);
+      c.fillStyle = '#54291d';
+      c.fillRect(dx + 4 * u, dy + 26 * u, dw - 8 * u, 15 * u);
+      c.strokeStyle = '#3f8f52';
+      c.lineWidth = 3 * u;
+      c.beginPath();
+      c.arc(x + w / 2, dy + 13 * u, 5.5 * u, 0, Math.PI * 2);
+      c.stroke();
+      c.fillStyle = '#d6453a';
+      c.fillRect(x + w / 2 - 2 * u, dy + 17 * u, 4 * u, 4 * u);
+      // Striped awnings with snow over the shop windows.
+      for (const s of [0, 1]) {
+        const ax = x + w * (s ? 0.59 : 0.04), aw = w * 0.37, n = 8;
+        for (let i = 0; i < n; i++) {
+          c.fillStyle = i % 2 ? '#efe6d3' : hs.awning;
+          c.beginPath();
+          c.moveTo(ax + (aw * i) / n, y + 14 * u);
+          c.lineTo(ax + (aw * (i + 1)) / n, y + 14 * u);
+          c.lineTo(ax + (aw * (i + 1)) / n, y + 27 * u);
+          c.arc(ax + (aw * (i + 0.5)) / n, y + 27 * u, aw / n / 2, 0, Math.PI);
+          c.fill();
+        }
+        c.fillStyle = '#f6f9fd';
+        c.fillRect(ax - 2 * u, y + 11 * u, aw + 4 * u, 4 * u);
+      }
+    }
+
+    function paintBackground() {
+      bg = WW.layer(W, H, env.dpr);
+      const c = bg.ctx;
+      const g = c.createLinearGradient(0, 0, 0, base);
+      g.addColorStop(0, '#6f93bd');
+      g.addColorStop(0.7, '#bcd0e4');
+      g.addColorStop(1, '#e6eef6');
+      c.fillStyle = g;
+      c.fillRect(0, 0, W, H);
+      // Roofs and church towers of the old town in the haze behind.
+      const r = WW.rng(31);
+      for (const [shade, y0] of [['#a9bdd4', 0.36], ['#93a9c4', 0.45]]) {
+        c.fillStyle = shade;
+        for (let x = -40; x < W;) {
+          const w = (50 + r() * 80) * u, y = H * y0 + r() * 70 * u;
+          c.beginPath();
+          if (r() < 0.22) {
+            c.rect(x + w * 0.3, y - 70 * u, 34 * u, H);
+            c.moveTo(x + w * 0.3 - 4 * u, y - 70 * u);
+            c.lineTo(x + w * 0.3 + 17 * u, y - 165 * u);
+            c.lineTo(x + w * 0.3 + 38 * u, y - 70 * u);
+          } else {
+            c.moveTo(x, H);
+            c.lineTo(x, y);
+            c.lineTo(x + w / 2, y - w * 0.4);
+            c.lineTo(x + w, y);
+            c.lineTo(x + w, H);
+          }
+          c.fill();
+          x += w * 0.9;
+        }
+      }
+      for (const hs of houses) paintHouse(c, hs);
+      // Snowy square with the cleared street in it.
+      const sg = c.createLinearGradient(0, base, 0, H);
+      sg.addColorStop(0, '#e3e9f2');
+      sg.addColorStop(1, '#f7f9fd');
+      c.fillStyle = sg;
+      c.fillRect(0, base, W, H - base);
+      c.fillStyle = 'rgba(60,70,100,0.25)';
+      c.fillRect(0, base, W, 3 * u);
+      c.fillStyle = '#c3ccd9';
+      c.fillRect(0, laneY(0) - 26 * u, W, laneY(1) - laneY(0) + 38 * u);
+      c.strokeStyle = 'rgba(105,120,148,0.4)';
+      c.lineWidth = 2.4 * u;
+      for (const i of [0, 1]) {
+        for (const off of [-7, 2]) {
+          c.beginPath();
+          for (let x = 0; x <= W; x += 40) c.lineTo(x, laneY(i) + off * u + Math.sin(x * 0.01 + off) * 1.5 * u);
+          c.stroke();
+        }
+      }
+      c.fillStyle = '#fbfdff';
+      for (const y of [laneY(0) - 28 * u, laneY(1) + 11 * u]) {
+        c.beginPath();
+        for (let x = -10; x < W + 20; x += 16 * u) c.ellipse(x, y, 13 * u, (3 + r() * 3) * u, 0, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
+    function paintLight() {
+      const mask = WW.layer(W, H, env.dpr);
+      const c = mask.ctx;
+      for (const hs of houses) {
+        // Light from the shops and street lamps climbs up the fronts and gets weaker.
+        c.beginPath();
+        gablePath(c, hs, 5 * u);
+        c.rect(hs.x, hs.eaves, hs.w, base - hs.eaves);
+        const g = c.createLinearGradient(0, base, 0, Math.min(hs.eaves, base - 300 * u));
+        g.addColorStop(0, 'rgba(0,0,0,0.95)');
+        g.addColorStop(0.35, 'rgba(0,0,0,0.55)');
+        g.addColorStop(1, 'rgba(0,0,0,0.27)');
+        c.fillStyle = g;
+        c.fill();
+      }
+      const g = c.createLinearGradient(0, base, 0, H);
+      g.addColorStop(0, 'rgba(0,0,0,0.95)');
+      g.addColorStop(1, 'rgba(0,0,0,0.5)');
+      c.fillStyle = g;
+      c.fillRect(0, base, W, H);
+      lit = WW.relight(bg, mask, env.dpr, [255, 196, 128]);
+    }
+
+    function placeLamps() {
+      lamps = [];
+      for (let x = 110 * u; x < W; x += 240 * u) {
+        const post = { x: x - 10, y: base - 60 * u, w: 20, h: 90 * u };
+        if (tree && Math.abs(tree.x - x) < tree.size * 0.4) continue;
+        if (!kept().some((b) => WW.overlap(b, post))) lamps.push({ x, y: base + 22 * u });
+      }
+    }
+
+    // ------------------------------------------------------------ movers
+
+    function laneY(i) { return base + (i ? 124 : 82) * u; }
+
+    function updateCars(dt) {
+      for (const lane of [0, 1]) {
+        nextCar[lane] -= dt;
+        const own = cars.filter((q) => q.lane === lane);
+        const dir = lane ? 1 : -1;
+        if (nextCar[lane] <= 0) {
+          cars.push({ lane, dir, x: dir > 0 ? -90 * u : W + 90 * u, v: (42 + rand() * 30) * u, color: WW.pick(rand, CARS), van: rand() < 0.3, tree: rand() < 0.22, s: 0 });
+          nextCar[lane] = 6 + rand() * 12;
+        }
+        for (const q of own) {
+          // Nobody drives into the car in front.
+          const ahead = own.filter((o) => (o.x - q.x) * dir > 0).map((o) => Math.abs(o.x - q.x));
+          const v = ahead.length && Math.min(...ahead) < 150 * u ? Math.min(...own.map((o) => o.v)) : q.v;
+          q.x += dir * v * dt;
+          q.s += v * dt;
+        }
+      }
+      cars = cars.filter((q) => q.x > -120 * u && q.x < W + 120 * u);
+    }
+
+    /** An old-timer from the side, about 104 long. */
+    function drawCar(c, q, tone) {
+      const t = (col) => WW.tone(col, tone);
+      c.save();
+      c.translate(q.x, laneY(q.lane));
+      c.scale(q.dir * u, u);
+      c.fillStyle = 'rgba(40,50,80,0.3)';
+      c.beginPath();
+      c.ellipse(0, 1, 56, 5, 0, 0, Math.PI * 2);
+      c.fill();
+      // Cabin, bonnet and body.
+      const back = q.van ? -48 : -40;
+      c.fillStyle = t(q.color);
+      c.beginPath();
+      c.roundRect(back, -40, q.van ? 62 : 50, 30, [7, 9, 0, 3]);
+      c.roundRect(6, -28, 40, 18, [2, 6, 2, 0]);
+      c.fill();
+      c.fillStyle = t('#1a1c22');
+      c.fillRect(back + 2, -42, q.van ? 58 : 46, 4);
+      c.fillRect(-46, -11, 94, 4);
+      c.fillStyle = t('#f6f9fd');
+      c.fillRect(back + 4, -44, q.van ? 54 : 42, 3);
+      if (q.tree) {
+        // Someone brings the Christmas tree home on the roof.
+        c.fillStyle = t('#2e6a4e');
+        c.beginPath();
+        c.moveTo(-54, -47);
+        c.lineTo(24, -56);
+        c.lineTo(30, -46);
+        c.lineTo(24, -43);
+        c.fill();
+      }
+      c.fillStyle = tone ? '#e8b765' : '#a9c0d4';
+      c.fillRect(back + 6, -36, 16, 13);
+      c.fillRect(back + 26, -36, 14, 13);
+      if (q.van) c.fillRect(back + 44, -36, 12, 13);
+      // Driver.
+      c.fillStyle = t('#3a2c28');
+      c.beginPath();
+      c.arc(back + (q.van ? 50 : 33), -28, 4.5, 0, Math.PI * 2);
+      c.fill();
+      // Mudguards and wheels with turning spokes.
+      for (const wx of [-28, 32]) {
+        c.fillStyle = t('#1a1c22');
+        c.beginPath();
+        c.arc(wx, -9, 14, Math.PI, 0);
+        c.fill();
+        c.beginPath();
+        c.arc(wx, -9, 10, 0, Math.PI * 2);
+        c.fill();
+        c.fillStyle = t('#d8cdb4');
+        c.beginPath();
+        c.arc(wx, -9, 5.5, 0, Math.PI * 2);
+        c.fill();
+        c.strokeStyle = t('#5a4a3a');
+        c.lineWidth = 1.2;
+        c.beginPath();
+        for (let i = 0; i < 3; i++) {
+          const a = q.s / u / 10 + (i * Math.PI) / 3;
+          c.moveTo(wx + Math.cos(a) * 5.5, -9 + Math.sin(a) * 5.5);
+          c.lineTo(wx - Math.cos(a) * 5.5, -9 - Math.sin(a) * 5.5);
+        }
+        c.stroke();
+      }
+      c.fillStyle = '#fff0bd';
+      c.beginPath();
+      c.arc(46, -21, 4, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#e0302a';
+      c.fillRect(back - 1, -20, 3, 5);
+      c.restore();
+    }
+
+    function makeWalkers() {
+      const n = Math.round(WW.clamp(W / 110, 5, 20));
+      walkers = [];
+      for (let i = 0; i < n; i++) {
+        const front = rand() < 0.25;
+        walkers.push({
+          p: WW.passerby(), x: rand() * W, off: front ? 158 + rand() * 24 : 6 + rand() * 28, v: 9 + rand() * 14, dir: rand() < 0.5 ? -1 : 1,
+          wait: rand() < 0.3 ? rand() * 12 : 0, ph: rand() * 6, size: front ? 54 : 41,
+        });
+      }
+    }
+
+    function updateWalkers(dt) {
+      for (const w of walkers) {
+        if (w.wait > 0) {
+          w.wait -= dt;
+          continue;
+        }
+        w.x += w.dir * w.v * u * dt;
+        if (w.x < -30) w.x = W + 20;
+        if (w.x > W + 30) w.x = -20;
+        // Now and then someone stops at a shop window or turns round.
+        if (rand() < dt * 0.05) {
+          w.wait = 4 + rand() * 10;
+          if (rand() < 0.4) w.dir = -w.dir;
+        }
+      }
+    }
+
+    function drawLamp(c, l, tone) {
+      c.fillStyle = WW.tone('#23282f', tone);
+      c.fillRect(l.x - 1.5 * u, l.y - 74 * u, 3 * u, 74 * u);
+      c.fillRect(l.x - 4 * u, l.y - 5 * u, 8 * u, 5 * u);
+      c.fillRect(l.x - 7 * u, l.y - 78 * u, 14 * u, 3 * u);
+      c.fillStyle = '#ffe6ae';
+      c.fillRect(l.x - 5 * u, l.y - 91 * u, 10 * u, 13 * u);
+      c.fillStyle = WW.tone('#f6f9fd', tone);
+      c.fillRect(l.x - 7 * u, l.y - 95 * u, 14 * u, 4 * u);
+    }
+
+    function drawTree(c, time, night) {
+      const l = night ? tree.night : tree.day;
+      c.drawImage(l.canvas, tree.x - tree.size * 0.55, tree.y - tree.size * 1.04, l.w, l.h);
+      c.fillStyle = '#ffd866';
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5, q = (i % 2 ? 5 : 12) * u;
+        c.lineTo(tree.x + Math.cos(a) * q, tree.y - tree.size + Math.sin(a) * q);
+      }
+      c.fill();
+      for (const b of tree.bulbs) {
+        c.fillStyle = `rgba(${b.c},${0.65 + 0.35 * Math.sin(time * 2.2 + b.ph)})`;
+        c.beginPath();
+        c.arc(tree.x + b.x, tree.y + b.y, 2.4 * u, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+
+    /** Everything on the square, back to front; at night once more in lamp light. */
+    function drawSquare(c, time, tone) {
+      const items = [];
+      if (tree) items.push({ y: tree.y, draw: () => drawTree(c, time, !!tone) });
+      for (const l of lamps) items.push({ y: l.y, draw: () => drawLamp(c, l, tone) });
+      for (const q of cars) items.push({ y: laneY(q.lane), draw: () => drawCar(c, q, tone) });
+      for (const w of walkers) {
+        const y = base + w.off * u;
+        if (y < H + 10) items.push({ y, draw: () => WW.drawPasserby(c, w.x, y, w.size * u, w.p, time, { moving: w.wait <= 0, dir: w.dir, phase: w.ph, tone }) });
+      }
+      items.sort((a, b) => a.y - b.y);
+      for (const it of items) it.draw();
+    }
+
+    // ------------------------------------------------------------ scene
+
+    function layout() {
+      u = WW.clamp(H / 900, 0.5, 1.7);
+      base = Math.round(H - 196 * u);
+      buildHouses();
+      tree = placeTree();
+      placeLamps();
+      paintBackground();
+      paintLight();
+      rooms = WW.Rooms(houses.flatMap((hs) => hs.rooms), { W, H, dpr: env.dpr, previous: rooms });
+      stars = WW.Stars(W, H, roofAt);
+    }
+
+    return {
+      ground: () => bg,
+
+      resize(w, h) {
+        W = w; H = h;
+        layout();
+        cars = [];
+        makeWalkers();
+        snow = WW.Snowfall(Math.round((W * H) / 8000), W, H);
+      },
+
+      icons(list) {
+        icons = WW.iconsOnly(list);
+        layout();
+      },
+
+      lights(time, level) {
+        const c = env.ctx;
+        stars.draw(c, time, level);
+        c.globalAlpha = level;
+        c.drawImage(lit.canvas, 0, 0, W, H);
+        c.globalAlpha = 1;
+        rooms.draw(c, time, level);
+        for (const l of lamps) WW.glow(c, l.x, l.y - 84 * u, 95 * u, [255, 200, 120], 0.38 * level);
+        c.globalAlpha = level;
+        drawSquare(c, time, NIGHT);
+        c.globalAlpha = 1;
+        if (tree) {
+          WW.glow(c, tree.x, tree.y - tree.size * 0.45, tree.size * 0.75, [255, 200, 110], 0.2 * level);
+          WW.glow(c, tree.x, tree.y - tree.size, 34 * u, [255, 226, 130], 0.7 * level);
+        }
+        for (const q of cars) {
+          const y = laneY(q.lane), x = q.x + q.dir * 48 * u;
+          const g = c.createLinearGradient(x, 0, x + q.dir * 130 * u, 0);
+          g.addColorStop(0, `rgba(255,240,190,${0.5 * level})`);
+          g.addColorStop(1, 'rgba(255,240,190,0)');
+          c.fillStyle = g;
+          c.beginPath();
+          c.moveTo(x, y - 24 * u);
+          c.lineTo(x + q.dir * 130 * u, y - 30 * u);
+          c.lineTo(x + q.dir * 130 * u, y + 12 * u);
+          c.lineTo(x, y - 17 * u);
+          c.fill();
+          WW.glow(c, x, y - 21 * u, 18 * u, [255, 244, 205], 0.9 * level);
+          WW.glow(c, q.x - q.dir * 44 * u, y - 18 * u, 14 * u, [255, 60, 40], 0.7 * level);
+        }
+        snow.draw(c, 0.75 * level);
+      },
+
+      frame(dt, time) {
+        const c = env.ctx;
+        const level = env.light ? env.light.level : 0;
+        rooms.update(dt);
+        updateCars(dt);
+        updateWalkers(dt);
+        snow.update(dt, time);
+        smoke.update(dt, houses.filter((hs) => hs.smokeAt).map((hs) => hs.smokeAt));
+        c.drawImage(bg.canvas, 0, 0, W, H);
+        smoke.draw(c);
+        // At night the lights() pass draws the windows and the square again.
+        if (level < 0.98) {
+          rooms.draw(c, time, 0.8);
+          drawSquare(c, time, null);
+        }
+        snow.draw(c);
       },
     };
   });

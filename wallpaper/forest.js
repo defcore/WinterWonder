@@ -31,6 +31,13 @@
       birch: '#efeee6', birchMark: '#333', shadow: 'rgba(30,60,20,0.28)',
       leaves: ['#4f9a3c', '#5aa844', '#3f8a37', '#6bb04a', '#478f3a'], blossom: ['#ffffff', '#ffd1dc', '#fff3a6'],
     },
+    // Autumn: the same trees with turned leaves; the lit side is golden.
+    autumn: {
+      greens: ['#4b5d3a', '#56683e', '#435436', '#606f42'],
+      dark: 'rgba(60,20,10,0.32)', trunk: '#4f3626', snow: '#f0a94a', snowShade: '#c97a2c',
+      birch: '#e9e2d6', birchMark: '#3a322c', shadow: 'rgba(40,25,20,0.28)',
+      leaves: ['#c8511f', '#d9752a', '#a93420', '#e0932f', '#b8431f', '#8f2a22'],
+    },
   };
   WW.PALETTES = PALETTES;
 
