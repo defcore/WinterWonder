@@ -429,9 +429,9 @@ struct SettingsView: View {
 
     // MARK: Rows
 
-    /// The texts of all options, for the search.
+    /// The texts of all options for the search, one per line so that no match runs across two of them.
     private func labels<Option>(_ options: [Option], _ title: KeyPath<Option, String>) -> String {
-        options.map { $0[keyPath: title] }.joined(separator: " ")
+        options.map { $0[keyPath: title] }.joined(separator: "\n")
     }
 
     /// A row found by its own text (`key`) and by `search`.
@@ -582,6 +582,7 @@ private struct ChoiceGrid<Option: Hashable & Identifiable>: View {
                 }
                 .font(.system(size: 12.5))
                 .lineLimit(1)
+                .minimumScaleFactor(0.85)
             }
             .foregroundStyle(picked ? Color.black.opacity(0.85) : Color.primary)
             .padding(.horizontal, 12)

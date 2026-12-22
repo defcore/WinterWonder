@@ -136,7 +136,7 @@ function render() {
       const scenes = all('.scene', row);
       let visible;
       if (!query) visible = section.dataset.pane === pane && usable;
-      else visible = inHeading || plain(row.textContent).includes(query);
+      else visible = inHeading || (scenes.length ? scenes : [row]).some((el) => plain(el.textContent).includes(query));
       for (const el of scenes) el.hidden = !!query && !inHeading && !plain(el.textContent).includes(query);
       row.hidden = !visible;
       // Scenes stay clickable: picking one turns the wallpaper on.
