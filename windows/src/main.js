@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, screen, Tray, Menu, ipcMain, globalShortcut, nativeImage, shell } = require('electron');
+const { app, BrowserWindow, screen, Tray, Menu, ipcMain, globalShortcut, nativeImage, nativeTheme, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const i18n = require('./i18n');
@@ -7,6 +7,7 @@ const updater = require('./updater');
 const { DecorationStore } = require('./decostore');
 const claudeUsage = require('./usage');
 const systemLoad = require('./load');
+const { chooseWallpaper } = require('./lastscene');
 
 const IS_WIN = process.platform === 'win32';
 const ARGS = process.argv;
@@ -42,6 +43,8 @@ const DEFAULTS = {
   wallpaper: 'off', wallpaperTime: 'auto', wallpaperScale: 1, wallpaperMerge: true, wallpaperClearLabels: false,
   // Scene the quick panel's wallpaper tile turns back on.
   lastWallpaper: 'daily',
+  // Scene the settings window returns to when "a different scene every day" is switched off.
+  lastScene: 'ski',
 };
 // Same order as the light mode list in settings.html and the patterns in overlay.js.
 const LIGHT_MODES = ['steady', 'twinkle', 'chase', 'pulse', 'disco', 'broken'];
@@ -112,8 +115,7 @@ function saveSettings() {
 
 function setSetting(key, value) {
   if (!(key in DEFAULTS)) return;
-  settings[key] = value;
-  if (key === 'wallpaper' && value !== 'off') settings.lastWallpaper = value;
+  settings = key === 'wallpaper' ? chooseWallpaper(settings, value) : { ...settings, [key]: value };
   saveSettings();
   if (key === 'launchAtLogin') app.setLoginItemSettings({ openAtLogin: !!value });
   if (key === 'wallpaper') applyWallpaper();
@@ -496,8 +498,10 @@ function openSettings() {
     return;
   }
   settingsWindow = new BrowserWindow({
-    width: 460, height: 780, resizable: false, maximizable: false, fullscreenable: false,
-    title: 'WinterWunder', autoHideMenuBar: true, show: false, backgroundColor: '#14213d',
+    width: 920, height: 680, minWidth: 780, minHeight: 520, fullscreenable: false,
+    title: 'WinterWunder', autoHideMenuBar: true, show: false,
+    // Same as --bg in settings.html, so resizing does not flash.
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#23262e' : '#f3f5f8',
     icon: path.join(ASSETS, 'icon.png'),
     webPreferences: { preload: PRELOAD },
   });
@@ -721,7 +725,6 @@ function openAdvent() {
 
 ipcMain.handle('settings:get', () => publicSettings());
 ipcMain.handle('deco:get', () => deco);
-ipcMain.handle('countdown', () => countdownText());
 ipcMain.on('settings:set', (_e, { key, value }) => setSetting(key, value));
 ipcMain.on('deco:set', (_e, on) => setDeco(!!on));
 ipcMain.on('deco:tool', (_e, patch) => {

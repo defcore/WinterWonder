@@ -129,6 +129,7 @@ final class AppSettings: ObservableObject {
     @Published var wallpaper: WallpaperScene {
         didSet {
             d.set(wallpaper.rawValue, forKey: "wallpaper")
+            if wallpaper == .daily, oldValue != .off, oldValue != .daily { d.set(oldValue.rawValue, forKey: "lastScene") }
             if wallpaper != .off { d.set(wallpaper.rawValue, forKey: "lastWallpaper") }
             WallpaperManager.shared.apply()
         }
@@ -142,6 +143,12 @@ final class AppSettings: ObservableObject {
             wallpaper = d.string(forKey: "lastWallpaper").flatMap(WallpaperScene.init(rawValue:)) ?? .daily
         }
     }
+
+    /// Switches between a random scene per day and the scene that was picked before.
+    func setDailyWallpaper(_ daily: Bool) {
+        wallpaper = daily ? .daily : d.string(forKey: "lastScene").flatMap(WallpaperScene.init(rawValue:)) ?? .ski
+    }
+
     @Published var wallpaperTime: WallpaperTime {
         didSet {
             d.set(wallpaperTime.rawValue, forKey: "wallpaperTime")

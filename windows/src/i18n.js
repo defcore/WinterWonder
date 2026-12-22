@@ -182,16 +182,6 @@
     "en": "Quit WinterWunder",
     "it": "Esci da WinterWunder"
   },
-  "section.snow": {
-    "de": "❄️ Schnee",
-    "en": "❄️ Snow",
-    "it": "❄️ Neve"
-  },
-  "section.experimental": {
-    "de": "🧪 Experimentell",
-    "en": "🧪 Experimental",
-    "it": "🧪 Sperimentale"
-  },
   "experimental.note": {
     "de": "Diese Funktionen sind noch nicht ausgereift und funktionieren möglicherweise nicht zuverlässig.",
     "en": "These features are unfinished and may not work reliably.",
@@ -277,11 +267,6 @@
     "en": "Setup…",
     "it": "Configurazione…"
   },
-  "section.load": {
-    "de": "💻 Systemauslastung",
-    "en": "💻 System load",
-    "it": "💻 Carico del sistema"
-  },
   "set.loadSnow": {
     "de": "Schneefall folgt der Auslastung",
     "en": "Snowfall follows system load",
@@ -311,36 +296,6 @@
     "de": "Schneesturm ab 90 % Auslastung",
     "en": "Blizzard from 90% load",
     "it": "Bufera dal 90% di carico"
-  },
-  "section.pile": {
-    "de": "🏔️ Liegenbleiben",
-    "en": "🏔️ Settling snow",
-    "it": "🏔️ Neve che si posa"
-  },
-  "section.shovel": {
-    "de": "🪏 Schaufel",
-    "en": "🪏 Shovel",
-    "it": "🪏 Pala"
-  },
-  "section.lights": {
-    "de": "💡 Lichterketten",
-    "en": "💡 Light strings",
-    "it": "💡 Luci"
-  },
-  "section.fun": {
-    "de": "🎅 Spaß",
-    "en": "🎅 Fun",
-    "it": "🎅 Divertimento"
-  },
-  "section.wallpaper": {
-    "de": "🏔️ Lebendiger Hintergrund",
-    "en": "🏔️ Live wallpaper",
-    "it": "🏔️ Sfondo animato"
-  },
-  "set.wallpaper": {
-    "de": "Szene",
-    "en": "Scene",
-    "it": "Scena"
   },
   "wallpaper.off": {
     "de": "Aus (normaler Hintergrund)",
@@ -438,29 +393,29 @@
     "it": "Ora del giorno"
   },
   "wallpaperTime.auto": {
-    "de": "Wie draußen (folgt der Uhr)",
-    "en": "Like outside (follows the clock)",
-    "it": "Come fuori (segue l'orologio)"
+    "de": "Wie draußen",
+    "en": "Like outside",
+    "it": "Come fuori"
   },
   "wallpaperTime.day": {
-    "de": "Immer Tag",
-    "en": "Always day",
-    "it": "Sempre giorno"
+    "de": "Tag",
+    "en": "Day",
+    "it": "Giorno"
   },
   "wallpaperTime.dawn": {
-    "de": "Immer Morgenrot",
-    "en": "Always sunrise",
-    "it": "Sempre alba"
+    "de": "Morgenrot",
+    "en": "Sunrise",
+    "it": "Alba"
   },
   "wallpaperTime.dusk": {
-    "de": "Immer Abendrot",
-    "en": "Always sunset",
-    "it": "Sempre tramonto"
+    "de": "Abendrot",
+    "en": "Sunset",
+    "it": "Tramonto"
   },
   "wallpaperTime.night": {
-    "de": "Immer Nacht",
-    "en": "Always night",
-    "it": "Sempre notte"
+    "de": "Nacht",
+    "en": "Night",
+    "it": "Notte"
   },
   "set.wallpaperScale": {
     "de": "Größe um die Symbole",
@@ -516,11 +471,6 @@
     "de": "Freigeben …",
     "en": "Allow…",
     "it": "Consenti…"
-  },
-  "section.system": {
-    "de": "⚙️ System",
-    "en": "⚙️ System",
-    "it": "⚙️ Sistema"
   },
   "set.snowEnabled": {
     "de": "Schneefall",
@@ -601,11 +551,6 @@
     "de": "Taste gedrückt halten und mit der Maus durch den Schnee fahren.",
     "en": "Hold the key and move the mouse through the snow.",
     "it": "Tieni premuto il tasto e passa il mouse sulla neve."
-  },
-  "set.lightMode": {
-    "de": "Modus",
-    "en": "Mode",
-    "it": "Modalità"
   },
   "set.lightPalette": {
     "de": "Farben",
@@ -798,14 +743,14 @@
     "it": "Avvia con Windows"
   },
   "set.shortcuts.mac": {
-    "de": "Tastenkürzel: ⌃⌥D Dekorieren · ⌃⌥S Schnee an/aus · ⌃⌥B Schneesturm · ⌃⌥P Schneepflug",
-    "en": "Shortcuts: ⌃⌥D decorate · ⌃⌥S snow on/off · ⌃⌥B blizzard · ⌃⌥P snowplow",
-    "it": "Scorciatoie: ⌃⌥D decora · ⌃⌥S neve on/off · ⌃⌥B bufera · ⌃⌥P spazzaneve"
+    "de": "⌃⌥D Dekorieren · ⌃⌥S Schnee an/aus · ⌃⌥B Schneesturm · ⌃⌥P Schneepflug",
+    "en": "⌃⌥D decorate · ⌃⌥S snow on/off · ⌃⌥B blizzard · ⌃⌥P snowplow",
+    "it": "⌃⌥D decora · ⌃⌥S neve on/off · ⌃⌥B bufera · ⌃⌥P spazzaneve"
   },
   "set.shortcuts.win": {
-    "de": "Tastenkürzel: Strg+Alt+D Dekorieren · Strg+Alt+S Schnee an/aus · Strg+Alt+B Schneesturm · Strg+Alt+P Schneepflug",
-    "en": "Shortcuts: Ctrl+Alt+D decorate · Ctrl+Alt+S snow on/off · Ctrl+Alt+B blizzard · Ctrl+Alt+P snowplow",
-    "it": "Scorciatoie: Ctrl+Alt+D decora · Ctrl+Alt+S neve on/off · Ctrl+Alt+B bufera · Ctrl+Alt+P spazzaneve"
+    "de": "Strg+Alt+D Dekorieren · Strg+Alt+S Schnee an/aus · Strg+Alt+B Schneesturm · Strg+Alt+P Schneepflug",
+    "en": "Ctrl+Alt+D decorate · Ctrl+Alt+S snow on/off · Ctrl+Alt+B blizzard · Ctrl+Alt+P snowplow",
+    "it": "Ctrl+Alt+D decora · Ctrl+Alt+S neve on/off · Ctrl+Alt+B bufera · Ctrl+Alt+P spazzaneve"
   },
   "shovel.ctrlShift": {
     "de": "Strg + Umschalt",
@@ -986,6 +931,156 @@
     "de": "Alle Einstellungen …",
     "en": "All settings …",
     "it": "Tutte le impostazioni …"
+  },
+  "settings.search": {
+    "de": "Suchen",
+    "en": "Search",
+    "it": "Cerca"
+  },
+  "settings.results": {
+    "de": "Suchergebnisse",
+    "en": "Search results",
+    "it": "Risultati della ricerca"
+  },
+  "settings.noResults": {
+    "de": "Nichts gefunden",
+    "en": "Nothing found",
+    "it": "Nessun risultato"
+  },
+  "settings.quit": {
+    "de": "Beenden",
+    "en": "Quit",
+    "it": "Esci"
+  },
+  "pane.snow": {
+    "de": "Schnee",
+    "en": "Snow",
+    "it": "Neve"
+  },
+  "pane.pile": {
+    "de": "Schneedecke",
+    "en": "Snow cover",
+    "it": "Manto nevoso"
+  },
+  "pane.lights": {
+    "de": "Lichterketten",
+    "en": "Light strings",
+    "it": "Luci"
+  },
+  "pane.wallpaper": {
+    "de": "Hintergrund",
+    "en": "Wallpaper",
+    "it": "Sfondo"
+  },
+  "pane.fun": {
+    "de": "Extras",
+    "en": "Extras",
+    "it": "Extra"
+  },
+  "pane.auto": {
+    "de": "Automatik",
+    "en": "Automatic",
+    "it": "Automatico"
+  },
+  "pane.general": {
+    "de": "Allgemein",
+    "en": "General",
+    "it": "Generali"
+  },
+  "group.flakes": {
+    "de": "Flocken",
+    "en": "Flakes",
+    "it": "Fiocchi"
+  },
+  "group.wind": {
+    "de": "Wind und Verhalten",
+    "en": "Wind and behavior",
+    "it": "Vento e comportamento"
+  },
+  "group.pile": {
+    "de": "Wo Schnee liegen bleibt",
+    "en": "Where snow settles",
+    "it": "Dove si posa la neve"
+  },
+  "group.clear": {
+    "de": "Schnee räumen",
+    "en": "Clearing snow",
+    "it": "Spalare la neve"
+  },
+  "group.lightMode": {
+    "de": "Muster",
+    "en": "Pattern",
+    "it": "Effetto"
+  },
+  "group.lightLook": {
+    "de": "Farben und Tempo",
+    "en": "Colors and speed",
+    "it": "Colori e velocità"
+  },
+  "group.desktop": {
+    "de": "Desktop",
+    "en": "Desktop",
+    "it": "Desktop"
+  },
+  "group.scenesWinter": {
+    "de": "Winterszenen",
+    "en": "Winter scenes",
+    "it": "Scene invernali"
+  },
+  "group.scenesOther": {
+    "de": "Rund ums Jahr",
+    "en": "All year round",
+    "it": "Tutto l'anno"
+  },
+  "group.wallpaperShape": {
+    "de": "Anpassen",
+    "en": "Adjust",
+    "it": "Personalizza"
+  },
+  "group.visitors": {
+    "de": "Besuch",
+    "en": "Visitors",
+    "it": "Visite"
+  },
+  "group.mood": {
+    "de": "Stimmung",
+    "en": "Mood",
+    "it": "Atmosfera"
+  },
+  "group.load": {
+    "de": "Systemauslastung",
+    "en": "System load",
+    "it": "Carico del sistema"
+  },
+  "group.usage": {
+    "de": "Claude-Nutzung (experimentell)",
+    "en": "Claude usage (experimental)",
+    "it": "Utilizzo di Claude (sperimentale)"
+  },
+  "group.app": {
+    "de": "App",
+    "en": "App",
+    "it": "App"
+  },
+  "group.updates": {
+    "de": "Updates",
+    "en": "Updates",
+    "it": "Aggiornamenti"
+  },
+  "group.shortcuts": {
+    "de": "Tastenkürzel",
+    "en": "Shortcuts",
+    "it": "Scorciatoie"
+  },
+  "set.wallpaperOn": {
+    "de": "Lebendiger Hintergrund",
+    "en": "Live wallpaper",
+    "it": "Sfondo animato"
+  },
+  "set.wallpaperDaily": {
+    "de": "Jeden Tag eine andere Szene",
+    "en": "A different scene every day",
+    "it": "Ogni giorno una scena diversa"
   },
   "tray.settings": {
     "de": "Einstellungen…",

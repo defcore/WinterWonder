@@ -12,6 +12,15 @@ enum WallpaperScene: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     var label: String { L("wallpaper.\(rawValue)") }
+
+    /// The label without the emoji it starts with.
+    var name: String { label.split(separator: " ", maxSplits: 1).last.map(String.init) ?? label }
+
+    static let winterScenes: [WallpaperScene] = [
+        .ski, .lake, .village, .sledding, .wildlife, .market, .train, .antarctic, .aurora, .workshop, .icestock,
+        .townhouses, .hillside, .refuge, .road,
+    ]
+    static let otherScenes: [WallpaperScene] = [.autumn, .beach, .forest, .meadow, .farm, .underwater]
 }
 
 /// Time of day of the live wallpaper: follow the clock or stay fixed.
