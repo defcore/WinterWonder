@@ -151,6 +151,12 @@ final class OverlayScene: SKScene {
     // MARK: Snowflakes
 
     private func spawnFlakes(dt: CGFloat) {
+        // No snow over a full-screen window: it would only show in the strip next to the camera housing.
+        if world.isFullScreen(screenFrame) {
+            spawnAcc = 0
+            removeFlakes()
+            return
+        }
         let blizzard = world.isBlizzard
         guard settings.snowEnabled || blizzard else { return }
         var rate = pow(CGFloat(SnowDrive.intensity ?? settings.intensity), 1.3) * 170 * screenFrame.width / 1440
@@ -338,6 +344,11 @@ final class OverlayScene: SKScene {
         }
         // Pushed back onto another window (two windows touching): let it go.
         return !obstacles.contains { $0.contains(p.pos) }
+    }
+
+    /// Removes all falling snow of this screen; the advent calendar's emoji rain stays.
+    private func removeFlakes() {
+        for i in particles.indices.reversed() where !particles[i].isEmoji { recycle(at: i) }
     }
 
     private func recycle(at i: Int) {
