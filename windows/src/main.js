@@ -20,7 +20,8 @@ const win32 = IS_WIN && !FAKE_WINDOWS ? require('./win32') : null;
 const desktop = IS_WIN && !FAKE_WINDOWS ? require('./desktop') : null;
 const WALLPAPER_SCENES = [
   'daily', 'ski', 'lake', 'village', 'sledding', 'wildlife', 'market', 'train', 'antarctic', 'aurora', 'workshop', 'icestock',
-  'beach', 'forest', 'meadow', 'farm', 'underwater',
+  'townhouses', 'hillside', 'refuge', 'road',
+  'autumn', 'beach', 'forest', 'meadow', 'farm', 'underwater',
 ];
 
 // The wallpaper windows sit behind other windows all the time; Chromium must not stop painting them.

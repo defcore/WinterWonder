@@ -362,6 +362,31 @@
     "en": "🥌 Ice stock sport and ice fishing",
     "it": "🥌 Eisstock e pesca nel ghiaccio"
   },
+  "wallpaper.townhouses": {
+    "de": "🏠 Altstadthäuser mit Leben in den Fenstern",
+    "en": "🏠 Old town houses with life in the windows",
+    "it": "🏠 Case del centro con vita alle finestre"
+  },
+  "wallpaper.hillside": {
+    "de": "🌃 Verschneite Stadt am Hang",
+    "en": "🌃 Snowy town on the hillside",
+    "it": "🌃 Città innevata sul pendio"
+  },
+  "wallpaper.refuge": {
+    "de": "🛖 Berghütte auf dem Hügel",
+    "en": "🛖 Mountain refuge on the hill",
+    "it": "🛖 Rifugio sulla collina"
+  },
+  "wallpaper.road": {
+    "de": "🚗 Winterliche Passstraße mit Autos",
+    "en": "🚗 Winter mountain pass with cars",
+    "it": "🚗 Passo di montagna invernale con auto"
+  },
+  "wallpaper.autumn": {
+    "de": "🍁 Bunte Häuser im Herbst",
+    "en": "🍁 Colourful houses in autumn",
+    "it": "🍁 Case colorate in autunno"
+  },
   "set.wallpaperTime": {
     "de": "Tageszeit",
     "en": "Time of day",

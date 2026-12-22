@@ -6,7 +6,8 @@ import WebKit
 /// bundled into `wallpaperHTML` by scripts/gen-wallpaper.js.
 enum WallpaperScene: String, CaseIterable, Identifiable {
     case off, daily, ski, lake, village, sledding, wildlife, market, train, antarctic, aurora, workshop, icestock
-    case beach, forest, meadow, farm, underwater
+    case townhouses, hillside, refuge, road
+    case autumn, beach, forest, meadow, farm, underwater
 
     var id: String { rawValue }
 
@@ -17,8 +18,9 @@ enum WallpaperScene: String, CaseIterable, Identifiable {
 
     static let winterScenes: [WallpaperScene] = [
         .ski, .lake, .village, .sledding, .wildlife, .market, .train, .antarctic, .aurora, .workshop, .icestock,
+        .townhouses, .hillside, .refuge, .road,
     ]
-    static let otherScenes: [WallpaperScene] = [.beach, .forest, .meadow, .farm, .underwater]
+    static let otherScenes: [WallpaperScene] = [.autumn, .beach, .forest, .meadow, .farm, .underwater]
 }
 
 /// Time of day of the live wallpaper: follow the clock or stay fixed.
